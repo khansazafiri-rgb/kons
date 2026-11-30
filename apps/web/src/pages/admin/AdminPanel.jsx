@@ -2331,8 +2331,8 @@ function MoveToSimulasiModal({ items, subjectId, subjectName, onClose, onDone })
   };
 
   return (
-    <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4" onClick={onClose}>
-      <div className="bg-alba-50 rounded-2xl w-full max-w-lg p-6 shadow-card-hover space-y-4" onClick={(e) => e.stopPropagation()}>
+    <div className="fixed inset-0 latar-pop animate-latar z-50 flex items-center justify-center p-4" onClick={onClose}>
+      <div className="bg-alba-50 rounded-[1.75rem] w-full max-w-lg p-6 shadow-pop animate-pop space-y-4" onClick={(e) => e.stopPropagation()}>
         <div>
           <h3 className="font-display text-lg font-semibold text-maroon-700">Kirim ke Soal Tahun Sebelumnya</h3>
           <p className="text-sm text-stone-500 mt-1 leading-relaxed">
@@ -2403,8 +2403,8 @@ function PreviewModal({ previewData, onClose }) {
   const esai = isEsaiType(previewData.qtype);
   const isian = !esai && (isIsianType(previewData.qtype) || (previewData.subQuestions || []).length > 0);
   return (
-    <div className="fixed inset-0 bg-black/60 flex items-center justify-center p-4 z-50">
-      <div className="bg-alba-50 rounded-2xl p-6 max-w-3xl w-full max-h-[90vh] overflow-y-auto shadow-2xl space-y-5">
+    <div className="fixed inset-0 latar-pop animate-latar flex items-center justify-center p-4 z-50">
+      <div className="bg-alba-50 rounded-[1.75rem] p-6 max-w-3xl w-full max-h-[90vh] overflow-y-auto shadow-pop animate-pop space-y-5">
         <div className="flex justify-between items-center border-b border-alba-200 pb-3">
           <h3 className="font-bold text-xl text-maroon-600">Preview Tampilan Mahasiswa</h3>
           <button onClick={onClose} className="text-stone-400 hover:text-stone-800 text-lg font-bold px-2">✕</button>

@@ -4,7 +4,7 @@ import { motion } from 'framer-motion';
 import {
   ArrowRight, BookOpenText, CalendarClock, ExternalLink, FlaskConical, GraduationCap, Instagram, MapPin, Medal, MessageCircle, Mic, Package, Quote, Sparkles, Star, Trophy, Users,
 } from 'lucide-react';
-import LandingLayout, { WA_CP, IG_URL, fadeUp, liftHover, staggerChild, staggerView } from './LandingLayout';
+import LandingLayout, { WA_CP, IG_URL, fadeUp, staggerChild, staggerView } from './LandingLayout';
 import PostersSection from '@/components/landing/PostersSection';
 import AchievementsSection from '@/components/landing/AchievementsSection';
 import { PCV_LOGO_URL, PCV_LOGO_LOCAL } from '@/components/Header';
@@ -12,6 +12,7 @@ import { posterImageSrc } from '@/lib/photoSrc';
 import { panggilEvent } from '@/lib/eventLomba';
 import pb from '@/lib/pocketbaseClient';
 import { resolveLandingTexts } from '@/lib/landingContent';
+import { useSorot } from '@/lib/gerak';
 
 // ===== Konten company profile =====
 // Teks utama (hero, statistik, CTA) bisa diedit admin lewat Dashboard Admin →
@@ -75,9 +76,9 @@ const chipChild = {};
 
 function SectionTitle({ eyebrow, title, sub }) {
   return (
-    <motion.div {...fadeUp} className="text-center max-w-2xl mx-auto mb-12">
+    <motion.div {...fadeUp} className="gulir-muncul text-center max-w-2xl mx-auto mb-12">
       <p className="text-maroon-600 font-bold tracking-[0.2em] text-xs mb-3">{eyebrow}</p>
-      <h2 className="font-display text-3xl font-semibold mb-3">{title}</h2>
+      <h2 className="font-display text-3xl md:text-[2.6rem] md:leading-[1.1] tracking-tight font-semibold mb-3">{title}</h2>
       {sub && <p className="text-stone-600 leading-relaxed">{sub}</p>}
     </motion.div>
   );
@@ -86,7 +87,7 @@ function SectionTitle({ eyebrow, title, sub }) {
 // Panel identitas statis: dipakai bila belum ada poster pendaftaran yang buka.
 function HeroCadangan() {
   return (
-    <div className="hidden lg:block rounded-[2rem] border border-alba-50/15 bg-alba-50/[0.06] p-8">
+    <div className="hidden lg:block rounded-[2rem] kaca-gelap p-8 shadow-[0_40px_80px_-24px_rgba(0,0,0,0.5)]">
       <div className="flex items-center gap-4 border-b border-alba-50/15 pb-6">
         <img src={PCV_LOGO_URL} onError={(e) => { e.currentTarget.src = PCV_LOGO_LOCAL; }} referrerPolicy="no-referrer" alt="Logo PCV" className="h-16 w-16 rounded-2xl object-cover" />
         <div>
@@ -178,7 +179,7 @@ function HeroPendaftaran({ className = '' }) {
 
   return (
     <section aria-labelledby="judul-poster-hero" className={className}>
-      <div className="rounded-[1.75rem] bg-alba-50 p-3 text-stone-800 shadow-card-hover sm:p-4">
+      <div className="rounded-[2rem] bg-alba-50 p-3 text-stone-800 shadow-pop sm:p-4">
         <div className="flex flex-col gap-4 sm:flex-row lg:flex-col">
           {gambar && !gambarRusak && (
             <div className="flex justify-center rounded-2xl bg-alba-100 sm:w-[46%] lg:w-auto">
@@ -252,6 +253,10 @@ export default function HomeLanding() {
         <div className="absolute -top-40 -right-40 w-[34rem] h-[34rem] rounded-full border border-alba-50/10 pointer-events-none" aria-hidden />
         <div className="absolute -top-24 -right-24 w-80 h-80 rounded-full border border-gold-400/20 pointer-events-none" aria-hidden />
         <div className="absolute bottom-0 left-1/2 w-72 h-40 texture-dots opacity-25 pointer-events-none" aria-hidden />
+        {/* Cahaya ambien yang bergeser sangat pelan - memberi kedalaman tanpa
+            foto. Dimatikan otomatis bila "kurangi gerakan" menyala. */}
+        <div className="absolute -top-32 -left-24 w-[30rem] h-[30rem] rounded-full bg-[radial-gradient(circle,rgba(255,200,150,0.22),transparent_62%)] animate-melayang pointer-events-none" aria-hidden />
+        <div className="absolute -bottom-40 right-[10%] w-[26rem] h-[26rem] rounded-full bg-[radial-gradient(circle,rgba(201,162,39,0.18),transparent_65%)] animate-melayang [animation-delay:-9s] pointer-events-none" aria-hidden />
 
         {/* Urutan di HP: judul, kartu pendaftaran, lalu sisanya. Di layar lebar
             kartu pendaftaran pindah ke kolom kanan. */}
@@ -260,7 +265,7 @@ export default function HomeLanding() {
             <motion.p variants={heroChild} className="hidden sm:inline-flex items-center gap-2 text-gold-200 font-bold tracking-[0.18em] text-xs mb-6 border border-alba-50/25 bg-alba-50/10 backdrop-blur rounded-full px-4 py-1.5">
               {t.heroBadge}
             </motion.p>
-            <motion.h1 variants={heroChild} className="font-display text-[1.85rem] sm:text-[2.25rem] md:text-[3.4rem] font-semibold leading-[1.1]">
+            <motion.h1 variants={heroChild} className="font-display text-[2rem] sm:text-[2.5rem] md:text-[3.75rem] font-semibold leading-[1.05] tracking-tight">
               {t.heroTitle1}{' '}
               <span className="text-gold-200 italic">{t.heroTitleAccent}</span>{' '}
               {t.heroTitle2}
@@ -274,7 +279,7 @@ export default function HomeLanding() {
             <motion.div variants={heroChild} className="flex flex-wrap items-center gap-4">
               <Link
                 to="/student-program"
-                className="group inline-flex items-center gap-2 rounded-full bg-alba-50 text-maroon-700 font-bold px-7 py-3.5 hover:bg-alba-100 hover:-translate-y-0.5 hover:shadow-card-hover active:scale-[0.97] transition-all duration-300 shadow-card"
+                className="kartu-hidup group inline-flex items-center gap-2 rounded-full bg-alba-50 text-maroon-700 font-bold px-7 py-3.5 hover:bg-white shadow-[0_10px_30px_-10px_rgba(0,0,0,0.5)]"
               >
                 {t.heroCta1}
                 <ArrowRight size={16} className="group-hover:translate-x-1 transition-transform duration-300" />
@@ -283,7 +288,7 @@ export default function HomeLanding() {
                 href={WA_CP}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex items-center gap-2 rounded-full border border-alba-50/40 text-sm font-semibold px-6 py-3.5 hover:bg-alba-50/10 hover:-translate-y-0.5 active:scale-[0.97] transition-all duration-300"
+                className="kartu-hidup kaca-gelap inline-flex items-center gap-2 rounded-full text-sm font-semibold px-6 py-3.5 hover:bg-white/15"
               >
                 <MessageCircle size={16} /> {t.heroCta2}
               </a>
@@ -309,22 +314,22 @@ export default function HomeLanding() {
       <section aria-labelledby="judul-jalur" className="max-w-6xl mx-auto px-6 py-14">
         <h2 id="judul-jalur" className="sr-only">Mulai dari mana</h2>
         <div className="grid gap-5 md:grid-cols-2">
-          <div className="rounded-3xl border border-alba-200 bg-white p-7 shadow-card">
+          <KartuSorot className="gulir-muncul rounded-[2rem] border border-alba-200 bg-white p-8 shadow-card" warna="rgba(142, 1, 0, 0.06)">
             <p className="text-xs font-bold uppercase tracking-[0.18em] text-maroon-600">Calon siswa</p>
             <h3 className="mt-2 font-display text-2xl font-semibold">Cari kelas yang cocok</h3>
             <p className="mt-2 text-sm leading-relaxed text-stone-600">
               Lihat pilihan kelas akademik, olimpiade, penelitian, dan privat, lalu tanya jadwal dan biayanya langsung ke admin.
             </p>
             <div className="mt-5 flex flex-wrap gap-3">
-              <Link to="/student-program" className="inline-flex min-h-[44px] items-center gap-2 rounded-full bg-maroon-600 px-5 text-sm font-bold text-alba-50 hover:bg-maroon-700">
+              <Link to="/student-program" className="kartu-hidup inline-flex min-h-[44px] items-center gap-2 rounded-full bg-maroon-600 px-5 text-sm font-bold text-alba-50 hover:bg-maroon-700">
                 Lihat program <ArrowRight size={15} aria-hidden />
               </Link>
               <a href={WA_CP} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-[44px] items-center gap-2 rounded-full border border-alba-300 px-5 text-sm font-semibold text-stone-700 hover:border-maroon-300">
                 <MessageCircle size={15} aria-hidden /> Tanya admin<span className="sr-only"> lewat WhatsApp (tab baru)</span>
               </a>
             </div>
-          </div>
-          <div className="rounded-3xl border border-maroon-100 bg-maroon-50/50 p-7">
+          </KartuSorot>
+          <KartuSorot className="gulir-muncul rounded-[2rem] border border-maroon-100 bg-maroon-50/50 p-8" warna="rgba(142, 1, 0, 0.08)">
             <p className="text-xs font-bold uppercase tracking-[0.18em] text-maroon-600">Sudah jadi siswa PCV</p>
             <h3 className="mt-2 font-display text-2xl font-semibold">Belajar di Web Siswa</h3>
             <ul className="mt-3 space-y-1.5 text-sm text-stone-700">
@@ -333,14 +338,14 @@ export default function HomeLanding() {
               ))}
             </ul>
             <div className="mt-5 flex flex-wrap gap-3">
-              <Link to="/login" className="inline-flex min-h-[44px] items-center gap-2 rounded-full bg-maroon-600 px-5 text-sm font-bold text-alba-50 hover:bg-maroon-700">
+              <Link to="/login" className="kartu-hidup inline-flex min-h-[44px] items-center gap-2 rounded-full bg-maroon-600 px-5 text-sm font-bold text-alba-50 hover:bg-maroon-700">
                 Masuk Web Siswa <ArrowRight size={15} aria-hidden />
               </Link>
               <Link to="/student-web" className="inline-flex min-h-[44px] items-center rounded-full border border-maroon-200 px-5 text-sm font-semibold text-maroon-700 hover:bg-white">
                 Lihat isi Web Siswa
               </Link>
             </div>
-          </div>
+          </KartuSorot>
         </div>
       </section>
 
@@ -354,25 +359,41 @@ export default function HomeLanding() {
             title="Semua Jalur Belajar di PCV"
             sub="Empat kelas utama plus program pendukung sepanjang tahun. Pilih sesuai kebutuhanmu."
           />
-          <motion.div {...staggerView} className="grid sm:grid-cols-2 lg:grid-cols-4 gap-5">
-            {PROGRAMS.map((c, i) => (
-              <motion.div
-                key={c.title}
-                variants={staggerChild}
-                whileHover={liftHover}
-                className={`group rounded-2xl p-6 transition-shadow duration-300 ${
-                  i < 4
-                    ? 'bg-alba-50 border border-alba-200 shadow-card hover:shadow-card-hover'
-                    : 'bg-gold-100/40 border border-gold-200 hover:shadow-card'
-                }`}
-              >
-                <div className={`w-10 h-10 rounded-xl flex items-center justify-center mb-4 transition-transform duration-300 group-hover:scale-110 group-hover:-rotate-6 ${i < 4 ? 'bg-maroon-600 text-alba-50' : 'bg-gold-400 text-alba-50'}`}>
-                  <c.icon size={18} />
-                </div>
-                <h3 className="font-display text-lg font-semibold mb-1.5">{c.title}</h3>
-                <p className="text-sm text-stone-600 leading-relaxed">{c.desc}</p>
-              </motion.div>
-            ))}
+          {/* BENTO: kelas utama pertama tampil besar, sisanya mengisi kisi. */}
+          <motion.div {...staggerView} className="grid sm:grid-cols-2 lg:grid-cols-4 gap-4 lg:gap-5">
+            {PROGRAMS.map((c, i) => {
+              const unggulan = i === 0;
+              const lebar = i === PROGRAMS.length - 1;
+              return (
+                <motion.div
+                  key={c.title}
+                  variants={staggerChild}
+                  className={`gulir-muncul group kartu-hidup relative overflow-hidden rounded-[1.75rem] p-6 ${
+                    unggulan
+                      ? 'sm:col-span-2 lg:row-span-2 bg-maroon-weave text-alba-50 shadow-float flex flex-col justify-end min-h-[16rem] lg:p-8'
+                      : i < 4
+                        ? 'bg-alba-50 border border-alba-200 shadow-card'
+                        : 'bg-gold-100/40 border border-gold-200'
+                  } ${lebar ? 'sm:col-span-2' : ''}`}
+                >
+                  {unggulan && (
+                    <>
+                      <span aria-hidden className="pointer-events-none absolute -right-16 -top-16 h-64 w-64 rounded-full border border-alba-50/15" />
+                      <span aria-hidden className="pointer-events-none absolute -right-6 -top-6 h-40 w-40 rounded-full border border-gold-400/25" />
+                    </>
+                  )}
+                  <div className={`relative flex items-center justify-center mb-4 transition-transform duration-500 ease-pegas group-hover:scale-110 group-hover:-rotate-6 ${
+                    unggulan
+                      ? 'w-14 h-14 rounded-[1.1rem] bg-alba-50/15 text-gold-200 ring-1 ring-alba-50/25'
+                      : `w-11 h-11 rounded-[0.9rem] text-alba-50 shadow-[inset_0_1px_0_rgba(255,255,255,0.25)] ${i < 4 ? 'bg-gradient-to-b from-maroon-500 to-maroon-700' : 'bg-gradient-to-b from-gold-400 to-gold-600'}`
+                  }`}>
+                    <c.icon size={unggulan ? 24 : 18} />
+                  </div>
+                  <h3 className={`relative font-display font-semibold mb-1.5 tracking-tight ${unggulan ? 'text-3xl' : 'text-lg'}`}>{c.title}</h3>
+                  <p className={`relative text-sm leading-relaxed ${unggulan ? 'text-alba-100/90 max-w-md text-[15px]' : 'text-stone-600'}`}>{c.desc}</p>
+                </motion.div>
+              );
+            })}
           </motion.div>
         </div>
       </section>
@@ -383,9 +404,9 @@ export default function HomeLanding() {
         <div className="absolute top-10 -left-20 w-64 h-64 rounded-full border border-alba-50/10 pointer-events-none" aria-hidden />
         <div className="absolute -bottom-10 -right-10 w-56 h-40 texture-dots opacity-20 pointer-events-none" aria-hidden />
         <div className="relative max-w-6xl mx-auto px-6 py-20 text-alba-50">
-          <motion.div {...fadeUp} className="text-center max-w-2xl mx-auto mb-12">
+          <motion.div {...fadeUp} className="gulir-muncul text-center max-w-2xl mx-auto mb-12">
             <p className="text-gold-200 font-bold tracking-[0.2em] text-xs mb-3">ABOUT PCV</p>
-            <h2 className="font-display text-3xl font-semibold mb-3">
+            <h2 className="font-display text-3xl md:text-[2.6rem] md:leading-[1.1] tracking-tight font-semibold mb-3">
               Belajar Langsung dari yang Sudah Membuktikan
             </h2>
             <p className="text-alba-200 leading-relaxed">
@@ -399,8 +420,7 @@ export default function HomeLanding() {
               <motion.div
                 key={p}
                 variants={staggerChild}
-                whileHover={{ y: -3, transition: { type: 'spring', stiffness: 320, damping: 22 } }}
-                className="group flex items-center gap-3 rounded-2xl border border-alba-50/20 bg-alba-50/5 px-6 py-5 transition-colors duration-300 hover:bg-alba-50/10"
+                className="gulir-muncul kartu-hidup kaca-gelap group flex items-center gap-3 rounded-[1.35rem] px-6 py-5 hover:bg-white/[0.12]"
               >
                 <Star size={18} className="text-gold-400 shrink-0 transition-transform duration-500 group-hover:rotate-[72deg] group-hover:scale-110" />
                 <p className="font-semibold text-sm">{p}</p>
@@ -443,8 +463,7 @@ export default function HomeLanding() {
               <motion.div
                 key={ts.name}
                 variants={staggerChild}
-                whileHover={liftHover}
-                className="rounded-2xl bg-alba-50 border border-alba-200 p-6 shadow-card hover:shadow-card-hover transition-shadow duration-300 flex flex-col"
+                className="gulir-muncul kartu-hidup rounded-[1.75rem] bg-alba-50 border border-alba-200 p-6 shadow-card flex flex-col"
               >
                 <Quote size={18} className="text-maroon-300 mb-3" />
                 <p className="text-sm text-stone-700 leading-relaxed flex-1">"{ts.text}"</p>
@@ -461,7 +480,7 @@ export default function HomeLanding() {
 
       {/* CTA */}
       <section className="max-w-6xl mx-auto px-6 py-16">
-        <motion.div {...fadeUp} className="rounded-3xl bg-maroon-texture text-alba-50 p-10 md:p-14 text-center">
+        <KartuSorot className="gulir-muncul overflow-hidden rounded-[2.25rem] bg-maroon-texture text-alba-50 p-10 md:p-14 text-center shadow-float">
           <Users size={26} className="mx-auto text-gold-400 mb-4" />
           <h2 className="font-display text-3xl font-semibold mb-3">{t.ctaTitle}</h2>
           <p className="text-alba-200 mb-8 max-w-xl mx-auto">{t.ctaSub}</p>
@@ -470,7 +489,7 @@ export default function HomeLanding() {
               href={IG_URL}
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex items-center gap-2 rounded-full bg-alba-50 text-maroon-700 font-bold px-7 py-3.5 hover:bg-alba-100 hover:-translate-y-0.5 active:scale-[0.97] transition-all duration-300"
+              className="kartu-hidup inline-flex items-center gap-2 rounded-full bg-alba-50 text-maroon-700 font-bold px-7 py-3.5 hover:bg-white"
             >
               <Instagram size={17} /> @pcv.classroom
             </a>
@@ -478,12 +497,12 @@ export default function HomeLanding() {
               href={WA_CP}
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex items-center gap-2 rounded-full border border-alba-50/40 font-bold px-7 py-3.5 hover:bg-alba-50/10 hover:-translate-y-0.5 active:scale-[0.97] transition-all duration-300"
+              className="kartu-hidup kaca-gelap inline-flex items-center gap-2 rounded-full font-bold px-7 py-3.5 hover:bg-white/15"
             >
               <MessageCircle size={17} /> Hubungi Admin
             </a>
           </div>
-        </motion.div>
+        </KartuSorot>
       </section>
     </LandingLayout>
   );
@@ -491,9 +510,25 @@ export default function HomeLanding() {
 
 function Stat({ value, label }) {
   return (
-    <div className="rounded-xl border border-alba-50/25 bg-alba-50/10 backdrop-blur px-3 py-3 text-center transition-transform duration-300 hover:-translate-y-1">
+    <div className="kartu-hidup kaca-gelap rounded-[1.1rem] px-3 py-3 text-center">
       <p className="font-display text-xl font-bold text-gold-200">{value}</p>
       <p className="text-[11px] font-semibold text-alba-200 mt-0.5">{label}</p>
+    </div>
+  );
+}
+
+// Kartu dengan sorotan cahaya yang mengikuti kursor (lihat .sorot di index.css).
+function KartuSorot({ className = '', warna, children }) {
+  const sorot = useSorot();
+  return (
+    <div
+      ref={sorot.ref}
+      onPointerMove={sorot.onPointerMove}
+      onPointerLeave={sorot.onPointerLeave}
+      style={warna ? { '--sorot-warna': warna } : undefined}
+      className={`sorot ${className}`}
+    >
+      {children}
     </div>
   );
 }

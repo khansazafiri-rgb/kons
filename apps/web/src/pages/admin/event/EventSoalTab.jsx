@@ -543,8 +543,8 @@ export default function EventSoalTab({ ev, onSimpan }) {
       {/* Pratinjau: memperlihatkan soal PERSIS seperti yang dilihat peserta -
           tanpa tanda kunci jawaban, karena begitulah tampilannya saat ujian. */}
       {pratinjau && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-stone-900/40 p-4" onClick={() => setPratinjau(null)}>
-          <div className="max-h-[85vh] w-full max-w-xl overflow-y-auto rounded-2xl bg-alba-50 p-6 shadow-xl" onClick={(e) => e.stopPropagation()}>
+        <div className="fixed inset-0 z-50 flex items-center justify-center latar-pop animate-latar p-4" onClick={() => setPratinjau(null)}>
+          <div className="max-h-[85vh] w-full max-w-xl overflow-y-auto rounded-[1.75rem] bg-alba-50 p-6 shadow-pop animate-pop" onClick={(e) => e.stopPropagation()}>
             <div className="flex items-center justify-between">
               <p className="font-display text-sm font-semibold text-stone-800">Seperti yang dilihat peserta</p>
               <button onClick={() => setPratinjau(null)} className="text-stone-400 hover:text-stone-600" aria-label="Tutup"><X size={18} /></button>

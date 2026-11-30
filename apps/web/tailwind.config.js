@@ -125,6 +125,21 @@ module.exports = {
           pendaran hijau di sekeliling setiap kartu. */
        lembut: '0 1px 2px rgba(15, 23, 42, 0.04), 0 8px 24px rgba(15, 23, 42, 0.06)',
        angkat: '0 2px 6px rgba(15, 23, 42, 0.06), 0 18px 48px rgba(15, 23, 42, 0.12)',
+       /* Bayangan berlapis ala Apple: satu garis tipis dekat + satu bayangan
+          jauh yang sangat lembut. Hasilnya kartu terasa "melayang", bukan
+          ditempel dengan bayangan tebal. */
+       float: '0 1px 1px rgba(66, 32, 6, 0.04), 0 6px 12px -4px rgba(66, 32, 6, 0.08), 0 24px 48px -12px rgba(66, 32, 6, 0.18)',
+       /* Untuk pop-up (dialog, menu): lebih jauh dan lebih dalam supaya jelas
+          berada DI ATAS halaman. */
+       pop: '0 0 0 1px rgba(66, 32, 6, 0.06), 0 12px 24px -6px rgba(66, 32, 6, 0.16), 0 40px 80px -16px rgba(66, 32, 6, 0.32)',
+     },
+     transitionTimingFunction: {
+       /* Kurva "keluar" ala iOS: cepat di awal, mendarat sangat pelan. */
+       apple: 'cubic-bezier(0.22, 1, 0.36, 1)',
+       /* Kurva lembar (sheet) iOS. */
+       sheet: 'cubic-bezier(0.32, 0.72, 0, 1)',
+       /* Pegas sedikit memantul - didefinisikan di index.css (--ease-pegas). */
+       pegas: 'var(--ease-pegas)',
      },
      keyframes: {
        'accordion-down': {
@@ -144,14 +159,62 @@ module.exports = {
          },
        },
        'fade-in': {
-         from: { opacity: '0', transform: 'translateY(10px)' },
+         from: { opacity: '0', transform: 'translateY(8px) scale(0.985)' },
+         to: { opacity: '1', transform: 'translateY(0) scale(1)' },
+       },
+       /* Pop-up muncul: membesar dari 92% dengan sedikit pantulan. */
+       pop: {
+         from: { opacity: '0', transform: 'scale(0.92) translateY(8px)' },
+         to: { opacity: '1', transform: 'scale(1) translateY(0)' },
+       },
+       /* Latar gelap di belakang pop-up. */
+       latar: {
+         from: { opacity: '0', backdropFilter: 'blur(0px)' },
+         to: { opacity: '1' },
+       },
+       /* Lembar naik dari bawah (HP). */
+       naik: {
+         from: { opacity: '0', transform: 'translateY(24px)' },
          to: { opacity: '1', transform: 'translateY(0)' },
+       },
+       /* Pilihan jawaban benar: "berdetak" sekali. */
+       benar: {
+         '0%': { transform: 'scale(1)' },
+         '35%': { transform: 'scale(1.025)' },
+         '100%': { transform: 'scale(1)' },
+       },
+       /* Pilihan jawaban salah: geleng kecil, seperti kolom sandi salah di iOS. */
+       goyang: {
+         '0%, 100%': { transform: 'translateX(0)' },
+         '20%': { transform: 'translateX(-6px)' },
+         '40%': { transform: 'translateX(5px)' },
+         '60%': { transform: 'translateX(-3px)' },
+         '80%': { transform: 'translateX(2px)' },
+       },
+       /* Pergantian halaman: cuma opasitas, sengaja TANPA transform - transform
+          di pembungkus halaman membuat header sticky dan bilah bawah fixed
+          ikut bergeser selama animasi berjalan. */
+       halaman: {
+         from: { opacity: '0' },
+         to: { opacity: '1' },
+       },
+       /* Cahaya ambien di hero: bergeser sangat pelan. */
+       melayang: {
+         '0%, 100%': { transform: 'translate3d(0, 0, 0) scale(1)' },
+         '50%': { transform: 'translate3d(3%, -4%, 0) scale(1.08)' },
        },
      },
      animation: {
        'accordion-down': 'accordion-down 0.2s ease-out',
        'accordion-up': 'accordion-up 0.2s ease-out',
        'fade-in': 'fade-in 0.45s cubic-bezier(0.22, 1, 0.36, 1) both',
+       pop: 'pop 0.42s var(--ease-pegas) both',
+       latar: 'latar 0.3s cubic-bezier(0.22, 1, 0.36, 1) both',
+       naik: 'naik 0.5s cubic-bezier(0.32, 0.72, 0, 1) both',
+       benar: 'benar 0.5s var(--ease-pegas)',
+       goyang: 'goyang 0.45s cubic-bezier(0.36, 0.07, 0.19, 0.97)',
+       halaman: 'halaman 0.24s ease-out backwards',
+       melayang: 'melayang 18s ease-in-out infinite',
      },
    },
  },

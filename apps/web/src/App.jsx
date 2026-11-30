@@ -1,5 +1,5 @@
 import React, { Suspense, lazy } from 'react';
-import { Route, Routes, BrowserRouter as Router } from 'react-router-dom';
+import { Route, Routes, BrowserRouter as Router, useLocation } from 'react-router-dom';
 import { MotionConfig } from 'framer-motion';
 import ScrollToTop from './components/ScrollToTop';
 import { AuthProvider } from './context/AuthContext';
@@ -161,6 +161,16 @@ function OlimpFallback({ children }) {
  );
 }
 
+// Pergantian halaman memudar masuk sebentar (0,24 detik), seperti perpindahan
+// layar di aplikasi Apple, bukan berganti mendadak. Sengaja HANYA opasitas:
+// transform di pembungkus ini akan membuat header sticky dan bilah navigasi
+// bawah (position: fixed) ikut bergeser selama animasi. Fill-mode `backwards`
+// supaya setelah selesai tidak ada sisa gaya animasi yang menempel.
+function TransisiHalaman({ children }) {
+ const { pathname } = useLocation();
+ return <div key={pathname} className="animate-halaman">{children}</div>;
+}
+
 function App() {
  return (
    // reducedMotion="user": pengunjung yang menyalakan "kurangi gerakan" di
@@ -173,6 +183,7 @@ function App() {
            apakah yang sedang membuka adalah admin PCV. */}
        <OlimpAuthProvider>
        <ScrollToTop />
+       <TransisiHalaman>
        <Routes>
          <Route path="/" element={<HomeLanding />} />
          <Route path="/student-program" element={<StudentProgramPage />} />
@@ -286,6 +297,7 @@ function App() {
          <Route path="/peminjaman/admin/masuk" element={<OlimpFallback><RentalAdminMasuk /></OlimpFallback>} />
          <Route path="/peminjaman/admin" element={<OlimpFallback><RentalAdminApp /></OlimpFallback>} />
        </Routes>
+       </TransisiHalaman>
        </OlimpAuthProvider>
      </AuthProvider>
    </Router>

@@ -1,10 +1,12 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
+import { motion } from 'framer-motion';
 import { ArrowRight, Lock, Search } from 'lucide-react';
 import Header from '@/components/Header';
 import { useAuth } from '@/context/AuthContext';
 import { muatMataKuliah, muatRingkasan } from '@/lib/belajar';
 import { BatangProgres, KepalaHalaman, KerangkaMemuat, KotakKosong } from '@/components/belajar/UiBelajar';
+import { useMasukSekali, varianAnak, varianInduk } from '@/lib/gerak';
 
 // Daftar mata kuliah: pintu masuk alur "Mata Kuliah > BAB > kegiatan".
 // Satu kartu per mata kuliah dengan progres nyata (PPT dibaca, latihan selesai).
@@ -13,6 +15,7 @@ export default function MataKuliah() {
   const [data, setData] = useState(null);
   const [galat, setGalat] = useState('');
   const [cari, setCari] = useState('');
+  const masuk = useMasukSekali('mata-kuliah');
 
   useEffect(() => {
     let alive = true;
@@ -63,7 +66,7 @@ export default function MataKuliah() {
               value={cari}
               onChange={(e) => setCari(e.target.value)}
               placeholder="Cari mata kuliah"
-              className="w-full rounded-xl border border-alba-300 bg-white py-3 pl-10 pr-4 text-sm focus:border-maroon-400 focus:outline-none focus:ring-4 focus:ring-maroon-600/10"
+              className="w-full rounded-full border border-alba-300 bg-card py-3 pl-10 pr-4 text-sm shadow-card transition-shadow focus:border-maroon-400 focus:outline-none focus:ring-4 focus:ring-maroon-600/10"
             />
           </div>
         )}
@@ -75,18 +78,20 @@ export default function MataKuliah() {
         )}
 
         {data && (
-          <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          <motion.ul variants={varianInduk} {...masuk} className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {tampil.map((s) => {
               const r = data.perMk[s.id] || { bab: 0, pptTotal: 0, pptDibaca: 0, latihanTotal: 0, latihanSelesai: 0, latihanProses: 0 };
               return (
-                <li key={s.id}>
+                <motion.li key={s.id} variants={varianAnak} layout="position">
                   <Link
                     to={`/belajar/${s.id}`}
-                    className="group flex h-full flex-col rounded-2xl border border-alba-200 bg-white p-5 shadow-card transition-colors hover:border-maroon-300"
+                    className="kartu-hidup group flex h-full flex-col rounded-[1.5rem] border border-alba-200 bg-card p-5 shadow-card hover:border-maroon-200"
                   >
                     <span className="flex items-start justify-between gap-3">
                       <span className="font-display text-xl font-semibold leading-snug text-stone-900">{s.name}</span>
-                      <ArrowRight size={18} aria-hidden className="mt-1 shrink-0 text-stone-400 transition-transform group-hover:translate-x-0.5 group-hover:text-maroon-600" />
+                      <span aria-hidden className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-alba-100 text-stone-400 transition-all duration-300 group-hover:bg-maroon-600 group-hover:text-alba-50">
+                        <ArrowRight size={16} className="transition-transform duration-300 group-hover:translate-x-0.5" />
+                      </span>
                     </span>
                     <span className="mt-1 text-sm text-stone-500">{r.bab} BAB{r.latihanProses ? ` · ${r.latihanProses} latihan sedang dikerjakan` : ''}</span>
                     <span className="mt-5 space-y-3 text-[13px]">
@@ -104,10 +109,10 @@ export default function MataKuliah() {
                       </span>
                     </span>
                   </Link>
-                </li>
+                </motion.li>
               );
             })}
-          </ul>
+          </motion.ul>
         )}
       </main>
     </div>

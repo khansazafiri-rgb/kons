@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { AlertTriangle, CheckCircle2, ChevronLeft, ChevronRight, Flag, Lightbulb, ListChecks, RotateCcw, TimerReset, X, XCircle } from 'lucide-react';
+import { animate, useMotionValue } from 'framer-motion';
 import pb from '@/lib/pocketbaseClient';
 import { buildCorpus, buildIndex, analyzeWeakness, loadCorpusFromPocketBase } from '@/lib/weaknessAnalyzer';
 import RichText from '@/lib/richText';
@@ -8,6 +9,7 @@ import { fixText, fixDeep } from '@/lib/textRepair';
 import { isianSiswa, jawabanDiterima, jumlahKotak, nilaiSub, subSudahDiisi } from '@/lib/isian';
 import { BATAS_JAWABAN_ESAI, adalahEsai, esaiSudahDitulis, jumlahDinilai, teksEsaiSiswa } from '@/lib/esai';
 import KunciEsai from '@/components/KunciEsai';
+import CincinProgres from '@/components/CincinProgres';
 
 /*
  QuestionRunner mendukung 6 tipe soal. Karena database TIDAK bisa ditambah field
@@ -733,19 +735,21 @@ export default function QuestionRunner({
              const show = showResult;
              let cls = 'border-alba-300 hover:bg-alba-100/60';
 
-             if (show && opt.correct) cls = 'border-green-600 bg-green-50 shadow-sm';
-             else if (show && isSelected && !opt.correct) cls = 'border-maroon-500 bg-maroon-50';
-             else if (isSelected) cls = 'border-maroon-600 bg-maroon-50';
+             // Umpan balik ala iOS saat jawaban dibuka: opsi benar "berdetak"
+             // sekali, pilihan yang salah menggeleng kecil.
+             if (show && opt.correct) cls = 'border-green-600 bg-green-50 shadow-sm animate-benar';
+             else if (show && isSelected && !opt.correct) cls = 'border-maroon-500 bg-maroon-50 animate-goyang';
+             else if (isSelected) cls = 'border-maroon-600 bg-maroon-50 shadow-[0_4px_14px_-6px_rgba(142,1,0,0.35)]';
 
              return (
                <div key={i} className="flex flex-col">
                  <button
                    onClick={() => choose(i)}
                    disabled={submitted || (mode === 'learning' && isChecked)}
-                   className={`w-full text-left rounded-xl border-2 px-4 py-3 text-sm transition-all duration-200 ${cls} ${!show && !isSelected ? 'hover:border-maroon-300' : ''}`}
+                   className={`pilihan-jawaban w-full text-left rounded-2xl border-2 px-4 py-3 text-sm ${cls} ${!show && !isSelected ? 'hover:border-maroon-300' : ''}`}
                  >
                    <div className="flex gap-3 items-start">
-                     <span className={`w-6 h-6 shrink-0 rounded-full border flex items-center justify-center text-xs font-bold ${
+                     <span className={`w-6 h-6 shrink-0 rounded-full border flex items-center justify-center text-xs font-bold transition-colors duration-200 ${
                        show && opt.correct
                          ? 'bg-green-600 border-green-600 text-white'
                          : (show && isSelected && !opt.correct) || isSelected
@@ -927,17 +931,25 @@ function Kbd({ children }) {
 }
 
 // Ring skor melingkar sederhana berbasis conic-gradient
+// Gaya cincin aktivitas Apple Watch: cincin terisi dengan pegas dan angkanya
+// menghitung naik bersamaan.
 function ScoreRing({ score }) {
  const color = score >= 80 ? '#15803D' : score >= 60 ? '#C9A227' : '#8E0100';
+ const angka = useMotionValue(0);
+ const [tampil, setTampil] = useState(0);
+ useEffect(() => {
+   const kontrol = animate(angka, score, { duration: 1.1, ease: [0.22, 1, 0.36, 1], delay: 0.2, onUpdate: (v) => setTampil(Math.round(v)) });
+   return () => kontrol.stop();
+ }, [score, angka]);
  return (
-   <div
-     className="relative w-24 h-24 rounded-full grid place-items-center shrink-0"
-     style={{ background: `conic-gradient(${color} ${score * 3.6}deg, #EFE7D9 0deg)` }}
+   <CincinProgres
+     ukuran={112}
+     tebal={11}
+     label={`Nilai ${score} dari 100`}
+     cincin={[{ nilai: score / 100, warna: color, jejak: '#EFE7D9' }]}
    >
-     <div className="w-[74px] h-[74px] rounded-full bg-alba-50 grid place-items-center">
-       <span className="font-display font-bold text-2xl" style={{ color }}>{score}</span>
-     </div>
-   </div>
+     <span aria-hidden className="font-display font-bold text-3xl tabular-nums" style={{ color }}>{tampil}</span>
+   </CincinProgres>
  );
 }
 
@@ -951,8 +963,8 @@ function ResultScreen({ score, total, esaiCount = 0, gagalSimpan = false, waktuH
  const adaNilai = total > 0;
  const correct = Math.round((score / 100) * total);
  return (
-   <div className="max-w-2xl mx-auto animate-fade-in">
-     <div className="bg-alba-50 rounded-2xl border border-alba-200 shadow-card p-8 text-center">
+   <div className="max-w-2xl mx-auto animate-pop">
+     <div className="bg-alba-50 rounded-[2rem] border border-alba-200 shadow-float p-8 text-center">
        <p className="text-maroon-600 font-bold tracking-[0.2em] text-xs mb-6">HASIL PENGERJAAN</p>
        {waktuHabis && (
          <p role="status" className="mb-5 rounded-xl border border-maroon-100 bg-maroon-50 px-4 py-3 text-xs font-semibold text-maroon-800 leading-relaxed">

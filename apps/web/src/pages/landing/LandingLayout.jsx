@@ -3,6 +3,7 @@ import { Link, NavLink } from 'react-router-dom';
 import { AnimatePresence, motion } from 'framer-motion';
 import { ArrowRight, Instagram, Menu, MessageCircle, X } from 'lucide-react';
 import { Logo } from '@/components/Header';
+import PilAktif from '@/components/PilAktif';
 
 // Nomor kontak resmi PCV (dipakai lintas halaman landing)
 export const WA_CP = 'https://api.whatsapp.com/send/?phone=6282342831513&text&type=phone_number&app_absent=0';
@@ -100,7 +101,7 @@ export default function LandingLayout({ children }) {
       </a>
       <div className="h-1 bg-maroon-600" />
 
-      <header className={`sticky top-0 z-30 bg-alba-50/90 backdrop-blur border-b border-alba-200 transition-shadow duration-300 ${tergulir || menu ? 'shadow-card' : ''}`}>
+      <header className={`kaca sticky top-0 z-30 border-b transition-[box-shadow,border-color] duration-300 ${tergulir || menu ? 'border-alba-200 shadow-card' : 'border-transparent'}`}>
         <div className="max-w-6xl mx-auto flex items-center justify-between px-6 py-4">
           <Link to="/" aria-label="Beranda PCV Classroom" onClick={() => setMenu(false)}>
             <Logo size="md" />
@@ -111,9 +112,14 @@ export default function LandingLayout({ children }) {
               <NavLink
                 key={n.to}
                 to={n.to}
-                className={({ isActive }) => `rounded-full px-3.5 py-2 transition-colors ${isActive ? 'bg-maroon-50 text-maroon-700' : 'text-stone-700 hover:text-maroon-700'}`}
+                className={({ isActive }) => `relative rounded-full px-3.5 py-2 transition-colors duration-300 ${isActive ? 'text-maroon-700' : 'text-stone-700 hover:bg-stone-900/[0.04] hover:text-maroon-700'}`}
               >
-                {n.label}
+                {({ isActive }) => (
+                  <>
+                    {isActive && <PilAktif grup="landing" className="rounded-full bg-maroon-600/[0.09]" />}
+                    <span className="relative">{n.label}</span>
+                  </>
+                )}
               </NavLink>
             ))}
           </nav>
@@ -121,7 +127,7 @@ export default function LandingLayout({ children }) {
           <div className="flex items-center gap-2">
             <Link
               to="/login"
-              className="inline-flex min-h-[44px] items-center rounded-xl bg-maroon-600 px-4 text-sm font-bold text-alba-50 hover:bg-maroon-700"
+              className="kartu-hidup inline-flex min-h-[44px] items-center rounded-full bg-maroon-600 px-5 text-sm font-bold text-alba-50 shadow-[0_6px_16px_-6px_rgba(142,1,0,0.55)] hover:bg-maroon-700"
             >
               Masuk<span className="hidden sm:inline">&nbsp;Web Siswa</span>
             </Link>
@@ -131,9 +137,11 @@ export default function LandingLayout({ children }) {
               aria-label={menu ? 'Tutup menu' : 'Buka menu lengkap'}
               aria-expanded={menu}
               aria-controls="panel-menu-landing"
-              className="inline-flex min-h-[44px] items-center gap-2 rounded-xl border border-alba-300 px-3.5 text-sm font-semibold text-stone-700 hover:text-maroon-600 hover:border-maroon-300 active:scale-95 transition-all duration-200"
+              className="inline-flex min-h-[44px] items-center gap-2 rounded-full border border-alba-300 px-3.5 text-sm font-semibold text-stone-700 hover:text-maroon-600 hover:border-maroon-300 active:scale-95 transition-all duration-200"
             >
-              {menu ? <X size={18} aria-hidden /> : <Menu size={18} aria-hidden />}
+              <motion.span animate={{ rotate: menu ? 90 : 0 }} transition={{ type: 'spring', stiffness: 520, damping: 34 }} className="flex">
+                {menu ? <X size={18} aria-hidden /> : <Menu size={18} aria-hidden />}
+              </motion.span>
               <span className="hidden sm:inline">{menu ? 'Tutup' : 'Menu'}</span>
             </button>
           </div>
@@ -150,16 +158,16 @@ export default function LandingLayout({ children }) {
               initial={{ height: 0, opacity: 0 }}
               animate={{ height: 'auto', opacity: 1 }}
               exit={{ height: 0, opacity: 0 }}
-              transition={{ duration: 0.38, ease: EASE }}
-              className="overflow-hidden border-t border-alba-200 bg-alba-50"
+              transition={{ duration: 0.45, ease: [0.32, 0.72, 0, 1] }}
+              className="overflow-hidden border-t border-alba-200"
             >
               <div className="max-w-6xl mx-auto px-6 py-4 grid gap-1 sm:grid-cols-2 lg:grid-cols-3">
                 {NAV_ITEMS.map((n, i) => (
                   <motion.div
                     key={n.to}
-                    initial={{ opacity: 0, y: -8 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    transition={{ duration: 0.35, delay: 0.06 + i * 0.03, ease: EASE }}
+                    initial={{ opacity: 0, y: -10, scale: 0.97 }}
+                    animate={{ opacity: 1, y: 0, scale: 1 }}
+                    transition={{ type: 'spring', stiffness: 380, damping: 30, delay: 0.04 + i * 0.03 }}
                   >
                     <NavLink to={n.to} end={n.to === '/'} onClick={() => setMenu(false)} className={navLinkCls}>
                       {n.label}
@@ -172,9 +180,9 @@ export default function LandingLayout({ children }) {
                     memakai berkas konfigurasi yang mereka unduh setelah
                     pendaftarannya disetujui admin. */}
                 <motion.div
-                  initial={{ opacity: 0, y: -8 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  transition={{ duration: 0.35, delay: 0.06 + NAV_ITEMS.length * 0.03, ease: EASE }}
+                  initial={{ opacity: 0, y: -10, scale: 0.97 }}
+                  animate={{ opacity: 1, y: 0, scale: 1 }}
+                  transition={{ type: 'spring', stiffness: 380, damping: 30, delay: 0.04 + NAV_ITEMS.length * 0.03 }}
                 >
                   <Link
                     to="/login"

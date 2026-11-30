@@ -555,8 +555,8 @@ function BarisRiwayat({ r, onPreview }) {
 function PreviewRiwayat({ data, onClose }) {
   const items = Array.isArray(data.detail) ? data.detail : [data.detail];
   return (
-    <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4" onClick={onClose}>
-      <div className="bg-alba-50 rounded-2xl w-full max-w-2xl max-h-[85vh] overflow-y-auto scrollbar-thin p-6 shadow-card-hover" onClick={(e) => e.stopPropagation()}>
+    <div className="fixed inset-0 latar-pop animate-latar z-50 flex items-center justify-center p-4" onClick={onClose}>
+      <div className="bg-alba-50 rounded-[1.75rem] w-full max-w-2xl max-h-[85vh] overflow-y-auto scrollbar-thin p-6 shadow-pop animate-pop" onClick={(e) => e.stopPropagation()}>
         <div className="flex items-start justify-between gap-3 mb-4">
           <div>
             <h3 className="font-display text-lg font-semibold text-maroon-700">{data.summary}</h3>
