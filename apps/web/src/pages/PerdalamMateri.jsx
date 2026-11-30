@@ -7,6 +7,8 @@ import useUrlState from '@/lib/useUrlState';
 import { filterLatihan, filterTampilMateri, gabung } from '@/lib/chapterScope';
 import { useAuth } from '@/context/AuthContext';
 import ChapterSelect from '@/components/ChapterSelect';
+import GambarObjek from '@/components/GambarObjek';
+import { GAMBAR } from '@/lib/gambar';
 
 export default function PerdalamMateri() {
  const { user, role } = useAuth();
@@ -127,6 +129,7 @@ export default function PerdalamMateri() {
    <div className="min-h-screen bg-paper">
      <Header />
      <div className="max-w-3xl mx-auto px-6 py-14">
+       <GambarObjek utama src={GAMBAR.fitur.bacaPpt} className="-ml-1 mb-4 h-20 w-20 animate-pop drop-shadow-[0_12px_16px_rgba(66,32,6,0.2)]" />
        <p className="text-maroon-600 font-bold tracking-[0.2em] text-xs mb-2 flex items-center gap-2">
          <BookOpenText size={14} />
          BACA PPT

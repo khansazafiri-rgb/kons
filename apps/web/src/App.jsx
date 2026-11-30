@@ -2,6 +2,8 @@ import React, { Suspense, lazy } from 'react';
 import { Route, Routes, BrowserRouter as Router, useLocation } from 'react-router-dom';
 import { MotionConfig } from 'framer-motion';
 import ScrollToTop from './components/ScrollToTop';
+import GambarObjek from './components/GambarObjek';
+import { GAMBAR } from './lib/gambar';
 import { AuthProvider } from './context/AuthContext';
 import { OlimpAuthProvider } from './context/OlimpAuthContext';
 import ProtectedRoute from './components/ProtectedRoute';
@@ -118,7 +120,8 @@ class BatasGalat extends React.Component {
 
     return (
       <div className="min-h-screen bg-alba-50 px-6 py-24">
-        <div className="mx-auto max-w-md rounded-2xl border border-alba-200 bg-white p-8 text-center shadow-card">
+        <div className="mx-auto max-w-md rounded-[2rem] border border-alba-200 bg-white p-8 text-center shadow-float">
+          <GambarObjek utama src={GAMBAR.galat} className="mx-auto mb-4 h-28 w-28 animate-pop" />
           <h1 className="font-display text-xl font-semibold text-stone-800">
             {versiBaru ? 'Halamannya baru diperbarui' : 'Halaman ini gagal dibuka'}
           </h1>

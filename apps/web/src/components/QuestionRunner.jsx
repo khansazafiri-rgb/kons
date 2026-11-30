@@ -10,6 +10,8 @@ import { isianSiswa, jawabanDiterima, jumlahKotak, nilaiSub, subSudahDiisi } fro
 import { BATAS_JAWABAN_ESAI, adalahEsai, esaiSudahDitulis, jumlahDinilai, teksEsaiSiswa } from '@/lib/esai';
 import KunciEsai from '@/components/KunciEsai';
 import CincinProgres from '@/components/CincinProgres';
+import GambarObjek from '@/components/GambarObjek';
+import { GAMBAR } from '@/lib/gambar';
 
 /*
  QuestionRunner mendukung 6 tipe soal. Karena database TIDAK bisa ditambah field
@@ -964,7 +966,11 @@ function ResultScreen({ score, total, esaiCount = 0, gagalSimpan = false, waktuH
  const correct = Math.round((score / 100) * total);
  return (
    <div className="max-w-2xl mx-auto animate-pop">
-     <div className="bg-alba-50 rounded-[2rem] border border-alba-200 shadow-float p-8 text-center">
+     <div className="relative overflow-hidden bg-alba-50 rounded-[2rem] border border-alba-200 shadow-float p-8 text-center">
+       {/* Nilai tinggi dirayakan dengan medali yang "jatuh" ke pojok kartu. */}
+       {adaNilai && score >= 80 && (
+         <GambarObjek utama src={GAMBAR.tuntas} className="pointer-events-none absolute -right-3 -top-2 h-24 w-24 rotate-12 animate-pop drop-shadow-[0_12px_16px_rgba(66,32,6,0.25)] sm:h-28 sm:w-28" style={{ animationDelay: '0.5s' }} />
+       )}
        <p className="text-maroon-600 font-bold tracking-[0.2em] text-xs mb-6">HASIL PENGERJAAN</p>
        {waktuHabis && (
          <p role="status" className="mb-5 rounded-xl border border-maroon-100 bg-maroon-50 px-4 py-3 text-xs font-semibold text-maroon-800 leading-relaxed">

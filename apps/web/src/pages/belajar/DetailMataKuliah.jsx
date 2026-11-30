@@ -5,7 +5,9 @@ import Header from '@/components/Header';
 import { useAuth } from '@/context/AuthContext';
 import useUrlState from '@/lib/useUrlState';
 import { muatDetailMataKuliah, muatMataKuliah, STATUS, tautan } from '@/lib/belajar';
-import { BatangProgres, Jejak, KepalaHalaman, KerangkaMemuat, KotakKosong, StatusPill } from '@/components/belajar/UiBelajar';
+import { BatangProgres, Jejak, KerangkaMemuat, KotakKosong, StatusPill } from '@/components/belajar/UiBelajar';
+import GambarObjek from '@/components/GambarObjek';
+import { GAMBAR, sampulMataKuliah } from '@/lib/gambar';
 
 const FILTER = [
   { v: 'semua', label: 'Semua BAB' },
@@ -195,18 +197,37 @@ export default function DetailMataKuliah() {
 
         {data && (
           <>
-            <KepalaHalaman judul={data.subject.name} sub="Ikuti urutan yang disorot, atau langsung buka bagian yang kamu butuhkan.">
-              <div className="mt-6 grid gap-3 sm:grid-cols-3">
-                <div className="rounded-xl border border-alba-200 bg-white p-4">
+            {/* Banner mata kuliah: panel maroon dengan objek 3D sampulnya yang
+                melayang di kanan (lihat lib/gambar.js). */}
+            <header className="relative mb-4 overflow-hidden rounded-[2rem] bg-maroon-weave px-7 pb-8 pt-7 text-alba-50 shadow-float md:px-9 md:pb-10 md:pt-9">
+              <span aria-hidden className="pointer-events-none absolute -right-16 -top-20 h-80 w-80 animate-melayang rounded-full bg-[radial-gradient(circle,rgba(255,214,170,0.3),transparent_65%)]" />
+              <span aria-hidden className="pointer-events-none absolute inset-0 texture-noise opacity-[0.05]" />
+              <span aria-hidden className="pointer-events-none absolute -bottom-28 left-1/3 h-64 w-64 rounded-full border border-alba-50/10" />
+              <GambarObjek
+                utama
+                src={sampulMataKuliah(data.subject.name)}
+                className="pointer-events-none absolute -bottom-4 right-1 h-36 w-36 animate-ambang drop-shadow-[0_24px_28px_rgba(0,0,0,0.45)] sm:right-4 sm:h-48 sm:w-48 md:right-8 md:h-56 md:w-56"
+              />
+              <div className="relative pr-32 sm:pr-48 md:pr-60">
+                <p className="mb-3 inline-flex items-center rounded-full kaca-gelap px-3 py-1 text-[11px] font-bold uppercase tracking-[0.16em] text-alba-50/90">Mata Kuliah</p>
+                <h1 tabIndex={-1} id="judul-halaman" className="font-display text-3xl font-semibold leading-tight tracking-tight outline-none md:text-[2.6rem]">
+                  {data.subject.name}
+                </h1>
+                <p className="mt-2 max-w-md text-[15px] leading-relaxed text-alba-50/85">Ikuti urutan yang disorot, atau langsung buka bagian yang kamu butuhkan.</p>
+              </div>
+            </header>
+            <div className="mb-8">
+              <div className="grid gap-3 sm:grid-cols-3">
+                <div className="rounded-2xl border border-alba-200 bg-card p-4 shadow-card">
                   <p className="mb-1 flex justify-between text-[13px] font-semibold text-stone-700"><span>PPT dibaca</span><span>{ringkas.pptDibaca}/{ringkas.pptTotal}</span></p>
                   <BatangProgres nilai={ringkas.pptDibaca} maks={ringkas.pptTotal} label="PPT dibaca" />
                 </div>
-                <div className="rounded-xl border border-alba-200 bg-white p-4">
+                <div className="rounded-2xl border border-alba-200 bg-card p-4 shadow-card">
                   <p className="mb-1 flex justify-between text-[13px] font-semibold text-stone-700"><span>Latihan selesai</span><span>{ringkas.latSelesai}/{ringkas.latTotal}</span></p>
                   <BatangProgres nilai={ringkas.latSelesai} maks={ringkas.latTotal} label="Latihan selesai" />
                 </div>
                 {data.ujianBerikut ? (
-                  <div className="flex items-center gap-3 rounded-xl border border-maroon-100 bg-maroon-50 p-4">
+                  <div className="flex items-center gap-3 rounded-2xl border border-maroon-100 bg-maroon-50 p-4">
                     <CalendarClock size={20} aria-hidden className="shrink-0 text-maroon-600" />
                     <p className="text-[13px] leading-snug text-stone-700">
                       <span className="block font-bold text-stone-900">{data.ujianBerikut.nama}</span>
@@ -218,7 +239,7 @@ export default function DetailMataKuliah() {
                   <div className="rounded-xl border border-dashed border-alba-300 p-4 text-[13px] text-stone-500">Belum ada jadwal ujian untuk mata kuliah ini.</div>
                 )}
               </div>
-            </KepalaHalaman>
+            </div>
 
             <div role="tablist" aria-label="Bagian mata kuliah" className="mb-6 inline-flex gap-1 rounded-full border border-alba-200 bg-white p-1">
               <button type="button" role="tab" id="tab-bab" aria-controls="panel-bab" aria-selected={tab === 'bab'} onClick={() => setTab('bab')} className={tabCls(tab === 'bab')}>
@@ -257,7 +278,7 @@ export default function DetailMataKuliah() {
                 <p className="sr-only" aria-live="polite">{babTampil.length} BAB ditampilkan</p>
 
                 {data.bab.length === 0 ? (
-                  <KotakKosong judul="Belum ada BAB" isi="Pengajar belum menambahkan BAB untuk mata kuliah ini." />
+                  <KotakKosong gambar={GAMBAR.kosongMataKuliah} judul="Belum ada BAB" isi="Pengajar belum menambahkan BAB untuk mata kuliah ini." />
                 ) : babTampil.length === 0 ? (
                   <KotakKosong judul="Tidak ada BAB yang cocok" isi="Ganti kata kunci atau pilihan saringan." />
                 ) : (
@@ -274,7 +295,7 @@ export default function DetailMataKuliah() {
                   Soal dari ujian sebelumnya, dikelompokkan per paket. Bisa dikerjakan dengan timer (Mode Simulasi), mode learning, atau langsung baca pembahasannya.
                 </p>
                 {data.tahunLalu.length === 0 ? (
-                  <KotakKosong judul="Belum ada soal tahun sebelumnya" isi="Untuk kampusmu belum ada paket soal tahun sebelumnya di mata kuliah ini." />
+                  <KotakKosong gambar={GAMBAR.fitur.soalTahunLalu} judul="Belum ada soal tahun sebelumnya" isi="Untuk kampusmu belum ada paket soal tahun sebelumnya di mata kuliah ini." />
                 ) : (
                   <ul className="grid gap-3 sm:grid-cols-2">
                     {data.tahunLalu.map((t) => (

@@ -13,6 +13,8 @@ import { idUrutan, susunSoal } from '@/lib/acakSoal';
 import { buatAntrianSimpan } from '@/lib/antrianSimpan';
 import useUrlState from '@/lib/useUrlState';
 import { tautan } from '@/lib/belajar';
+import GambarObjek from '@/components/GambarObjek';
+import { GAMBAR } from '@/lib/gambar';
 
 export default function CicilBelajar() {
  const { user, role } = useAuth();
@@ -398,6 +400,7 @@ export default function CicilBelajar() {
            <ArrowLeft size={15} aria-hidden /> Kembali ke daftar BAB
          </Link>
        )}
+       <GambarObjek utama src={GAMBAR.fitur.soalTiapBab} className="-ml-1 mb-4 h-20 w-20 animate-pop drop-shadow-[0_12px_16px_rgba(66,32,6,0.2)]" />
        <p className="text-maroon-600 font-bold tracking-[0.2em] text-xs mb-2 flex items-center gap-2">
          <ClipboardList size={14} />
          KERJAKAN SOAL TIAP BAB

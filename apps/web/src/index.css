@@ -447,6 +447,11 @@ body[data-fokus] .nav-bawah { display: none; }
   }
 }
 
+/* Rak geser ke samping (pintasan & mata kuliah di HP): tetap bisa digeser
+   dengan jari/trackpad, tapi tanpa batang scrollbar yang mengganggu. */
+.tanpa-scrollbar { scrollbar-width: none; -ms-overflow-style: none; }
+.tanpa-scrollbar::-webkit-scrollbar { display: none; }
+
 /* Pilihan jawaban: rapat saat ditekan, pegas saat dilepas. */
 .pilihan-jawaban { transition: scale 0.4s var(--ease-pegas), background-color 0.2s ease, border-color 0.2s ease, box-shadow 0.3s ease; }
 .pilihan-jawaban:not(:disabled):active { scale: 0.985; transition-duration: 0.12s; }

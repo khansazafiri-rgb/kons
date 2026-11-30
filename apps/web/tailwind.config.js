@@ -198,6 +198,11 @@ module.exports = {
          from: { opacity: '0' },
          to: { opacity: '1' },
        },
+       /* Objek 3D melayang naik-turun pelan, seperti diletakkan di udara. */
+       ambang: {
+         '0%, 100%': { transform: 'translateY(0) rotate(0deg)' },
+         '50%': { transform: 'translateY(-10px) rotate(-1.5deg)' },
+       },
        /* Cahaya ambien di hero: bergeser sangat pelan. */
        melayang: {
          '0%, 100%': { transform: 'translate3d(0, 0, 0) scale(1)' },
@@ -215,6 +220,7 @@ module.exports = {
        goyang: 'goyang 0.45s cubic-bezier(0.36, 0.07, 0.19, 0.97)',
        halaman: 'halaman 0.24s ease-out backwards',
        melayang: 'melayang 18s ease-in-out infinite',
+       ambang: 'ambang 7s ease-in-out infinite',
      },
    },
  },

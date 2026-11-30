@@ -13,6 +13,8 @@ import { panggilEvent } from '@/lib/eventLomba';
 import pb from '@/lib/pocketbaseClient';
 import { resolveLandingTexts } from '@/lib/landingContent';
 import { useSorot } from '@/lib/gerak';
+import GambarObjek from '@/components/GambarObjek';
+import { GAMBAR } from '@/lib/gambar';
 
 // ===== Konten company profile =====
 // Teks utama (hero, statistik, CTA) bisa diedit admin lewat Dashboard Admin →
@@ -24,14 +26,14 @@ import { useSorot } from '@/lib/gerak';
 // fitur produk, jadi tidak bergantung pada aset foto dari luar.
 
 const PROGRAMS = [
-  { icon: GraduationCap, title: 'Kelas Akademik', desc: 'Pendampingan materi preklinik per semester, sistematis bareng tentor yang sudah melewati blok yang sama.' },
-  { icon: Trophy, title: 'Kelas Olimpiade', desc: 'Pembinaan intensif menuju olimpiade kedokteran nasional dan internasional, dibimbing para medalis.' },
-  { icon: FlaskConical, title: 'Kelas Penelitian', desc: 'Bimbingan karya ilmiah dari ide sampai lomba: essay, poster, literature review, oral presentation.' },
-  { icon: BookOpenText, title: 'Kelas Private', desc: 'Sesi 1-on-1 yang jadwal dan materinya menyesuaikan kebutuhanmu sepenuhnya.' },
-  { icon: Medal, title: 'TryOut Olimpiade', desc: 'Simulasi soal berskala kompetisi untuk mengukur kesiapanmu.' },
-  { icon: Mic, title: 'Webinar Insightful', desc: 'Sharing session bareng dokter dan mahasiswa berprestasi.' },
-  { icon: Sparkles, title: 'Free Class PCV', desc: 'Kelas gratis rutin, termasuk Free Class khusus maba FK tiap tahun.' },
-  { icon: Package, title: 'Banyak Lainnya', desc: 'Sewa alat keterampilan medik, kuis klinis, dan komunitas belajar.' },
+  { icon: GraduationCap, gambar: GAMBAR.program.akademik, title: 'Kelas Akademik', desc: 'Pendampingan materi preklinik per semester, sistematis bareng tentor yang sudah melewati blok yang sama.' },
+  { icon: Trophy, gambar: GAMBAR.program.olimpiade, title: 'Kelas Olimpiade', desc: 'Pembinaan intensif menuju olimpiade kedokteran nasional dan internasional, dibimbing para medalis.' },
+  { icon: FlaskConical, gambar: GAMBAR.program.penelitian, title: 'Kelas Penelitian', desc: 'Bimbingan karya ilmiah dari ide sampai lomba: essay, poster, literature review, oral presentation.' },
+  { icon: BookOpenText, gambar: GAMBAR.program.private, title: 'Kelas Private', desc: 'Sesi 1-on-1 yang jadwal dan materinya menyesuaikan kebutuhanmu sepenuhnya.' },
+  { icon: Medal, gambar: GAMBAR.program.tryout, title: 'TryOut Olimpiade', desc: 'Simulasi soal berskala kompetisi untuk mengukur kesiapanmu.' },
+  { icon: Mic, gambar: GAMBAR.program.webinar, title: 'Webinar Insightful', desc: 'Sharing session bareng dokter dan mahasiswa berprestasi.' },
+  { icon: Sparkles, gambar: GAMBAR.program.freeClass, title: 'Free Class PCV', desc: 'Kelas gratis rutin, termasuk Free Class khusus maba FK tiap tahun.' },
+  { icon: Package, gambar: GAMBAR.program.lainnya, title: 'Banyak Lainnya', desc: 'Sewa alat keterampilan medik, kuis klinis, dan komunitas belajar.' },
 ];
 
 const TENTOR_POINTS = [
@@ -84,26 +86,33 @@ function SectionTitle({ eyebrow, title, sub }) {
   );
 }
 
-// Panel identitas statis: dipakai bila belum ada poster pendaftaran yang buka.
+// Visual hero bila belum ada poster pendaftaran yang buka: jantung 3D yang
+// melayang, dikelilingi label kaca berisi fitur web siswa (gaya halaman produk
+// Apple). Di HP label disembunyikan - cukup objeknya, supaya tombol utama tetap
+// dekat dengan layar pertama.
 function HeroCadangan() {
+  const label = [
+    [BookOpenText, 'Baca PPT + video per BAB', 'left-0 top-[10%] lg:-left-4'],
+    [CalendarClock, 'Reminder ujian & kelas', 'right-0 top-[46%] lg:-right-2'],
+    [Trophy, 'Soal tahun sebelumnya', 'left-[4%] bottom-[6%]'],
+  ];
   return (
-    <div className="hidden lg:block rounded-[2rem] kaca-gelap p-8 shadow-[0_40px_80px_-24px_rgba(0,0,0,0.5)]">
-      <div className="flex items-center gap-4 border-b border-alba-50/15 pb-6">
-        <img src={PCV_LOGO_URL} onError={(e) => { e.currentTarget.src = PCV_LOGO_LOCAL; }} referrerPolicy="no-referrer" alt="Logo PCV" className="h-16 w-16 rounded-2xl object-cover" />
-        <div>
-          <p className="font-display text-xl font-semibold leading-tight">Primus Coltus Virtus</p>
-          <p className="mt-1 text-xs text-alba-200">Prime in Cultivating Virtue</p>
-        </div>
-      </div>
-      <ul className="mt-6 space-y-3 text-sm">
-        {[
-          [BookOpenText, 'Baca PPT + video per BAB', 'PPT simplifikasi tentor, tinggal buka dan pelajari'],
-          [CalendarClock, 'Reminder ujian & kelas', 'Hitung mundur ujian dan pengingat jadwal kelasmu'],
-          [Trophy, 'Soal tahun sebelumnya', 'Bertimer seperti ujian asli, plus skor dan pembahasan'],
-        ].map(([Ikon, judul, isi]) => (
-          <li key={judul} className="flex items-center gap-3.5 rounded-2xl border border-alba-50/15 bg-alba-50/5 px-5 py-3.5">
-            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-gold-400/90 text-maroon-900"><Ikon size={16} aria-hidden /></span>
-            <span><span className="block font-bold leading-tight">{judul}</span><span className="mt-0.5 block text-xs text-alba-200">{isi}</span></span>
+    <div className="relative mx-auto w-full max-w-[26rem] lg:max-w-[30rem]">
+      <div aria-hidden className="absolute inset-[12%] rounded-full bg-[radial-gradient(circle,rgba(255,214,170,0.38),transparent_68%)] blur-2xl" />
+      <GambarObjek
+        utama
+        src={GAMBAR.hero}
+        className="relative mx-auto h-52 w-52 animate-ambang drop-shadow-[0_30px_40px_rgba(0,0,0,0.45)] sm:h-72 sm:w-72 lg:h-[26rem] lg:w-[26rem]"
+      />
+      <ul className="hidden sm:block">
+        {label.map(([Ikon, teks, posisi], i) => (
+          <li
+            key={teks}
+            className={`absolute flex animate-pop items-center gap-2.5 rounded-2xl kaca-gelap py-2 pl-2 pr-4 text-sm font-semibold shadow-[0_16px_32px_-12px_rgba(0,0,0,0.5)] ${posisi}`}
+            style={{ animationDelay: `${0.25 + i * 0.12}s` }}
+          >
+            <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-gold-400/90 text-maroon-900"><Ikon size={15} aria-hidden /></span>
+            {teks}
           </li>
         ))}
       </ul>
@@ -315,8 +324,9 @@ export default function HomeLanding() {
         <h2 id="judul-jalur" className="sr-only">Mulai dari mana</h2>
         <div className="grid gap-5 md:grid-cols-2">
           <KartuSorot className="gulir-muncul rounded-[2rem] border border-alba-200 bg-white p-8 shadow-card" warna="rgba(142, 1, 0, 0.06)">
+            <GambarObjek src={GAMBAR.program.private} className="pointer-events-none absolute right-5 top-5 h-20 w-20 drop-shadow-[0_10px_12px_rgba(66,32,6,0.2)] sm:h-24 sm:w-24" />
             <p className="text-xs font-bold uppercase tracking-[0.18em] text-maroon-600">Calon siswa</p>
-            <h3 className="mt-2 font-display text-2xl font-semibold">Cari kelas yang cocok</h3>
+            <h3 className="mt-2 pr-24 font-display text-2xl font-semibold">Cari kelas yang cocok</h3>
             <p className="mt-2 text-sm leading-relaxed text-stone-600">
               Lihat pilihan kelas akademik, olimpiade, penelitian, dan privat, lalu tanya jadwal dan biayanya langsung ke admin.
             </p>
@@ -330,8 +340,9 @@ export default function HomeLanding() {
             </div>
           </KartuSorot>
           <KartuSorot className="gulir-muncul rounded-[2rem] border border-maroon-100 bg-maroon-50/50 p-8" warna="rgba(142, 1, 0, 0.08)">
+            <GambarObjek src={GAMBAR.fitur.bacaPpt} className="pointer-events-none absolute right-5 top-5 h-20 w-20 drop-shadow-[0_10px_12px_rgba(66,32,6,0.2)] sm:h-24 sm:w-24" />
             <p className="text-xs font-bold uppercase tracking-[0.18em] text-maroon-600">Sudah jadi siswa PCV</p>
-            <h3 className="mt-2 font-display text-2xl font-semibold">Belajar di Web Siswa</h3>
+            <h3 className="mt-2 pr-24 font-display text-2xl font-semibold">Belajar di Web Siswa</h3>
             <ul className="mt-3 space-y-1.5 text-sm text-stone-700">
               {['PPT ringkas per mata kuliah dan BAB', 'Latihan soal tiap BAB dengan pembahasan tiap opsi', 'Soal tahun sebelumnya dengan timer', 'Jadwal kelas dan pengingat ujian'].map((t) => (
                 <li key={t} className="flex gap-2"><span aria-hidden className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-maroon-600" />{t}</li>
@@ -376,19 +387,22 @@ export default function HomeLanding() {
                         : 'bg-gold-100/40 border border-gold-200'
                   } ${lebar ? 'sm:col-span-2' : ''}`}
                 >
-                  {unggulan && (
+                  {unggulan ? (
                     <>
                       <span aria-hidden className="pointer-events-none absolute -right-16 -top-16 h-64 w-64 rounded-full border border-alba-50/15" />
-                      <span aria-hidden className="pointer-events-none absolute -right-6 -top-6 h-40 w-40 rounded-full border border-gold-400/25" />
+                      <span aria-hidden className="pointer-events-none absolute right-6 top-4 h-52 w-52 rounded-full bg-[radial-gradient(circle,rgba(255,214,170,0.32),transparent_68%)] blur-xl lg:h-72 lg:w-72" />
+                      <GambarObjek
+                        src={c.gambar}
+                        className="pointer-events-none absolute right-2 top-2 h-40 w-40 animate-ambang drop-shadow-[0_24px_28px_rgba(0,0,0,0.45)] sm:h-48 sm:w-48 lg:right-4 lg:top-6 lg:h-64 lg:w-64"
+                      />
+                      <div className="h-24 sm:h-20 lg:h-40" aria-hidden />
                     </>
+                  ) : (
+                    <GambarObjek
+                      src={c.gambar}
+                      className="relative -ml-1 -mt-1 mb-3 h-20 w-20 drop-shadow-[0_10px_12px_rgba(66,32,6,0.2)] transition-transform duration-500 ease-pegas group-hover:-translate-y-1 group-hover:-rotate-6 group-hover:scale-110"
+                    />
                   )}
-                  <div className={`relative flex items-center justify-center mb-4 transition-transform duration-500 ease-pegas group-hover:scale-110 group-hover:-rotate-6 ${
-                    unggulan
-                      ? 'w-14 h-14 rounded-[1.1rem] bg-alba-50/15 text-gold-200 ring-1 ring-alba-50/25'
-                      : `w-11 h-11 rounded-[0.9rem] text-alba-50 shadow-[inset_0_1px_0_rgba(255,255,255,0.25)] ${i < 4 ? 'bg-gradient-to-b from-maroon-500 to-maroon-700' : 'bg-gradient-to-b from-gold-400 to-gold-600'}`
-                  }`}>
-                    <c.icon size={unggulan ? 24 : 18} />
-                  </div>
                   <h3 className={`relative font-display font-semibold mb-1.5 tracking-tight ${unggulan ? 'text-3xl' : 'text-lg'}`}>{c.title}</h3>
                   <p className={`relative text-sm leading-relaxed ${unggulan ? 'text-alba-100/90 max-w-md text-[15px]' : 'text-stone-600'}`}>{c.desc}</p>
                 </motion.div>

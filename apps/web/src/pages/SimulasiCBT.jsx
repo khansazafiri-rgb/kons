@@ -11,6 +11,8 @@ import { idUrutan, susunSoal, urutkanSesuai } from '@/lib/acakSoal';
 import { bacaCadangan, buatAntrianSimpan, gabungDenganCadangan, hapusCadangan, tulisCadangan } from '@/lib/antrianSimpan';
 import { cocokUniversitas, filterCbtKind, filterTampilSoal, gabung } from '@/lib/chapterScope';
 import useUrlState from '@/lib/useUrlState';
+import GambarObjek from '@/components/GambarObjek';
+import { GAMBAR } from '@/lib/gambar';
 
 // Soal simulasi dikelompokkan per BAB bernama bebas (bukan lagi "Paket 1/2/3"
 // bernomor), dan tiap BAB menempel pada satu universitas. Siswa hanya melihat
@@ -531,6 +533,7 @@ export default function SimulasiCBT() {
            <ArrowLeft size={15} aria-hidden /> Kembali ke mata kuliah
          </Link>
        )}
+       <GambarObjek utama src={GAMBAR.fitur.soalTahunLalu} className="-ml-1 mb-4 h-20 w-20 animate-pop drop-shadow-[0_12px_16px_rgba(66,32,6,0.2)]" />
        <p className="text-maroon-600 font-bold tracking-[0.2em] text-xs mb-2 flex items-center gap-2">
          <Timer size={14} />
          KERJAKAN SOAL TAHUN SEBELUMNYA

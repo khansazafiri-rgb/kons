@@ -7,6 +7,8 @@ import PanelOsmolalitas from '@/components/klinis/PanelOsmolalitas';
 import PanelGinjal from '@/components/klinis/PanelGinjal';
 import PanelGizi from '@/components/klinis/PanelGizi';
 import { bacaRiwayat, entriKeTeks, hapusRiwayat, kosongkanRiwayat, simpanRiwayat, waktuTeks } from '@/lib/klinis/riwayat';
+import GambarObjek from '@/components/GambarObjek';
+import { GAMBAR } from '@/lib/gambar';
 
 // KALKULATOR KLINIS - ruang coba-coba interaktif di web siswa.
 //
@@ -66,6 +68,7 @@ export default function KalkulatorKlinis() {
       <Header />
 
       <div className="max-w-6xl mx-auto px-6 pt-14 pb-6">
+        <GambarObjek utama src={GAMBAR.fitur.kalkulatorKlinis} className="-ml-1 mb-4 h-20 w-20 animate-pop drop-shadow-[0_12px_16px_rgba(66,32,6,0.2)]" />
         <p className="text-maroon-600 font-bold tracking-[0.2em] text-xs mb-2 flex items-center gap-2">
           <Stethoscope size={14} />
           KALKULATOR KLINIS
