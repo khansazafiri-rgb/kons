@@ -7,26 +7,32 @@ import {
 } from 'lucide-react';
 import LandingLayout, { fadeUp } from './LandingLayout';
 import pb from '@/lib/pocketbaseClient';
+import GambarObjek from '@/components/GambarObjek';
+import { GAMBAR, sampulMataKuliah } from '@/lib/gambar';
 
 const FEATURES = [
   {
     icon: BookOpenText,
     title: 'Baca PPT',
+    gambar: GAMBAR.fitur.bacaPpt,
     desc: 'PPT high-yield per topik yang sudah distandarisasi tentor. Baca ringkas, fokus ke materi yang sering keluar.',
   },
   {
     icon: ClipboardList,
     title: 'Kerjakan Soal Tiap BAB',
+    gambar: GAMBAR.fitur.soalTiapBab,
     desc: 'Latihan soal yang terpisah otomatis per BAB. Jawab, langsung dapat pembahasan tiap opsi, termasuk soal essai bergambar yang dinilai otomatis.',
   },
   {
     icon: Timer,
     title: 'Kerjakan Soal Tahun Sebelumnya',
+    gambar: GAMBAR.fitur.soalTahunLalu,
     desc: 'Kerjakan soal-soal ujian tahun sebelumnya, bisa dalam mode ujian bertimer persis suasana exam asli: timer berjalan, submit di akhir, skor langsung keluar.',
   },
   {
     icon: CalendarClock,
     title: 'Reminder Ujian',
+    gambar: GAMBAR.fitur.jadwalKelas,
     desc: 'Countdown jadwal ujian tiap mata kuliah tampil di beranda, biar persiapanmu selalu terukur.',
   },
 ];
@@ -40,7 +46,7 @@ export default function StudentWebPage() {
   return (
     <LandingLayout>
       {/* Intro */}
-      <section className="max-w-6xl mx-auto px-6 pt-20 pb-14">
+      <section className="max-w-6xl mx-auto px-6 pt-16 pb-14 grid gap-10 lg:grid-cols-[1.15fr_0.85fr] lg:items-center lg:pt-20">
         <motion.div {...fadeUp} className="max-w-3xl">
           <p className="text-maroon-600 font-bold tracking-[0.2em] text-xs mb-3">STUDENT WEB</p>
           <h1 className="font-display text-4xl font-semibold leading-tight mb-5">
@@ -52,6 +58,7 @@ export default function StudentWebPage() {
             yang bisa diakses kapan pun.
           </p>
         </motion.div>
+        <KolaseMataKuliah />
       </section>
 
       {/* Fitur */}
@@ -59,10 +66,8 @@ export default function StudentWebPage() {
         <div className="max-w-6xl mx-auto px-6 py-16">
           <motion.div {...fadeUp} className="grid sm:grid-cols-2 gap-6">
             {FEATURES.map((f) => (
-              <div key={f.title} className="rounded-2xl bg-alba-50 border border-alba-200 p-7 shadow-card hover:shadow-card-hover hover:-translate-y-0.5 transition-all">
-                <div className="w-11 h-11 rounded-xl bg-maroon-600 text-alba-50 flex items-center justify-center mb-5">
-                  <f.icon size={20} />
-                </div>
+              <div key={f.title} className="gulir-muncul kartu-hidup group rounded-[1.75rem] bg-alba-50 border border-alba-200 p-7 shadow-card">
+                <GambarObjek src={f.gambar} className="-ml-1 -mt-2 mb-3 h-24 w-24 drop-shadow-[0_12px_14px_rgba(66,32,6,0.2)] transition-transform duration-500 ease-pegas group-hover:-translate-y-1 group-hover:-rotate-3 group-hover:scale-110" />
                 <h3 className="font-display text-lg font-semibold mb-2">{f.title}</h3>
                 <p className="text-sm text-stone-600 leading-relaxed">{f.desc}</p>
               </div>
@@ -289,5 +294,31 @@ function TourVideo() {
         {isFull ? 'Kembali' : 'Layar Penuh'}
       </button>
     </motion.div>
+  );
+}
+
+// Kolase sampul mata kuliah di samping intro: panel maroon dengan tiga objek
+// 3D yang melayang bergantian. Murni dekoratif - daftar mata kuliah yang
+// sebenarnya ada di bagian "isi web" di bawah.
+function KolaseMataKuliah() {
+  const objek = [
+    ['Anatomi', 'left-[4%] top-[8%] h-40 w-40 sm:h-48 sm:w-48', '0s'],
+    ['Fisiologi Kardiovaskular', 'right-[2%] top-[22%] h-36 w-36 sm:h-44 sm:w-44', '-2.3s'],
+    ['Histologi', 'bottom-[2%] left-[26%] h-36 w-36 sm:h-40 sm:w-40', '-4.6s'],
+  ];
+  return (
+    <div aria-hidden className="relative h-[19rem] overflow-hidden rounded-[2.25rem] bg-maroon-weave shadow-float sm:h-[22rem]">
+      <span className="absolute -right-16 -top-16 h-72 w-72 animate-melayang rounded-full bg-[radial-gradient(circle,rgba(255,214,170,0.3),transparent_65%)]" />
+      <span className="absolute -bottom-24 -left-10 h-64 w-64 rounded-full border border-alba-50/15" />
+      <span className="absolute inset-0 texture-noise opacity-[0.05]" />
+      {objek.map(([nama, posisi, tunda]) => (
+        <GambarObjek
+          key={nama}
+          src={sampulMataKuliah(nama)}
+          className={`absolute animate-ambang drop-shadow-[0_24px_28px_rgba(0,0,0,0.45)] ${posisi}`}
+          style={{ animationDelay: tunda }}
+        />
+      ))}
+    </div>
   );
 }

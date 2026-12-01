@@ -321,6 +321,141 @@ body[data-fokus] .nav-bawah { display: none; }
 }
 
 
+/* ===== BAHASA GERAK & MATERIAL "ALA APPLE" =====
+   Tiga prinsip yang dipakai di seluruh web:
+   1. Gerak menjawab sentuhan. Kartu terangkat saat disorot, mengecil sedikit
+      saat ditekan, pop-up membesar dari tempatnya - bukan animasi hiasan yang
+      membuat orang menunggu.
+   2. Pegas, bukan garis lurus. --ease-pegas sedikit melewati tujuan lalu
+      mendarat (overshoot < 2%), seperti antarmuka iOS. Browser lama yang belum
+      kenal linear() memakai cubic-bezier yang mirip.
+   3. Material kaca. Header, bilah bawah, dan menu memakai latar tembus pandang
+      yang mengaburkan isi di belakangnya, jadi pengguna tetap merasakan
+      halamannya ada di bawah. */
+:root {
+  --ease-pegas: cubic-bezier(0.34, 1.3, 0.64, 1);
+}
+@supports (transition-timing-function: linear(0, 1)) {
+  :root {
+    --ease-pegas: linear(0, 0.006, 0.025 2.8%, 0.101 6.1%, 0.539 18.9%, 0.721 25.3%, 0.849 31.5%, 0.937 38.1%, 0.968 41.8%, 0.991 45.7%, 1.006 50.1%, 1.015 55%, 1.017 63.9%, 1.001 85.9%, 1);
+  }
+}
+
+@layer components {
+  /* Material kaca: latar ivory tembus pandang + blur + saturasi, seperti
+     bilah menu macOS/iOS. */
+  .kaca {
+    background-color: rgba(253, 251, 247, 0.72);
+    -webkit-backdrop-filter: saturate(180%) blur(20px);
+    backdrop-filter: saturate(180%) blur(20px);
+  }
+  .dark .kaca { background-color: rgba(23, 18, 14, 0.72); }
+  /* Material tebal untuk pop-up dan menu: isinya harus terbaca jelas, jadi
+     hampir buram. Catatan: pop-up yang berada DI DALAM elemen .kaca (mis.
+     panel "Lainnya" di bilah bawah) tidak bisa mengaburkan halaman di
+     belakangnya - backdrop-filter induknya menjadi batas - karena itu
+     latarnya sendiri dibuat nyaris pekat, bukan mengandalkan blur. */
+  .kaca-tebal {
+    background-color: rgba(253, 251, 247, 0.94);
+    -webkit-backdrop-filter: saturate(180%) blur(24px);
+    backdrop-filter: saturate(180%) blur(24px);
+  }
+  .dark .kaca-tebal { background-color: rgba(33, 26, 20, 0.95); }
+  /* Varian untuk di atas panel maroon. Tanpa saturate: menaikkan saturasi
+     maroon membuatnya jadi merah menyala. */
+  .kaca-gelap {
+    background-color: rgba(255, 255, 255, 0.07);
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    -webkit-backdrop-filter: blur(16px);
+    backdrop-filter: blur(16px);
+  }
+
+  /* Kartu yang "hidup": terangkat dengan pegas saat disorot mouse, mengecil
+     sedikit saat ditekan (umpan balik sentuh). Hover hanya untuk perangkat
+     yang memang bisa hover - di HP, :hover menempel setelah tap. */
+  /* Memakai properti `translate`/`scale` (bukan `transform`) supaya bisa
+     digabung dengan animasi lain yang memakai transform - mis. .gulir-muncul
+     atau framer-motion - tanpa saling menimpa. */
+  .kartu-hidup {
+    transition:
+      translate 0.55s var(--ease-pegas),
+      scale 0.55s var(--ease-pegas),
+      box-shadow 0.45s cubic-bezier(0.22, 1, 0.36, 1),
+      border-color 0.25s ease,
+      background-color 0.25s ease;
+  }
+  @media (hover: hover) and (pointer: fine) {
+    .kartu-hidup:hover {
+      translate: 0 -4px;
+      box-shadow: 0 1px 1px rgba(66, 32, 6, 0.04), 0 6px 12px -4px rgba(66, 32, 6, 0.08), 0 24px 48px -12px rgba(66, 32, 6, 0.18);
+    }
+  }
+  .kartu-hidup:active {
+    scale: 0.98;
+    transition-duration: 0.15s;
+  }
+  .dark .kartu-hidup:hover { box-shadow: 0 24px 48px -12px rgba(0, 0, 0, 0.6); }
+
+  /* Sorotan yang mengikuti kursor (diisi useSorot di lib/gerak.js lewat
+     --sorot-x/--sorot-y). Lapisannya ada DI BAWAH isi kartu (z-index -1 di
+     dalam isolation), jadi teks tidak ikut tertutup cahaya. */
+  .sorot {
+    position: relative;
+    isolation: isolate;
+  }
+  .sorot::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    border-radius: inherit;
+    pointer-events: none;
+    background: radial-gradient(480px circle at var(--sorot-x, 50%) var(--sorot-y, 0%), var(--sorot-warna, rgba(255, 236, 214, 0.16)), transparent 62%);
+    opacity: 0;
+    transition: opacity 0.5s ease;
+  }
+  .sorot[data-sorot='on']::before { opacity: 1; }
+
+  /* Latar pop-up: gelap tipis + blur, supaya pop-up di atasnya benar-benar
+     terbaca sebagai lapisan baru. */
+  .latar-pop {
+    background-color: rgba(28, 16, 10, 0.38);
+    -webkit-backdrop-filter: blur(6px) saturate(120%);
+    backdrop-filter: blur(6px) saturate(120%);
+  }
+}
+
+/* Muncul saat digulir - DIGERAKKAN POSISI GULIR, bukan waktu.
+   Versi lama (memudar saat masuk layar) dimatikan karena di HP lambat isinya
+   sempat kosong. Ini berbeda: tidak ada jeda waktu sama sekali - keadaannya
+   ditentukan langsung oleh posisi elemen di layar, dan begitu elemen hampir
+   seluruhnya masuk, ia tampil penuh. Browser yang belum mendukung
+   animation-timeline cukup menampilkan elemennya biasa. */
+@keyframes gulir-muncul {
+  from { opacity: 0.35; transform: translateY(36px) scale(0.97); }
+  to { opacity: 1; transform: none; }
+}
+@supports (animation-timeline: view()) {
+  @media (prefers-reduced-motion: no-preference) {
+    .gulir-muncul {
+      animation: gulir-muncul linear both;
+      animation-timeline: view();
+      /* Selesai begitu 80% elemen sudah masuk layar - jadi elemen paling
+         bawah halaman pun pasti bisa tampil penuh. */
+      animation-range: entry 0% entry 80%;
+    }
+  }
+}
+
+/* Rak geser ke samping (pintasan & mata kuliah di HP): tetap bisa digeser
+   dengan jari/trackpad, tapi tanpa batang scrollbar yang mengganggu. */
+.tanpa-scrollbar { scrollbar-width: none; -ms-overflow-style: none; }
+.tanpa-scrollbar::-webkit-scrollbar { display: none; }
+
+/* Pilihan jawaban: rapat saat ditekan, pegas saat dilepas. */
+.pilihan-jawaban { transition: scale 0.4s var(--ease-pegas), background-color 0.2s ease, border-color 0.2s ease, box-shadow 0.3s ease; }
+.pilihan-jawaban:not(:disabled):active { scale: 0.985; transition-duration: 0.12s; }
+
 /* GERAK
    Pengunjung yang menyalakan "kurangi gerakan" di perangkatnya (kebiasaan
    umum bagi yang mudah pusing oleh animasi) tidak diberi animasi CSS maupun

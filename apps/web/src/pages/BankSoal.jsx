@@ -8,6 +8,8 @@ import { useAuth } from '@/context/AuthContext';
 import QuestionRunner from '@/components/QuestionRunner';
 import ChapterSelect from '@/components/ChapterSelect';
 import { touchActivity } from '@/lib/activityLog';
+import GambarObjek from '@/components/GambarObjek';
+import { GAMBAR } from '@/lib/gambar';
 
 // BANK SOAL - kumpulan soal dalam jumlah besar per mata kuliah/BAB
 // (soal bertipe 'bank' di collection questions).
@@ -118,6 +120,7 @@ export default function BankSoal() {
     <div className="min-h-screen bg-grid-soft">
       <Header />
       <div className="max-w-3xl mx-auto px-6 py-14">
+        <GambarObjek utama src={GAMBAR.fitur.bankSoal} className="-ml-1 mb-4 h-20 w-20 animate-pop drop-shadow-[0_12px_16px_rgba(66,32,6,0.2)]" />
         <p className="text-maroon-600 font-bold tracking-[0.2em] text-xs mb-2 flex items-center gap-2">
           <Library size={14} />
           BANK SOAL

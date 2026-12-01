@@ -2,6 +2,7 @@ import React from 'react';
 import { Link } from 'react-router-dom';
 import { ChevronRight, Check, CircleDashed, Clock3, Minus } from 'lucide-react';
 import { LABEL_STATUS, STATUS } from '@/lib/belajar';
+import GambarObjek from '@/components/GambarObjek';
 
 // Penanda status kegiatan belajar. Selalu ikon + teks: status tidak pernah
 // dibedakan lewat warna saja (WCAG 1.4.1).
@@ -77,9 +78,10 @@ export function KepalaHalaman({ eyebrow, judul, sub, children }) {
   );
 }
 
-export function KotakKosong({ judul, isi, aksi }) {
+export function KotakKosong({ judul, isi, aksi, gambar }) {
   return (
     <div className="rounded-2xl border border-dashed border-alba-300 bg-alba-50 px-6 py-10 text-center">
+      {gambar && <GambarObjek src={gambar} className="mx-auto mb-3 h-24 w-24 animate-pop" />}
       <p className="font-display text-lg font-semibold text-stone-800">{judul}</p>
       {isi && <p className="mx-auto mt-1.5 max-w-md text-sm leading-relaxed text-stone-600">{isi}</p>}
       {aksi && <div className="mt-5">{aksi}</div>}

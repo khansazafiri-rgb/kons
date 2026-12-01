@@ -224,3 +224,15 @@ Teks yang tersimpan atau terkirim (ringkasan log aktivitas, aktivitas terakhir, 
   ciri tulisan AI oleh user dan sudah di-banned dari seluruh copy web ini.
 - PCV berbasis di Surabaya. Jangan menulis afiliasi institusional PCV dengan
   FK UNAIR (menyebut program/kurikulum untuk mahasiswa FK UNAIR tetap boleh).
+
+---
+
+## Ilustrasi 3D
+
+Ilustrasi objek 3D (gaya keramik mengilap, palet maroon/ivory/emas) ada di `apps/web/public/img/pcv/` sebagai WebP berlatar transparan, 560px (hero 900px), rata-rata ~45 KB. Peta lengkapnya di `apps/web/src/lib/gambar.js`, dan semuanya ditampilkan lewat `components/GambarObjek.jsx` (alt kosong karena dekoratif, `loading="lazy"` kecuali gambar di layar pertama, hilang sendiri kalau berkas gagal dimuat).
+
+- **Sampul mata kuliah** (`cover-*.webp`): objek dominan ivory, dibuat untuk duduk di atas panel maroon (`bg-maroon-weave`). Sampul dipilih dari **nama** mata kuliah lewat `sampulMataKuliah(nama)`; aturannya berurutan (mis. "Patologi Anatomi" sebelum "anatomi", "Mikrobiologi" sebelum "biologi"). Nama yang tidak cocok memakai `cover-umum`. Mata kuliah baru di database tidak perlu diubah apa pun; kalau ingin sampul khusus, tambahkan aturan di `ATURAN_SAMPUL`.
+- **Fitur, program, layar kosong/galat** (`fitur-*`, `program-*`, `kosong-*`, `tuntas-*`, `galat-*`): objek dominan maroon, untuk latar terang; tetap terbaca di mode gelap.
+- **Gambar pratinjau link**: `apps/web/public/og-pcv.jpg` (1200×630), dipasang di `index.html`.
+
+Menambah gambar baru: buat dengan gaya yang sama (prompt dasar ada di brief generate gambar), simpan PNG transparan, potong sisa ruang kosongnya, kecilkan ke 560px, simpan WebP kualitas ~84, lalu daftarkan di `lib/gambar.js`.

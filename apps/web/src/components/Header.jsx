@@ -1,6 +1,9 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom';
+import { AnimatePresence, motion } from 'framer-motion';
 import { BookOpen, CalendarDays, Flame, Home, LogOut, Medal, Menu, Moon, Sun, UserRound, X } from 'lucide-react';
+import PilAktif from '@/components/PilAktif';
+import { PEGAS, varianPop } from '@/lib/gerak';
 import { useAuth, isAdminRole } from '@/context/AuthContext';
 import pb from '@/lib/pocketbaseClient';
 
@@ -116,6 +119,30 @@ export async function heartbeat(pb, user) {
  }
 }
 
+// Tautan menu atas. Penanda aktifnya bukan latar yang langsung berganti, tapi
+// pil maroon yang meluncur dari menu sebelumnya (PilAktif).
+// `shrink-0` supaya pil menu tidak ikut dikempiskan waktu menunya kepenuhan -
+// yang mengempis akan jadi kotak sempit dengan teks terpotong. Kalau tempatnya
+// habis, yang terjadi menu digeser (lihat catatan di Header), bukan diciutkan.
+function TautanMenu({ to, grup, children }) {
+ return (
+   <NavLink
+     to={to}
+     className={({ isActive }) =>
+       `relative shrink-0 rounded-full px-2.5 py-1.5 whitespace-nowrap transition-colors duration-300 xl:px-3 ${
+         isActive ? 'text-alba-50' : 'text-stone-600 hover:bg-stone-900/[0.05] hover:text-maroon-600'
+       }`}
+   >
+     {({ isActive }) => (
+       <>
+         {isActive && <PilAktif grup={grup} className="rounded-full bg-maroon-600 shadow-[0_1px_2px_rgba(66,32,6,0.2),0_4px_12px_-2px_rgba(142,1,0,0.35)]" />}
+         <span className="relative">{children}</span>
+       </>
+     )}
+   </NavLink>
+ );
+}
+
 const navItems = [
  { to: '/beranda', label: 'Beranda' },
  { to: '/belajar', label: 'Mata Kuliah' },
@@ -174,16 +201,6 @@ export default function Header() {
    navigate('/login');
  };
 
- // `shrink-0` supaya pil menu tidak ikut dikempiskan waktu menunya kepenuhan -
- // yang mengempis akan jadi kotak sempit dengan teks terpotong. Kalau tempatnya
- // habis, yang terjadi menu digeser (lihat catatan di bawah), bukan diciutkan.
- const linkCls = ({ isActive }) =>
-   `relative shrink-0 px-2.5 xl:px-3 py-1.5 rounded-full transition-colors whitespace-nowrap ${
-     isActive
-       ? 'bg-maroon-600 text-alba-50 shadow-sm'
-       : 'text-stone-600 hover:text-maroon-600 hover:bg-maroon-50'
-   }`;
-
  // KENAPA BARIS ATAS HEADER DITATA SEPERTI DI BAWAH INI
  //
  // Dulu barisnya cuma `justify-between` dengan dua kelompok yang dua-duanya
@@ -220,7 +237,7 @@ export default function Header() {
    >
      Lewati ke isi
    </a>
-   <header className="sticky top-0 z-20 bg-alba-50/90 backdrop-blur border-b border-alba-200">
+   <header className="kaca sticky top-0 z-20 border-b border-alba-200">
      <div className="max-w-6xl mx-auto flex items-center gap-3 px-4 sm:px-6 py-3">
        <div className="flex min-w-0 items-center gap-4 xl:gap-8">
          <Link to="/beranda" aria-label="Beranda PCV Classroom" className="shrink-0">
@@ -232,17 +249,17 @@ export default function Header() {
            className={`hidden lg:flex min-w-0 items-center gap-1 overflow-x-auto scrollbar-thin text-sm font-semibold ${adaLanjutan ? 'tepi-memudar' : ''}`}
          >
            {navItems.map((item) => (
-             <NavLink key={item.to} to={item.to} className={linkCls}>
+             <TautanMenu key={item.to} to={item.to} grup="atas">
                {item.label}
-             </NavLink>
+             </TautanMenu>
            ))}
            {bolehOlimp && (
-             <NavLink to="/olimp" className={linkCls}>
+             <TautanMenu to="/olimp" grup="atas">
                <span className="inline-flex items-center gap-1.5"><Medal size={13} /> Web Olimp</span>
-             </NavLink>
+             </TautanMenu>
            )}
-           {isAdminRole(role) && <NavLink to="/admin" className={linkCls}>Admin Panel</NavLink>}
-           {role === 'teacher' && <NavLink to="/teacher" className={linkCls}>Teacher Panel</NavLink>}
+           {isAdminRole(role) && <TautanMenu to="/admin" grup="atas">Admin Panel</TautanMenu>}
+           {role === 'teacher' && <TautanMenu to="/teacher" grup="atas">Teacher Panel</TautanMenu>}
          </nav>
        </div>
        <div className="ml-auto flex shrink-0 items-center gap-2">
@@ -260,9 +277,21 @@ export default function Header() {
            onClick={() => setDark((d) => !d)}
            title={dark ? 'Mode terang' : 'Mode gelap'}
            aria-label={dark ? 'Ganti ke mode terang' : 'Ganti ke mode gelap'}
-           className="w-10 h-10 sm:w-8 sm:h-8 rounded-full border border-alba-300 text-stone-500 flex items-center justify-center hover:border-maroon-300 hover:text-maroon-600 hover:bg-maroon-50 transition-colors"
+           className="relative w-10 h-10 sm:w-8 sm:h-8 overflow-hidden rounded-full border border-alba-300 text-stone-500 flex items-center justify-center hover:border-maroon-300 hover:text-maroon-600 hover:bg-maroon-50 transition-colors"
          >
-           {dark ? <Sun size={14} /> : <Moon size={14} />}
+           {/* Ikon berputar keluar-masuk saat tema diganti, bukan sekadar berganti. */}
+           <AnimatePresence initial={false} mode="popLayout">
+             <motion.span
+               key={dark ? 'matahari' : 'bulan'}
+               initial={{ rotate: -90, scale: 0.4, opacity: 0 }}
+               animate={{ rotate: 0, scale: 1, opacity: 1 }}
+               exit={{ rotate: 90, scale: 0.4, opacity: 0 }}
+               transition={PEGAS}
+               className="flex"
+             >
+               {dark ? <Sun size={14} /> : <Moon size={14} />}
+             </motion.span>
+           </AnimatePresence>
          </button>
          <button
            type="button"
@@ -303,13 +332,13 @@ export default function Header() {
          paling sering; baris geser ini tetap untuk pengajar/admin. */}
      <nav aria-label="Menu utama" className={`${siswa ? 'hidden' : 'flex'} lg:hidden items-center gap-1 overflow-x-auto scrollbar-thin px-4 pb-2.5 text-xs font-semibold`}>
        {navItems.map((item) => (
-         <NavLink key={item.to} to={item.to} className={linkCls}>
+         <TautanMenu key={item.to} to={item.to} grup="atas-sempit">
            {item.label}
-         </NavLink>
+         </TautanMenu>
        ))}
-       {bolehOlimp && <NavLink to="/olimp" className={linkCls}>Olimp</NavLink>}
-       {isAdminRole(role) && <NavLink to="/admin" className={linkCls}>Admin</NavLink>}
-       {role === 'teacher' && <NavLink to="/teacher" className={linkCls}>Teacher</NavLink>}
+       {bolehOlimp && <TautanMenu to="/olimp" grup="atas-sempit">Olimp</TautanMenu>}
+       {isAdminRole(role) && <TautanMenu to="/admin" grup="atas-sempit">Admin</TautanMenu>}
+       {role === 'teacher' && <TautanMenu to="/teacher" grup="atas-sempit">Teacher</TautanMenu>}
      </nav>
    </header>
    {siswa && <NavBawahSiswa />}
@@ -352,28 +381,49 @@ function NavBawahSiswa() {
  ];
  const lainnya = [...navItems.filter((n) => !utama.some((u) => u.to === n.to)), { to: '/profile', label: 'Profil' }];
  const cls = ({ isActive }) =>
-   `flex min-h-[56px] flex-1 flex-col items-center justify-center gap-0.5 text-[11px] font-bold ${isActive ? 'text-maroon-700' : 'text-stone-500'}`;
+   `flex min-h-[56px] flex-1 flex-col items-center justify-center gap-1 text-[11px] font-bold transition-colors duration-300 ${isActive ? 'text-maroon-700' : 'text-stone-500'}`;
 
  return (
-   <nav aria-label="Navigasi siswa" className="nav-bawah fixed inset-x-0 bottom-0 z-30 border-t border-alba-200 bg-alba-50/95 backdrop-blur lg:hidden" style={{ paddingBottom: 'env(safe-area-inset-bottom)' }}>
-     {buka && (
-       <div ref={panelRef} id="menu-lainnya" className="absolute bottom-full right-2 mb-2 w-64 rounded-2xl border border-alba-200 bg-white p-2 shadow-card-hover">
-         <ul>
-           {lainnya.map((n) => (
-             <li key={n.to}>
-               <NavLink to={n.to} className={({ isActive }) => `flex min-h-[44px] items-center rounded-xl px-3 text-sm font-semibold ${isActive ? 'bg-maroon-50 text-maroon-700' : 'text-stone-700 hover:bg-alba-100'}`}>
-                 {n.label}
-               </NavLink>
-             </li>
-           ))}
-         </ul>
-       </div>
-     )}
+   <nav aria-label="Navigasi siswa" className="nav-bawah kaca fixed inset-x-0 bottom-0 z-30 border-t border-alba-200 lg:hidden" style={{ paddingBottom: 'env(safe-area-inset-bottom)' }}>
+     {/* Panel "Lainnya": membesar dari tombolnya (pojok kanan bawah) dengan
+         pegas, lalu mengecil kembali ke sana saat ditutup. */}
+     <AnimatePresence>
+       {buka && (
+         <motion.div
+           ref={panelRef}
+           id="menu-lainnya"
+           variants={varianPop}
+           initial="awal"
+           animate="tampil"
+           exit="keluar"
+           style={{ transformOrigin: '88% 100%' }}
+           className="kaca-tebal absolute bottom-full right-2 mb-2 w-64 rounded-[1.35rem] border border-alba-200 p-2 shadow-pop"
+         >
+           <ul>
+             {lainnya.map((n) => (
+               <li key={n.to}>
+                 <NavLink to={n.to} className={({ isActive }) => `flex min-h-[44px] items-center rounded-xl px-3 text-sm font-semibold transition-colors ${isActive ? 'bg-maroon-600 text-alba-50' : 'text-stone-700 hover:bg-stone-900/[0.05]'}`}>
+                   {n.label}
+                 </NavLink>
+               </li>
+             ))}
+           </ul>
+         </motion.div>
+       )}
+     </AnimatePresence>
      <div className="mx-auto flex max-w-md">
        {utama.map((n) => (
          <NavLink key={n.to} to={n.to} className={cls}>
-           <n.ikon size={20} aria-hidden />
-           {n.label}
+           {({ isActive }) => (
+             <>
+               {/* Ikon aktif duduk di dalam pil kecil yang meluncur antar-tab. */}
+               <span className="relative flex h-8 w-14 items-center justify-center">
+                 {isActive && <PilAktif grup="bawah" className="rounded-full bg-maroon-600/10" />}
+                 <n.ikon size={20} aria-hidden className="relative" strokeWidth={isActive ? 2.4 : 2} />
+               </span>
+               {n.label}
+             </>
+           )}
          </NavLink>
        ))}
        <button
@@ -382,9 +432,13 @@ function NavBawahSiswa() {
          aria-expanded={buka}
          aria-controls="menu-lainnya"
          onClick={() => setBuka((v) => !v)}
-         className={`flex min-h-[56px] flex-1 flex-col items-center justify-center gap-0.5 text-[11px] font-bold ${buka ? 'text-maroon-700' : 'text-stone-500'}`}
+         className={`flex min-h-[56px] flex-1 flex-col items-center justify-center gap-1 text-[11px] font-bold ${buka ? 'text-maroon-700' : 'text-stone-500'}`}
        >
-         {buka ? <X size={20} aria-hidden /> : <Menu size={20} aria-hidden />}
+         <span className="flex h-8 w-14 items-center justify-center">
+           <motion.span animate={{ rotate: buka ? 90 : 0 }} transition={PEGAS} className="flex">
+             {buka ? <X size={20} aria-hidden /> : <Menu size={20} aria-hidden />}
+           </motion.span>
+         </span>
          Lainnya
        </button>
      </div>

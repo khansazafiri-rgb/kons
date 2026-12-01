@@ -4,6 +4,8 @@ import { CalendarDays, ChevronLeft, ChevronRight, Clock, Info, MapPin } from 'lu
 import Header, { fetchMyClass } from '@/components/Header';
 import pb from '@/lib/pocketbaseClient';
 import { useAuth } from '@/context/AuthContext';
+import GambarObjek from '@/components/GambarObjek';
+import { GAMBAR } from '@/lib/gambar';
 
 // Halaman "Jadwal Kelas": kalender bulanan jadwal kelas reguler siswa,
 // disinkronkan server dari Google Calendar kelasnya (classes.scheduleCache).
@@ -111,6 +113,7 @@ export default function JadwalKelas() {
     <div className="min-h-screen bg-paper">
       <Header />
       <div className="max-w-5xl mx-auto px-6 py-14">
+        <GambarObjek utama src={GAMBAR.fitur.jadwalKelas} className="-ml-1 mb-4 h-20 w-20 animate-pop drop-shadow-[0_12px_16px_rgba(66,32,6,0.2)]" />
         <p className="text-maroon-600 font-bold tracking-[0.2em] text-xs mb-2 flex items-center gap-2">
           <CalendarDays size={14} />
           JADWAL KELAS

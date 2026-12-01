@@ -298,9 +298,9 @@ export default function EventPreview({ ev, onTutup }) {
   const jumlahSoal = useMemo(() => (soal ? soal.length : 0), [soal]);
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-stone-900/50 p-4" onClick={onTutup}>
+    <div className="fixed inset-0 z-50 flex items-center justify-center latar-pop animate-latar p-4" onClick={onTutup}>
       <div
-        className="flex max-h-[92vh] w-full max-w-4xl flex-col overflow-hidden rounded-2xl bg-alba-50 shadow-xl"
+        className="flex max-h-[92vh] w-full max-w-4xl flex-col overflow-hidden rounded-[1.75rem] bg-alba-50 shadow-pop animate-pop"
         onClick={(e) => e.stopPropagation()}
       >
         <Pita>
