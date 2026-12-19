@@ -15,6 +15,7 @@
    "check:returnto": "node scripts/check-returnto.mjs",
    "check:esai": "node scripts/check-esai.mjs",
    "check:antrian": "node scripts/check-antrian.mjs",
+   "check:xlsx": "node scripts/check-xlsx.mjs",
    "lint:warn": "eslint ."
  },
  "dependencies": {

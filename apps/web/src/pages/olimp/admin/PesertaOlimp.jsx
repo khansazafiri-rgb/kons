@@ -4,6 +4,8 @@ import pb from '@/lib/pocketbaseClient';
 import { useAuth } from '@/context/AuthContext';
 import { formatClock, olimpLog, percentOf } from '@/lib/olimp';
 import { hapusLunak, konfirmasiHapus, yangAktif } from '@/lib/akun';
+import TombolUnduhExcel from '@/components/TombolUnduhExcel';
+import { lembarOlimp } from '@/lib/biodataBaris';
 
 // PESERTA OLIMP - basis data akun yang TERPISAH dari siswa web PCV.
 //
@@ -174,11 +176,20 @@ export default function PesertaOlimp() {
             {jumlahAktif} aktif · {jumlahPending} menunggu ACC · {peserta.length} total pendaftar
           </p>
         </div>
-        {jumlahPending > 0 && (
-          <span className="rounded-full bg-maroon-600 text-alba-50 text-xs font-bold px-3.5 py-1.5">
-            {jumlahPending} menunggu
-          </span>
-        )}
+        <div className="flex flex-wrap items-center gap-3">
+          {jumlahPending > 0 && (
+            <span className="rounded-full bg-maroon-600 text-alba-50 text-xs font-bold px-3.5 py-1.5">
+              {jumlahPending} menunggu
+            </span>
+          )}
+          {/* Semua pendaftar (bukan hanya saringan yang sedang dipilih), dari
+              data yang sudah dimuat di layar ini. */}
+          <TombolUnduhExcel
+            awalan="Peserta-Olimp"
+            label="Unduh peserta (Excel)"
+            ambil={async () => [lembarOlimp(peserta, { plans, devices })]}
+          />
+        </div>
       </div>
 
       {error && <p className="rounded-xl border border-red-200 bg-red-50 text-red-700 text-sm px-4 py-3">{error}</p>}
