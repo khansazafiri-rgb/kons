@@ -14,6 +14,9 @@ import { WA_TEMPLATES, resolveWaTemplates } from '@/lib/waTemplates';
 import { APP_VERSION } from '@/lib/appVersion';
 import { logActivity, questionSnapshot, shorten } from '@/lib/activityLog';
 import { hapusLunak, konfirmasiHapus, saringAktif } from '@/lib/akun';
+import TombolUnduhExcel from '@/components/TombolUnduhExcel';
+import { muatLembarOlimp, muatLembarSiswa } from '@/lib/biodata';
+import { isOlimpAdmin } from '@/lib/olimp';
 import { achievementPhotoSrc, posterImageList, posterImageSrc, teamPhotoSrc } from '@/lib/photoSrc';
 import RichText, { hasImageLink } from '@/lib/richText';
 import { teksKeHtml } from '@/lib/teksSoal';
@@ -289,6 +292,10 @@ function Pengajar() {
 //                   dihitung dari mata kuliah ajar itu saja
 // ==========================================
 export function StudentCards({ adminMode = false, subjectScope = null }) {
+  const { role } = useAuth();
+  // Peserta Olimp hanya boleh dibaca super_admin (aturan di server), jadi
+  // lembarnya hanya diminta untuk mereka. Admin biasa tetap dapat lembar siswa.
+  const sertakanOlimp = adminMode && isOlimpAdmin(role);
   const [students, setStudents] = useState([]);
   const [subjects, setSubjects] = useState([]);
   const [chapters, setChapters] = useState([]);
@@ -466,6 +473,23 @@ export function StudentCards({ adminMode = false, subjectScope = null }) {
           {terms.length ? `${visibleStudents.length} dari ${scopedStudents.length} siswa` : `Total Siswa: ${scopedStudents.length}`}
         </span>
       </div>
+      {/* Biodata seluruh siswa (bukan hanya yang sedang tersaring), supaya
+          admin punya satu daftar lengkap: siswa les, dan - untuk super_admin -
+          peserta Olimp di lembar kedua. */}
+      {adminMode && (
+        <TombolUnduhExcel
+          awalan="Biodata-PCV"
+          label="Unduh biodata (Excel)"
+          ringkasan={sertakanOlimp
+            ? 'Berisi semua siswa PCV dan semua peserta Olimp, masing-masing di satu lembar.'
+            : 'Berisi semua siswa PCV. Daftar peserta Olimp hanya bisa diunduh Super Admin.'}
+          ambil={async () => {
+            const lembar = [await muatLembarSiswa()];
+            if (sertakanOlimp) lembar.push(await muatLembarOlimp());
+            return lembar;
+          }}
+        />
+      )}
       {error && (
         <div className="text-sm bg-red-50 border border-red-200 text-red-600 rounded-lg px-4 py-2">{error}</div>
       )}
