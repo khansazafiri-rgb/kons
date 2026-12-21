@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { LogIn, MessageCircle, UserPlus, Wallet } from 'lucide-react';
+import { LogIn, MessageCircle, Plus, UserPlus, Users, Wallet, X } from 'lucide-react';
 import LandingLayout from '@/pages/landing/LandingLayout';
 import pbo from '@/lib/olimpClient';
 import {
@@ -174,6 +174,11 @@ export default function EventDaftar() {
     semester: '',
     catatan: '',
   });
+  // Lomba tim: ketua memberi nama tim dan mengisi akun anggotanya (email atau
+  // Login ID). Anggota boleh dikosongkan dulu - ketua bisa menambahkannya dari
+  // halaman lomba selama ujian belum dimulai.
+  const [namaTim, setNamaTim] = useState('');
+  const [anggota, setAnggota] = useState([]);
 
   useEffect(() => {
     panggilEvent('/api/event/detail', { query: { slug } })
@@ -188,6 +193,11 @@ export default function EventDaftar() {
   }, [slug, navigate]);
 
   const ubah = (k) => (e) => setForm((f) => ({ ...f, [k]: e.target.value }));
+  const tim = Boolean(ev?.tim?.aktif);
+  const ukuranTim = ev?.tim?.ukuran || 3;
+  const ubahAnggota = (i) => (e) => setAnggota((a) => a.map((x, j) => (j === i ? e.target.value : x)));
+  const tambahBaris = () => setAnggota((a) => (a.length + 1 < ukuranTim ? [...a, ''] : a));
+  const hapusBaris = (i) => setAnggota((a) => a.filter((_, j) => j !== i));
 
   const kirim = async (e) => {
     e.preventDefault();
@@ -196,7 +206,9 @@ export default function EventDaftar() {
     try {
       const hasil = await panggilEvent('/api/event/register', {
         method: 'POST',
-        body: { slug, ...form },
+        body: tim
+          ? { slug, ...form, namaTim: namaTim.trim(), anggota: anggota.map((x) => x.trim()).filter(Boolean) }
+          : { slug, ...form },
       });
       setDataWa({ nama: form.nama, email: identitas?.email || '' });
       setSelesai(hasil);
@@ -372,6 +384,75 @@ export default function EventDaftar() {
               {identitas.kind === 'olimp_users' ? ' (akun Web Olimp)' : ' (akun PCV Classroom)'}
             </p>
 
+            {tim && (
+              <div className="space-y-4 rounded-xl border border-maroon-200 bg-maroon-50/40 p-4">
+                <div>
+                  <p className="inline-flex items-center gap-2 text-[13px] font-semibold text-stone-800">
+                    <Users size={15} className="text-maroon-600" /> Lomba beregu - satu tim maksimal {ukuranTim} orang
+                  </p>
+                  <p className="mt-1 text-[12px] leading-relaxed text-stone-600">
+                    Kamu mendaftar sebagai <span className="font-semibold">ketua</span>. Pendaftaran,
+                    pembayaran, dan susunan tim diurus lewat akunmu; tiap anggota nanti membuka ujian
+                    dengan akunnya sendiri di laptopnya sendiri.
+                  </p>
+                </div>
+                <div>
+                  <label htmlFor="ev-nama-tim" className="mb-1 block text-[13px] font-semibold text-stone-700">
+                    Nama tim
+                  </label>
+                  <input
+                    id="ev-nama-tim"
+                    required
+                    minLength={3}
+                    maxLength={60}
+                    value={namaTim}
+                    onChange={(e) => setNamaTim(e.target.value)}
+                    className={inputCls}
+                  />
+                </div>
+                <div>
+                  <p className="mb-1 text-[13px] font-semibold text-stone-700">
+                    Anggota lain <span className="font-normal text-stone-400">(email atau Login ID akunnya)</span>
+                  </p>
+                  <div className="space-y-2">
+                    {anggota.map((nilai, i) => (
+                      <div key={i} className="flex gap-2">
+                        <input
+                          aria-label={`Anggota ${i + 2}`}
+                          placeholder="email atau Login ID"
+                          value={nilai}
+                          onChange={ubahAnggota(i)}
+                          className={inputCls}
+                        />
+                        <button
+                          type="button"
+                          onClick={() => hapusBaris(i)}
+                          aria-label={`Hapus anggota ${i + 2}`}
+                          className="shrink-0 rounded-xl border border-alba-300 px-3 text-stone-500 hover:border-maroon-300 hover:text-maroon-600"
+                        >
+                          <X size={15} />
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                  {anggota.length + 1 < ukuranTim && (
+                    <button
+                      type="button"
+                      onClick={tambahBaris}
+                      className="mt-2 inline-flex items-center gap-1.5 text-[13px] font-semibold text-maroon-600 hover:underline"
+                    >
+                      <Plus size={14} /> Tambah anggota
+                    </button>
+                  )}
+                  <p className="mt-2 text-[11px] leading-relaxed text-stone-500">
+                    Setiap anggota harus sudah punya akun PCV Classroom atau Web Olimp, dan tidak sedang
+                    ikut lomba ini di tim lain. Belum lengkap? Kosongkan saja - anggota bisa ditambah dari
+                    halaman lomba sebelum ujian dimulai.
+                  </p>
+                </div>
+              </div>
+            )}
+
             <div>
               <label htmlFor="ev-nama" className="mb-1 block text-[13px] font-semibold text-stone-700">
                 Nama lengkap
@@ -432,7 +513,7 @@ export default function EventDaftar() {
             </div>
 
             {error && (
-              <p className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">{error}</p>
+              <p className="whitespace-pre-line rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">{error}</p>
             )}
 
             <button
@@ -440,7 +521,7 @@ export default function EventDaftar() {
               disabled={sibuk}
               className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-maroon-600 px-6 py-3 text-sm font-semibold text-alba-50 transition-colors hover:bg-maroon-700 disabled:opacity-50"
             >
-              <LogIn size={16} /> {sibuk ? 'Mengirim…' : 'Kirim pendaftaran'}
+              <LogIn size={16} /> {sibuk ? 'Mengirim…' : tim ? 'Daftarkan tim' : 'Kirim pendaftaran'}
             </button>
             <p className="text-center text-[11px] leading-relaxed text-stone-500">
               {gform

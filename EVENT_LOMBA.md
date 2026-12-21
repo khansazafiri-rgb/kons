@@ -345,9 +345,40 @@ tercatat), tambah anggota (email/Login ID, lewat
 ukuran tim dan "satu orang satu tim"), keluarkan anggota, reset perangkat per
 anggota, dan nama tim.
 
-**Belum ada (tahap 2).** Layar pendaftaran tim di sisi peserta (saat ini tim
-dibentuk admin: ketua mendaftar seperti biasa, admin menambahkan anggota),
-penanda "sedang dikerjakan Budi", dan nama tim di ekspor CSV hasil.
+**Pendaftaran tim oleh ketua (tahap 2).** Formulir `/event/:slug/daftar` di lomba
+tim menambah "Nama tim" dan kolom anggota (email atau Login ID, maks `teamSize-1`;
+boleh kosong dulu). `POST /api/event/register` untuk lomba tim:
+
+- semua akun anggota diperiksa **sebelum** ada yang ditulis, dan seluruh masalahnya
+  dikembalikan sekaligus (`kode: ANGGOTA_BERMASALAH`, satu masalah per baris);
+- pendaftaran + anggota dibuat dalam **satu transaksi** — tim setengah jadi tidak
+  pernah ada;
+- pencarian akun tidak membedakan huruf besar-kecil (`cariAkunPeserta`: kandidat
+  lewat `~`, lalu cocok persis huruf kecil), karena email diketik bebas oleh ketua;
+- satu orang satu tim: ditolak (409) kalau anggota sudah di tim lain, sudah punya
+  pendaftaran sendiri, atau tim penuh. Hanya ketua yang boleh memakai ulang
+  pendaftaran DITOLAK/DIBATALKAN; anggota dari tim yang sudah mati keluar dari
+  tim itu dan bisa mendaftar baru;
+- nama tim 3–60 karakter dan unik per lomba (huruf besar-kecil diabaikan).
+
+**Kelola tim (ketua).** Di halaman lomba, kartu "Pendaftaranmu" menampilkan
+susunan tim. Ketua bisa menambah anggota, mengeluarkan anggota, dan mengganti nama
+tim lewat `POST /api/event/tim/kelola` (`aksi`: `tambah` | `keluarkan` | `nama`),
+**hanya sebelum ujian dimulai** (`403 UJIAN_SUDAH_MULAI` sesudahnya; setelah itu
+urusan admin). Anggota biasa hanya melihat daftar. Boleh-tidaknya dihitung server
+(`saya.ketua`, `saya.bolehKelola` di `/api/event/detail`), bukan disimpulkan layar.
+Aturan menambah anggota dipakai bersama oleh tiga pintu (ketua saat daftar, ketua
+sesudahnya, admin) lewat `tambahAnggotaTim` di event-shared.js supaya tidak bisa
+berbeda.
+
+**CSV.** Ekspor peserta lomba tim menambah kolom Nama Tim, Jumlah Anggota, dan
+Anggota (semua nama, ketua di depan); ekspor skor menambah Nama Tim. Sel yang
+diawali `=` atau `@` diberi tanda petik di depan (cegah rumus Excel dari nama yang
+diketik peserta). Lomba individual: kolom CSV tidak berubah.
+
+**Belum ada.** Penanda "sedang dikerjakan Budi" di layar soal. Alur Google Form
+(`/api/event/akun-baru`) tidak menerima isian tim: ketua masuk dulu, lalu mengatur
+tim lewat Kelola tim.
 
 **Batas yang jujur.** Belum diuji dengan SEB sungguhan dan tiga laptop fisik.
 Perilaku SEB yang diasumsikan (penyimpanan dihapus tiap dibuka) mengikuti

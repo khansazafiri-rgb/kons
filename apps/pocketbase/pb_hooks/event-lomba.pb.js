@@ -132,6 +132,11 @@ routerAdd("GET", "/api/event/detail", (e) => {
     if (H.modeTim(ev)) {
       saya.tim = H.ringkasTim(e.app, regSaya, anggotaSaya);
       saya.bergabung = !!anggotaSaya && anggotaSaya.getString("deviceId") !== "";
+      // Ketua = pemilik pendaftaran. Ia boleh mengubah susunan timnya selama
+      // pendaftaran masih aktif dan ujian belum dimulai (lihat /tim/kelola).
+      const aktifDaftar = ["REJECTED", "CANCELLED"].indexOf(regSaya.getString("paymentStatus")) === -1;
+      saya.ketua = !!peserta && !lewatToken && regSaya.getString(H.kolomPeserta(peserta)) === peserta.id;
+      saya.bolehKelola = saya.ketua && aktifDaftar && !saya.sudahMulai && !saya.sudahKumpul;
     }
     // Setelah dirilis, kartu pendaftaran berubah jadi kartu hasil. Hanya untuk
     // peserta yang sedang login: tautan token (?t=) tidak membuka nilai.
@@ -174,24 +179,106 @@ routerAdd("POST", "/api/event/register", (e) => {
 
   // Sekali daftar per orang per lomba. Yang sudah pernah ditolak/membatalkan
   // boleh mendaftar lagi - barisnya dipakai ulang supaya tidak menumpuk.
+  const timMode = H.modeTim(ev);
+  const kolomSaya = H.kolomPeserta(peserta);
   const lama = H.cariPendaftaran(e.app, ev.id, peserta);
   if (lama) {
     const st = lama.getString("paymentStatus");
     if (st !== "REJECTED" && st !== "CANCELLED") {
+      const anggotaSaja = timMode && lama.getString(kolomSaya) !== peserta.id;
       return e.json(400, {
-        message: "Kamu sudah terdaftar di lomba ini.",
+        message: anggotaSaja
+          ? "Kamu sudah menjadi anggota sebuah tim di lomba ini (" + (lama.getString("teamName") || lama.getString("pesertaNama")) + "). Cek halaman lomba untuk melihat timmu."
+          : "Kamu sudah terdaftar di lomba ini.",
         kode: "SUDAH_DAFTAR",
         pendaftaranId: lama.id,
       });
     }
   }
+  // Lomba tim: pendaftaran yang ditolak/dibatalkan hanya dipakai ulang oleh
+  // KETUANYA. Anggota biasa dari tim yang gagal itu mendaftar dari nol - kalau
+  // barisnya ikut dipakai, ia mengambil alih pendaftaran timnya (dan namanya
+  // menimpa nama ketua).
+  const lamaPakai = (lama && timMode && lama.getString(kolomSaya) !== peserta.id) ? null : lama;
 
   // Kuota diperiksa di server, bukan di halaman: dua orang yang menekan
   // "Daftar" pada detik yang sama tidak boleh sama-sama lolos lewat angka yang
   // sudah basi di layar masing-masing.
   const kuota = ev.getInt("quota");
-  if (kuota > 0 && H.hitungTerdaftar(e.app, ev.id) >= kuota && !lama) {
+  if (kuota > 0 && H.hitungTerdaftar(e.app, ev.id) >= kuota && !lamaPakai) {
     return e.json(400, { message: "Kuota peserta lomba ini sudah penuh.", kode: "KUOTA_PENUH" });
+  }
+
+  // ---- LOMBA TIM: ketua mendaftarkan timnya sekaligus ----
+  //
+  // Semua diperiksa SEBELUM ada yang ditulis, lalu seluruhnya disimpan dalam
+  // satu transaksi: tim yang setengah jadi (pendaftaran tanpa anggota, atau
+  // anggota tanpa pendaftaran) tidak boleh pernah ada.
+  if (timMode) {
+    const namaTim = String(body.namaTim || "").trim();
+    const galatNama = H.periksaNamaTim(e.app, ev, namaTim, lamaPakai ? lamaPakai.id : "");
+    if (galatNama) return e.json(400, { message: galatNama });
+
+    let daftar = Array.isArray(body.anggota) ? body.anggota : String(body.anggota || "").split(/[\n,;]+/);
+    daftar = daftar.map((x) => String(x || "").trim()).filter(Boolean);
+    const ukuran = H.ukuranTim(ev);
+    if (daftar.length + 1 > ukuran) {
+      return e.json(400, { message: "Satu tim paling banyak " + ukuran + " orang, termasuk kamu. Kurangi daftar anggota." });
+    }
+
+    // Periksa tiap akun lebih dulu supaya SEMUA masalahnya dilaporkan sekaligus,
+    // bukan satu-satu tiap kali kirim ulang.
+    const masalah = [];
+    const terpakai = {};
+    terpakai[peserta.id] = true;
+    daftar.forEach((identitas) => {
+      const orang = H.cariAkunPeserta(e.app, identitas);
+      if (!orang) {
+        masalah.push("\"" + identitas.slice(0, 80) + "\" tidak ditemukan. Anggota harus sudah punya akun PCV atau Web Olimp.");
+      } else if (terpakai[orang.id]) {
+        masalah.push(orang.nama + " muncul dua kali (kamu otomatis jadi ketua, tidak perlu mengisi dirimu sendiri).");
+      } else {
+        terpakai[orang.id] = true;
+      }
+    });
+    if (masalah.length) return e.json(400, { message: masalah.join("\n"), kode: "ANGGOTA_BERMASALAH" });
+
+    let regTim = null;
+    let galat = null;
+    try {
+      e.app.runInTransaction((tx) => {
+        // Anggota biasa dari tim lama yang gagal: keluar dari tim itu dulu,
+        // supaya baris anggotanya tidak menghalangi tim barunya.
+        if (lama && !lamaPakai) {
+          const barisSaya = H.cariAnggota(tx, ev.id, peserta);
+          if (barisSaya) tx.delete(barisSaya);
+        }
+        const reg = lamaPakai || new Record(tx.findCollectionByNameOrId("event_registrations"));
+        // Pendaftaran ketua yang dipakai ulang: anggota timnya yang lama dibuang.
+        if (lamaPakai) H.anggotaTim(tx, lamaPakai).forEach((a) => tx.delete(a));
+        H.isiPendaftaran(reg, ev, peserta, body);
+        reg.set("teamName", namaTim);
+        tx.save(reg);
+        H.pastikanAnggota(tx, ev, reg, peserta);
+        for (let i = 0; i < daftar.length; i += 1) {
+          const hasil = H.tambahAnggotaTim(tx, ev, reg, daftar[i]);
+          if (!hasil.ok) { galat = hasil; throw new Error("batal"); }
+        }
+        regTim = reg;
+      });
+    } catch (err) {
+      if (galat) return e.json(galat.status, { message: galat.message, kode: "ANGGOTA_BERMASALAH" });
+      throw err;
+    }
+
+    return e.json(200, {
+      ok: true,
+      pendaftaranId: regTim.id,
+      status: "PENDING_PAYMENT",
+      waPembayaran: ev.getString("paymentContactWa"),
+      modeDaftar: ev.getString("registrationMode") === "GFORM" ? "GFORM" : "WEB",
+      tim: H.ringkasTim(e.app, regTim, null),
+    });
   }
 
   const col = e.app.findCollectionByNameOrId("event_registrations");
@@ -952,74 +1039,79 @@ routerAdd("POST", "/api/event/tim/tambah-anggota", (e) => {
     return e.json(400, { message: "Aktifkan Mode Tim di pengaturan lomba ini dulu." });
   }
 
-  const identitas = String(body.identitas || "").trim().toLowerCase().slice(0, 200);
-  if (identitas.length < 3) return e.json(400, { message: "Isi email atau Login ID anggota." });
-
-  // Akun siswa PCV (email atau Login ID), lalu akun peserta Olimp (email).
-  let orang = null;
-  try {
-    const u = e.app.findFirstRecordByFilter(
-      "users",
-      "(email = {:v} || userId = {:v}) && role = 'student' && deletedAt = ''",
-      { v: identitas },
-    );
-    orang = { kind: "users", id: u.id, nama: u.getString("name"), email: u.getString("email") };
-  } catch (_) { orang = null; }
-  if (!orang) {
-    try {
-      const o = e.app.findFirstRecordByFilter(
-        "olimp_users",
-        "email = {:v} && deletedAt = ''",
-        { v: identitas },
-      );
-      orang = { kind: "olimp_users", id: o.id, nama: o.getString("name"), email: o.getString("email") };
-    } catch (_) { orang = null; }
-  }
-  if (!orang) return e.json(404, { message: "Tidak ada akun peserta dengan email/Login ID itu." });
-
-  const kolom = H.kolomPeserta(orang);
-  const anggotaAda = H.anggotaTim(e.app, reg);
-
-  // Sudah di tim lain pada lomba ini?
-  const sudah = H.cariAnggota(e.app, ev.id, orang);
-  if (sudah) {
-    return e.json(409, {
-      message: sudah.getString("registration") === reg.id
-        ? "Orang ini sudah menjadi anggota tim ini."
-        : "Orang ini sudah menjadi anggota tim lain di lomba ini.",
-    });
-  }
-  // Atau sudah mendaftar sendiri (sebagai pemilik pendaftaran lain)?
-  const milikSendiri = H.cariPendaftaran(e.app, ev.id, orang);
-  if (milikSendiri && milikSendiri.id !== reg.id) {
-    return e.json(409, { message: "Orang ini sudah punya pendaftaran sendiri di lomba ini. Hapus pendaftaran itu dulu kalau ia memang harus pindah ke tim ini." });
-  }
-
-  // Ukuran tim. Pemilik pendaftaran (ketua) selalu dihitung, walau barisnya
-  // baru dibuat saat ia pertama kali membuka lomba.
-  const kolomPemilik = reg.getString("user") ? "user" : "olimpUser";
-  const pemilikAda = anggotaAda.some((a) => a.getString(kolomPemilik) === reg.getString(kolomPemilik));
-  const jumlah = anggotaAda.length + (pemilikAda ? 0 : 1);
-  const adalahPemilik = reg.getString(kolom) === orang.id;
-  if (!adalahPemilik && jumlah >= H.ukuranTim(ev)) {
-    return e.json(409, { message: "Tim ini sudah penuh (" + H.ukuranTim(ev) + " orang). Naikkan ukuran tim di pengaturan lomba kalau memang perlu." });
-  }
-
-  try {
-    const baris = new Record(e.app.findCollectionByNameOrId("event_team_members"));
-    baris.set("event", ev.id);
-    baris.set("registration", reg.id);
-    baris.set(kolom, orang.id);
-    baris.set("nama", String(orang.nama || orang.email || "").slice(0, 160));
-    e.app.save(baris);
-  } catch (err) {
-    return e.json(409, { message: "Gagal menambahkan anggota (mungkin sudah masuk tim lain): " + err });
-  }
+  // Aturannya sama dengan saat ketua menambah anggota (pembantu bersama), tapi
+  // admin boleh kapan saja - termasuk setelah ujian dimulai.
+  const hasil = H.tambahAnggotaTim(e.app, ev, reg, body.identitas);
+  if (!hasil.ok) return e.json(hasil.status, { message: hasil.message });
 
   return e.json(200, {
     ok: true,
     anggota: H.anggotaTim(e.app, reg).map((a) => ({ id: a.id, nama: a.getString("nama"), bergabung: a.getString("deviceId") !== "" })),
   });
+});
+
+// ---------------------------------------------------------------------------
+// 7d. Ketua mengelola timnya sendiri
+// ---------------------------------------------------------------------------
+//
+// Hanya KETUA (pemilik pendaftaran) dan hanya SELAMA ujian belum dimulai.
+// Setelah itu anggota sudah punya perangkat yang tercatat dan jawaban yang
+// diisi bersama; mengubah susunan tim di tengah jalan jadi urusan admin.
+//
+// aksi: "tambah" (identitas) | "keluarkan" (anggotaId) | "nama" (namaTim)
+routerAdd("POST", "/api/event/tim/kelola", (e) => {
+  const H = require(`${__hooks}/event-shared.js`);
+
+  const peserta = H.pesertaDari(e);
+  if (!peserta) return e.json(401, { message: "Masuk dulu dengan akunmu." });
+  if (peserta.isAdmin) return e.json(403, { message: "Admin mengatur tim lewat dashboard admin." });
+
+  const body = e.requestInfo().body || {};
+  const ev = H.cariEventBySlug(e.app, body.slug);
+  if (!ev || !H.modeTim(ev)) return e.json(404, { message: "Lomba tim tidak ditemukan." });
+
+  const reg = H.cariPendaftaran(e.app, ev.id, peserta);
+  if (!reg || H.iso(reg, "deletedAt") !== "") return e.json(404, { message: "Kamu belum terdaftar di lomba ini." });
+  if (reg.getString(H.kolomPeserta(peserta)) !== peserta.id) {
+    return e.json(403, { message: "Hanya ketua tim yang bisa mengubah susunan tim." });
+  }
+  const status = reg.getString("paymentStatus");
+  if (status === "REJECTED" || status === "CANCELLED") {
+    return e.json(403, { message: "Pendaftaran timmu tidak aktif, jadi susunan timnya tidak bisa diubah." });
+  }
+  if (H.iso(reg, "examStartedAt") !== "" || H.iso(reg, "examSubmittedAt") !== "") {
+    return e.json(403, {
+      kode: "UJIAN_SUDAH_MULAI",
+      message: "Ujian sudah dimulai, jadi susunan tim tidak bisa diubah lagi. Hubungi admin kalau memang perlu.",
+    });
+  }
+
+  const aksi = String(body.aksi || "");
+  if (aksi === "tambah") {
+    const hasil = H.tambahAnggotaTim(e.app, ev, reg, body.identitas);
+    if (!hasil.ok) return e.json(hasil.status, { message: hasil.message });
+  } else if (aksi === "keluarkan") {
+    let baris = null;
+    try { baris = e.app.findRecordById("event_team_members", H.amanId(body.anggotaId)); } catch (_) { baris = null; }
+    if (!baris || baris.getString("registration") !== reg.id) {
+      return e.json(404, { message: "Anggota itu tidak ada di timmu." });
+    }
+    if (baris.getString(H.kolomPeserta(peserta)) === peserta.id) {
+      return e.json(400, { message: "Ketua tidak bisa mengeluarkan dirinya sendiri dari tim." });
+    }
+    e.app.delete(baris);
+  } else if (aksi === "nama") {
+    const namaTim = String(body.namaTim || "").trim();
+    const galat = H.periksaNamaTim(e.app, ev, namaTim, reg.id);
+    if (galat) return e.json(400, { message: galat });
+    reg.set("teamName", namaTim);
+    e.app.save(reg);
+  } else {
+    return e.json(400, { message: "Aksi tidak dikenal." });
+  }
+
+  const anggotaSaya = H.cariAnggota(e.app, ev.id, peserta);
+  return e.json(200, { ok: true, tim: H.ringkasTim(e.app, reg, anggotaSaya) });
 });
 
 // ---------------------------------------------------------------------------

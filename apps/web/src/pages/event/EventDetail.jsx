@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import {
   AlertTriangle, Apple, CalendarDays, CheckCircle2, ClipboardList, Clock, Download, Lock, LogIn,
-  MessageCircle, Monitor, ShieldCheck, Timer, Trophy, Users, Wallet,
+  MessageCircle, Monitor, Pencil, ShieldCheck, Timer, Trash2, Trophy, UserPlus, Users, Wallet,
 } from 'lucide-react';
 import LandingLayout from '@/pages/landing/LandingLayout';
 import {
@@ -104,10 +104,145 @@ function JadwalSerentak({ ev }) {
   );
 }
 
+// Panel susunan tim. Ketua boleh menambah/mengeluarkan anggota dan mengganti
+// nama tim SELAMA ujian belum dimulai (server yang memutuskan - `bolehKelola`
+// dihitung di sana, bukan di sini). Anggota biasa hanya melihat daftarnya.
+function KelolaTim({ slug, saya, ukuran, onUbah }) {
+  const tim = saya.tim;
+  const [identitas, setIdentitas] = useState('');
+  const [namaBaru, setNamaBaru] = useState(tim?.nama || '');
+  const [sibuk, setSibuk] = useState(false);
+  const [pesan, setPesan] = useState({ jenis: '', teks: '' });
+  if (!tim) return null;
+
+  const boleh = Boolean(saya.bolehKelola);
+  const penuh = tim.anggota.length >= ukuran;
+
+  const kirim = async (body, berhasil) => {
+    setSibuk(true);
+    setPesan({ jenis: '', teks: '' });
+    try {
+      const h = await panggilEvent('/api/event/tim/kelola', { method: 'POST', body: { slug, ...body } });
+      onUbah(h.tim);
+      setPesan({ jenis: 'ok', teks: berhasil });
+      return true;
+    } catch (err) {
+      setPesan({ jenis: 'galat', teks: err.message || 'Gagal mengubah tim.' });
+      return false;
+    } finally {
+      setSibuk(false);
+    }
+  };
+
+  const tambah = async (e) => {
+    e.preventDefault();
+    if (!identitas.trim()) return;
+    if (await kirim({ aksi: 'tambah', identitas: identitas.trim() }, 'Anggota ditambahkan.')) setIdentitas('');
+  };
+
+  return (
+    <div className="mt-4 rounded-xl border border-alba-200 bg-alba-100/60 p-4">
+      <h4 className="inline-flex items-center gap-2 font-display text-sm font-semibold text-stone-800">
+        <Users size={15} className="text-maroon-600" /> {/^tim\b/i.test(tim.nama) ? tim.nama : `Tim ${tim.nama}`}
+        <span className="text-[11px] font-normal text-stone-500">({tim.anggota.length}/{ukuran} orang)</span>
+      </h4>
+
+      <ul className="mt-3 space-y-1.5">
+        {tim.anggota.map((a) => {
+          const ketua = a.nama === tim.ketua;
+          return (
+            <li key={a.id || `ketua-${a.nama}`} className="flex items-center justify-between gap-2 rounded-lg bg-alba-50 px-3 py-2 text-sm">
+              <span className="min-w-0 truncate font-medium text-stone-800">
+                {a.nama}
+                {a.saya && <span className="ml-1.5 text-[11px] font-normal text-stone-500">(kamu)</span>}
+              </span>
+              <span className="flex shrink-0 items-center gap-2">
+                {ketua && <span className="rounded-full bg-maroon-600 px-2 py-0.5 text-[10px] font-semibold text-alba-50">Ketua</span>}
+                {boleh && !ketua && a.id && (
+                  <button
+                    type="button"
+                    disabled={sibuk}
+                    onClick={() => kirim({ aksi: 'keluarkan', anggotaId: a.id }, `${a.nama} dikeluarkan dari tim.`)}
+                    aria-label={`Keluarkan ${a.nama}`}
+                    className="rounded-md p-1 text-stone-500 hover:bg-red-50 hover:text-red-600 disabled:opacity-50"
+                  >
+                    <Trash2 size={14} />
+                  </button>
+                )}
+              </span>
+            </li>
+          );
+        })}
+      </ul>
+
+      {boleh && (
+        <div className="mt-3 space-y-3">
+          {!penuh && (
+            <form onSubmit={tambah} className="flex gap-2">
+              <input
+                aria-label="Email atau Login ID anggota baru"
+                placeholder="Email atau Login ID anggota"
+                value={identitas}
+                onChange={(e) => setIdentitas(e.target.value)}
+                className="min-w-0 flex-1 rounded-xl border border-alba-300 bg-alba-50 px-3.5 py-2 text-sm text-stone-800 focus:border-maroon-300 focus:outline-none"
+              />
+              <button
+                type="submit"
+                disabled={sibuk || !identitas.trim()}
+                className="inline-flex shrink-0 items-center gap-1.5 rounded-xl bg-maroon-600 px-4 py-2 text-sm font-semibold text-alba-50 hover:bg-maroon-700 disabled:opacity-50"
+              >
+                <UserPlus size={14} /> Tambah
+              </button>
+            </form>
+          )}
+          <form
+            onSubmit={(e) => { e.preventDefault(); kirim({ aksi: 'nama', namaTim: namaBaru }, 'Nama tim diperbarui.'); }}
+            className="flex gap-2"
+          >
+            <input
+              aria-label="Nama tim"
+              value={namaBaru}
+              maxLength={60}
+              onChange={(e) => setNamaBaru(e.target.value)}
+              className="min-w-0 flex-1 rounded-xl border border-alba-300 bg-alba-50 px-3.5 py-2 text-sm text-stone-800 focus:border-maroon-300 focus:outline-none"
+            />
+            <button
+              type="submit"
+              disabled={sibuk || !namaBaru.trim() || namaBaru.trim() === tim.nama}
+              className="inline-flex shrink-0 items-center gap-1.5 rounded-xl border border-alba-300 px-4 py-2 text-sm font-semibold text-stone-700 hover:border-maroon-300 disabled:opacity-50"
+            >
+              <Pencil size={14} /> Ganti nama
+            </button>
+          </form>
+        </div>
+      )}
+
+      {pesan.teks && (
+        <p
+          role="status"
+          className={`mt-3 whitespace-pre-line text-[12px] ${pesan.jenis === 'galat' ? 'text-red-700' : 'text-emerald-700'}`}
+        >
+          {pesan.teks}
+        </p>
+      )}
+      <p className="mt-3 text-[11px] leading-relaxed text-stone-500">
+        {boleh
+          ? 'Susunan tim bisa diubah sampai ujian dimulai. Anggota baru harus sudah punya akun PCV Classroom atau Web Olimp.'
+          : saya.ketua
+            ? 'Susunan tim sudah dikunci (ujian sudah dimulai atau pendaftaran belum aktif). Hubungi admin kalau perlu perubahan.'
+            : 'Susunan tim diatur oleh ketua. Tiap anggota mengerjakan di laptopnya sendiri dengan akunnya sendiri.'}
+      </p>
+    </div>
+  );
+}
+
 // Kartu keadaan pendaftaran - yang dilihat orang yang SUDAH mendaftar.
 function KartuPendaftaran({ ev, saya, identitas, onUnduh, sibuk, pesanUnduh, onMuatUlang }) {
   const gform = ev.modeDaftar === 'GFORM';
   const gaya = gayaStatus(saya.status, ev.modeDaftar);
+  // Susunan tim yang baru diubah ketua langsung tampil tanpa memuat ulang halaman.
+  const [timBaru, setTimBaru] = useState(null);
+  const sayaTim = timBaru && saya.tim ? { ...saya, tim: timBaru } : saya;
   const waPembayaran = tautanWaPembayaran(ev.waPembayaran, identitas?.nama || '', ev.nama, ev.harga);
   const waKonfirmasi = tautanWaKonfirmasi(ev.waPembayaran, identitas?.nama || '', identitas?.email || '', ev.nama);
 
@@ -133,6 +268,10 @@ function KartuPendaftaran({ ev, saya, identitas, onUnduh, sibuk, pesanUnduh, onM
           {gaya.teks}
         </span>
       </div>
+
+      {ev.tim?.aktif && sayaTim.tim && (
+        <KelolaTim slug={ev.slug} saya={sayaTim} ukuran={ev.tim.ukuran || 3} onUbah={setTimBaru} />
+      )}
 
       {gform && (saya.status === 'PENDING_PAYMENT' || saya.status === 'PAID_PENDING_APPROVAL') && (
         <div className="mt-3 space-y-3">

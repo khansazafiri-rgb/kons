@@ -315,13 +315,30 @@ export default function EventPesertaTab({ ev }) {
   };
 
   const unduhCsv = () => {
+    const tim = Boolean(ev.teamMode);
     const kolom = ['Nama', 'Email', 'WhatsApp', 'Asal', 'Status', 'Daftar', 'Mulai', 'Kumpul', 'Perangkat'];
-    const isi = (baris || []).map((r) => [
-      r.pesertaNama, r.pesertaEmail, r.pesertaWa, r.pesertaAsal,
-      gayaStatus(r.paymentStatus, ev.registrationMode).teks,
-      tanggalPendek(r.created), tanggalPendek(r.examStartedAt), tanggalPendek(r.examSubmittedAt),
-      r.deviceId ? 'terkunci' : 'belum',
-    ]);
+    if (tim) kolom.unshift('Nama Tim', 'Jumlah Anggota', 'Anggota');
+    // Nama tim dan nama anggota diketik peserta; sel yang diawali = atau @
+    // dibaca Excel sebagai rumus, jadi diberi tanda petik di depan.
+    const aman = (t) => (/^[=@\t\r]/.test(t) ? `'${t}` : t);
+    const isi = (baris || []).map((r) => {
+      const dasar = [
+        r.pesertaNama, r.pesertaEmail, r.pesertaWa, r.pesertaAsal,
+        gayaStatus(r.paymentStatus, ev.registrationMode).teks,
+        tanggalPendek(r.created), tanggalPendek(r.examStartedAt), tanggalPendek(r.examSubmittedAt),
+        r.deviceId ? 'terkunci' : 'belum',
+      ];
+      if (!tim) return dasar;
+      const milik = anggotaTimLengkap(r, anggota);
+      // Ketua di depan, yang lain urut gabung; "Anggota" memuat semua nama
+      // termasuk ketua supaya satu kolom itu cukup untuk daftar hadir.
+      return [
+        aman(r.teamName || ''),
+        milik.length,
+        aman(milik.map((a) => a.nama).filter(Boolean).join('; ')),
+        ...dasar,
+      ];
+    });
     // Tanda kutip di dalam sel digandakan - itu cara CSV meloloskan kutip,
     // dan tanpanya satu nama berapostrof merusak seluruh kolom di Excel.
     const csv = [kolom, ...isi]
