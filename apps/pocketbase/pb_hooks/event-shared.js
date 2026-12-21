@@ -157,6 +157,8 @@ function eventPublik(ev, bolehLihatRahasia) {
     tampilanPeringkat: ev.getString("leaderboardDisplay") || "FULL_NAME",
     isiPengumuman: ev.getString("resultsVisibility") || "FULL",
     tinjauanSoal: !ev.getBool("hideAnswerReview"),
+    // Lomba tim: satu tim mengerjakan satu lembar jawaban bersama.
+    tim: ev.getBool("teamMode") ? { aktif: true, ukuran: ukuranTim(ev) } : { aktif: false, ukuran: 1 },
     penguranganSalah: penguranganSalah(ev),
     wajibSeb: ev.getBool("sebRequired"),
     // "Siap" = server punya pembanding untuk memverifikasi SEB: Config Key ATAU
@@ -288,6 +290,16 @@ function pendaftaranDariToken(app, token) {
 // maupun admin tidak tahu harus berbuat apa.
 function pendaftaranUntuk(e, ev, token) {
   const lewatToken = pendaftaranDariToken(e.app, token);
+  // Lomba tim mengenali ORANGNYA, bukan pendaftarannya: token berkas .seb
+  // milik satu pendaftaran, jadi tidak bisa membedakan tiga anggota - dan
+  // kunci perangkat serta nama penjawab bergantung pada siapa yang membuka.
+  if (lewatToken && modeTim(ev)) {
+    return { tolak: {
+      status: 401,
+      kode: "PERLU_MASUK",
+      message: "Lomba ini berformat tim: masuk dengan akunmu sendiri lewat Pusat Ujian, bukan dengan berkas lama.",
+    } };
+  }
   if (lewatToken) {
     if (lewatToken.getString("event") !== ev.id) {
       return { tolak: {
@@ -323,10 +335,29 @@ function pendaftaranUntuk(e, ev, token) {
     return { tolak: {
       status: 404,
       kode: "BELUM_DAFTAR",
-      message: "Akun ini belum terdaftar di lomba tersebut.",
+      message: modeTim(ev)
+        ? "Akun ini belum terdaftar di sebuah tim untuk lomba tersebut."
+        : "Akun ini belum terdaftar di lomba tersebut.",
     } };
   }
-  return periksaKelayakan(reg, "login");
+  const layak = periksaKelayakan(reg, "login");
+  if (layak.tolak || !modeTim(ev)) {
+    if (!layak.tolak) layak.peserta = peserta;
+    return layak;
+  }
+  // Lomba tim: sertakan baris anggotanya, karena kunci perangkat dan nama
+  // penjawab melekat padanya.
+  const anggota = pastikanAnggota(e.app, ev, reg, peserta);
+  if (!anggota) {
+    return { tolak: {
+      status: 404,
+      kode: "BELUM_DAFTAR",
+      message: "Akun ini bukan anggota tim yang terdaftar di lomba tersebut.",
+    } };
+  }
+  layak.anggota = anggota;
+  layak.peserta = peserta;
+  return layak;
 }
 
 function periksaKelayakan(reg, jalur) {
@@ -387,10 +418,144 @@ function cariPendaftaran(app, eventId, peserta) {
       1,
       0,
     );
-    return baris[0] || null;
+    if (baris[0]) return baris[0];
+  } catch (_) { /* lanjut: mungkin anggota tim */ }
+
+  // Bukan pemilik pendaftaran - bisa jadi anggota tim yang memakainya. Pada
+  // lomba individual tidak ada baris anggota, jadi jalur ini selalu kosong.
+  const anggota = cariAnggota(app, ev, peserta);
+  if (anggota) {
+    try { return app.findRecordById("event_registrations", anggota.getString("registration")); } catch (_) { /* tim sudah dihapus */ }
+  }
+  return null;
+}
+
+// ---------------------------------------------------------------------------
+// MODE TIM
+// ---------------------------------------------------------------------------
+//
+// Tim = satu pendaftaran yang dipakai bersama; `event_team_members` mencatat
+// siapa saja yang boleh memakainya dan kunci perangkat masing-masing. Lihat
+// migrasi 1789100000_event_tim.js untuk alasan model datanya.
+
+function modeTim(ev) {
+  return ev.getBool("teamMode");
+}
+
+// Anggota paling banyak per tim; bawaan 3, dibatasi 2..10.
+function ukuranTim(ev) {
+  const n = ev.getInt("teamSize");
+  return n >= 2 ? Math.min(n, 10) : 3;
+}
+
+function kolomPeserta(peserta) {
+  return peserta.kind === "users" ? "user" : "olimpUser";
+}
+
+// Baris anggota milik satu orang di satu lomba (atau null).
+function cariAnggota(app, eventId, peserta) {
+  if (!peserta) return null;
+  const ev = amanId(eventId);
+  const uid = amanId(peserta.id);
+  if (!ev || !uid) return null;
+  try {
+    return app.findRecordsByFilter(
+      "event_team_members",
+      "event = '" + ev + "' && " + kolomPeserta(peserta) + " = '" + uid + "'",
+      "",
+      1,
+      0,
+    )[0] || null;
   } catch (_) {
     return null;
   }
+}
+
+// Semua anggota satu tim, urut menurut waktu ditambahkan.
+function anggotaTim(app, reg) {
+  try {
+    return app.findRecordsByFilter(
+      "event_team_members",
+      "registration = '" + amanId(reg.id) + "'",
+      "created",
+      50,
+      0,
+    );
+  } catch (_) {
+    return [];
+  }
+}
+
+// Pemilik pendaftaran (ketua) otomatis menjadi anggota begitu ia pertama kali
+// membuka lomba tim: admin yang membuat tim cukup menambahkan TEMAN-temannya,
+// dan tidak mungkin lupa memasukkan ketuanya. Orang lain yang bukan anggota
+// tidak pernah sampai ke sini - cariPendaftaran sudah menolaknya.
+function pastikanAnggota(app, ev, reg, peserta) {
+  const ada = cariAnggota(app, ev.id, peserta);
+  if (ada) return ada;
+  const kolom = kolomPeserta(peserta);
+  if (reg.getString(kolom) !== peserta.id) return null;
+  try {
+    const baris = new Record(app.findCollectionByNameOrId("event_team_members"));
+    baris.set("event", ev.id);
+    baris.set("registration", reg.id);
+    baris.set(kolom, peserta.id);
+    baris.set("nama", String(peserta.nama || peserta.email || "").slice(0, 160));
+    app.save(baris);
+    return baris;
+  } catch (_) {
+    // Balapan dua permintaan pertama: indeks unik menolak yang kedua - ambil
+    // baris yang sudah dibuat yang pertama.
+    return cariAnggota(app, ev.id, peserta);
+  }
+}
+
+// Kunci perangkat anggota untuk permintaan SELAIN "mulai/gabung". Berbeda dari
+// lomba individual (di sana penanda yang kosong dilewatkan), di tim keduanya
+// ditolak: anggota yang belum bergabung belum punya perangkat terdaftar, dan
+// penanda yang tidak dikirim berarti permintaannya bukan dari layar ujian.
+//
+// Mengembalikan null kalau lolos, atau { status, kode, message }.
+function periksaPerangkatTim(anggota, sidik) {
+  const terkunci = anggota.getString("deviceId");
+  if (!terkunci) {
+    return {
+      status: 403,
+      kode: "BELUM_GABUNG",
+      message: "Gabung ke tim dulu: tekan tombol Gabung di layar ujian supaya perangkat ini tercatat.",
+    };
+  }
+  if (!sidik || terkunci !== sidik) {
+    return {
+      status: 403,
+      kode: "DEVICE_LAIN",
+      message: "Perangkat ini bukan perangkat yang kamu pakai bergabung ke tim. Kalau kamu memang berganti perangkat, minta admin melakukan Reset Perangkat untukmu.",
+    };
+  }
+  return null;
+}
+
+// Ringkasan tim untuk layar: nama tim dan siapa saja yang sudah bergabung.
+// Hanya nama dan status bergabung - tidak ada email, WhatsApp, atau perangkat.
+function ringkasTim(app, reg, anggotaSaya) {
+  const baris = anggotaTim(app, reg);
+  const anggota = baris.map((a) => ({
+    nama: a.getString("nama") || "Anggota",
+    bergabung: a.getString("deviceId") !== "",
+    saya: !!anggotaSaya && a.id === anggotaSaya.id,
+  }));
+  // Ketua (pemilik pendaftaran) baru punya baris anggota saat ia pertama
+  // membuka lomba. Sebelum itu ia tetap anggota tim, jadi ditampilkan - kalau
+  // tidak, teman setim melihat tim "kurang satu orang" yang sebenarnya lengkap.
+  const kolom = reg.getString("user") ? "user" : "olimpUser";
+  const ketuaAda = baris.some((a) => a.getString(kolom) === reg.getString(kolom));
+  if (!ketuaAda) {
+    anggota.unshift({ nama: reg.getString("pesertaNama") || "Ketua", bergabung: false, saya: false });
+  }
+  return {
+    nama: reg.getString("teamName") || reg.getString("pesertaNama"),
+    anggota: anggota,
+  };
 }
 
 // Mengisi satu baris pendaftaran dari biodata yang dikirim. Dipakai dua pintu:
@@ -648,6 +813,78 @@ function nilaiSatu(app, reg, soal, penalti) {
   return { skor, total, benar, bonus, salah, pengurangan, penyesuaian, dijawab: Object.keys(pilihan).filter((k) => pilihan[k]).length };
 }
 
+// Menyimpan SATU jawaban tim dengan pemeriksaan versi yang atomik.
+//
+// Dua anggota bisa menjawab nomor yang sama di detik yang sama - tidak jarang,
+// karena mereka sering membahasnya bersama. Memeriksa lalu menulis sebagai dua
+// langkah terpisah membiarkan keduanya lolos pemeriksaan yang sama, dan yang
+// menulis belakangan diam-diam menimpa yang pertama - persis yang mau dicegah.
+// Maka baca-periksa-tulis dikerjakan DI DALAM SATU TRANSAKSI. Dan kalau tetap
+// ada yang kalah berebut membuat baris pertama (indeks unik per pendaftaran dan
+// soal menolak yang kedua), pekerjaannya diulang sekali: kali ini barisnya
+// sudah ada, jadi yang kalah mendapat 409 yang jelas, bukan galat umum.
+//
+// `dasar` = waktu jawaban nomor ini yang terakhir DILIHAT pengirim ("" kalau
+// ia melihatnya masih kosong). Mengembalikan { status, body }.
+function simpanJawabanTim(app, reg, soal, pilih, dasar, oleh) {
+  const rid = amanId(reg.id);
+  const qid = amanId(soal.id);
+
+  const kerja = (a) => {
+    let baris = null;
+    try {
+      baris = a.findRecordsByFilter(
+        "event_answers",
+        "registration = '" + rid + "' && question = '" + qid + "'",
+        "",
+        1,
+        0,
+      )[0] || null;
+    } catch (_) { baris = null; }
+
+    if (baris) {
+      const pilihSekarang = baris.getString("selectedAnswer");
+      const padaSekarang = iso(baris, "answeredAt");
+      // Sudah sama persis - tidak ada yang perlu ditulis, penjawab asli tetap.
+      if (pilihSekarang === pilih && pilih !== "") {
+        return { status: 200, body: { ok: true, pada: padaSekarang, oleh: baris.getString("answeredBy") } };
+      }
+      // Sudah ada jawaban yang lebih baru dari yang dilihat pengirim.
+      if (padaSekarang !== "" && padaSekarang !== dasar) {
+        return {
+          status: 409,
+          body: {
+            kode: "BERUBAH",
+            message: "Temanmu baru saja mengisi nomor ini. Jawaban terbarunya ditampilkan; ubah lagi kalau kamu memang tidak setuju.",
+            pilih: pilihSekarang,
+            oleh: baris.getString("answeredBy"),
+            pada: padaSekarang,
+          },
+        };
+      }
+    } else {
+      baris = new Record(a.findCollectionByNameOrId("event_answers"));
+      baris.set("registration", reg.id);
+      baris.set("question", soal.id);
+    }
+    baris.set("selectedAnswer", pilih);
+    baris.set("answeredAt", new Date().toISOString());
+    baris.set("answeredBy", oleh);
+    a.save(baris);
+    return { status: 200, body: { ok: true, pada: iso(baris, "answeredAt"), oleh: oleh } };
+  };
+
+  let hasil = null;
+  try {
+    app.runInTransaction((tx) => { hasil = kerja(tx); });
+  } catch (_) {
+    // Kalah berebut membuat baris pertama: ulangi sekali, sekarang barisnya ada.
+    hasil = null;
+    app.runInTransaction((tx) => { hasil = kerja(tx); });
+  }
+  return hasil;
+}
+
 // Menyusulkan jawaban yang belum sampai ke server.
 //
 // Jawaban disimpan satu per satu lewat /api/event/jawab selama ujian. Kalau
@@ -658,7 +895,14 @@ function nilaiSatu(app, reg, soal, penalti) {
 //
 // Yang boleh ditulis cuma pilihan A-E untuk soal milik lomba ini. Pemanggil
 // bertanggung jawab memeriksa SEB, perangkat, dan jendela waktunya.
-function simpanJawabanSusulan(app, reg, soalList, peta) {
+//
+// MODE TIM (`opsi.hanyaKosong`): layar yang ketinggalan tidak boleh menimpa
+// jawaban yang sudah diisi teman setim - di tim, "yang berbeda" hampir selalu
+// berarti temannya yang lebih baru, bukan layar ini yang benar. Jadi hanya
+// nomor yang masih kosong di server yang diisi. `opsi.oleh` mencatat siapa.
+function simpanJawabanSusulan(app, reg, soalList, peta, opsi) {
+  const hanyaKosong = !!(opsi && opsi.hanyaKosong);
+  const oleh = opsi && opsi.oleh ? String(opsi.oleh).slice(0, 160) : "";
   const rid = amanId(reg.id);
   if (!rid || !peta || typeof peta !== "object") return 0;
 
@@ -676,6 +920,7 @@ function simpanJawabanSusulan(app, reg, soalList, peta) {
     if (["A", "B", "C", "D", "E"].indexOf(pilih) === -1) return;
     const lama = sekarang[q.id];
     if (lama && lama.getString("selectedAnswer") === pilih) return;
+    if (hanyaKosong && lama && lama.getString("selectedAnswer") !== "") return;
     const baris = lama || new Record(col);
     if (!lama) {
       baris.set("registration", reg.id);
@@ -683,6 +928,7 @@ function simpanJawabanSusulan(app, reg, soalList, peta) {
     }
     baris.set("selectedAnswer", pilih);
     baris.set("answeredAt", new Date().toISOString());
+    if (oleh) baris.set("answeredBy", oleh);
     app.save(baris);
     ditulis += 1;
   });
@@ -729,11 +975,15 @@ function kunciSetara(app, eventIdA, evB) {
 // data - bukan `watermarkOn` - supaya nilai bawaan boolean PocketBase (false)
 // berarti tanda airnya MENYALA. Lomba yang dibuat sebelum saklar ini ada, dan
 // baris apa pun yang lupa diisi, otomatis jatuh ke sisi yang melindungi.
-function tandaAirDari(ev, reg) {
+//
+// Di lomba tim tanda air memuat orang yang SEDANG membuka (`orang`), bukan
+// pemilik pendaftarannya: tiga laptop satu tim harus tertandai tiga nama yang
+// berbeda, supaya tangkapan layar yang beredar bisa ditelusuri ke laptopnya.
+function tandaAirDari(ev, reg, orang) {
   return {
     aktif: !ev.getBool("watermarkOff"),
-    nama: reg.getString("pesertaNama"),
-    email: reg.getString("pesertaEmail"),
+    nama: orang && orang.nama ? orang.nama : reg.getString("pesertaNama"),
+    email: orang && orang.email ? orang.email : reg.getString("pesertaEmail"),
     kode: String(reg.id || "").slice(0, 8).toUpperCase(),
   };
 }
@@ -752,6 +1002,14 @@ module.exports = {
   batasWaktu,
   jendelaUjian,
   cariPendaftaran,
+  modeTim,
+  ukuranTim,
+  kolomPeserta,
+  cariAnggota,
+  anggotaTim,
+  pastikanAnggota,
+  periksaPerangkatTim,
+  ringkasTim,
   pendaftaranDariToken,
   pendaftaranUntuk,
   catatTolakan,
@@ -764,6 +1022,7 @@ module.exports = {
   periksaSeb,
   nilaiSatu,
   simpanJawabanSusulan,
+  simpanJawabanTim,
   ms,
   iso,
 };
