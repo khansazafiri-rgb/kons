@@ -289,6 +289,70 @@ dan memang bukan itu gunanya. Yang benar-benar mengunci adalah SEB; kunci ini
 menangkap kasus yang jauh lebih umum: satu berkas konfigurasi diteruskan ke teman
 lewat WhatsApp lalu dipakai bersamaan.
 
+## Mode tim (satu lembar jawaban, banyak laptop)
+
+Saklar per lomba: `events.teamMode` + `events.teamSize` (bawaan 3, batas 2–10),
+diatur di Info Dasar > "Format tim". Lomba yang saklarnya mati **tidak berubah
+sama sekali** (diperiksa dengan uji regresi; lihat bagian "Yang diuji" di bawah).
+
+**Model data.** Tim bukan entitas baru: tim adalah satu baris
+`event_registrations` (jawaban, skor, peringkat, jendela waktu, ACC, dan
+pengumpulan semuanya sudah per pendaftaran). Yang baru hanyalah
+`event_team_members` — siapa saja yang boleh memakai pendaftaran itu, beserta
+**kunci perangkatnya masing-masing**. Satu orang hanya boleh di satu tim per
+lomba (indeks unik sebagian). Ketua = pemilik pendaftaran; barisnya dibuat
+otomatis saat ia pertama membuka lomba. `event_registrations.teamName` = nama
+tim (dipakai papan peringkat), `event_answers.answeredBy` = siapa yang mengisi.
+
+**Pengenalan anggota.** `pendaftaranUntuk` (event-shared.js) menemukan
+pendaftaran tim lewat baris anggota dan mengembalikan `anggota` bersama `reg`.
+Jalur token `?t=` ditolak di lomba tim: token milik pendaftaran, tidak bisa
+membedakan tiga orang. Tanda air memuat nama anggota yang sedang membuka, bukan
+pemilik pendaftaran, supaya tiap laptop tertandai namanya sendiri.
+
+**Kunci perangkat per anggota.** `/api/event/mulai` untuk anggota ke-2 dst.
+berarti "gabung": hanya perangkatnya yang tercatat, waktu mulai tim tetap yang
+pertama. `soal`, `sinkron`, `jawab`, `selesai` memakai `periksaPerangkatTim` —
+lebih ketat dari lomba individual: penanda yang kosong juga ditolak
+(`DEVICE_LAIN`), dan anggota yang belum bergabung ditolak (`BELUM_GABUNG`).
+Reset = mengosongkan `deviceId` anggota (laptop lama langsung tidak berlaku,
+laptop baru menekan tombol masuk lagi). Di lomba tim sidik yang dikirim layar
+adalah `olimpFingerprintStabil()` (tanpa penanda acak `pcv_device_id`, yang
+berganti tiap SEB dibuka ulang karena berkas .seb menghapus penyimpanan
+peramban), jadi SEB yang tertutup tak sengaja tidak mengunci anggota di luar.
+Harganya: dua laptop berspesifikasi kembar menghasilkan sidik yang sama — tidak
+merugikan, karena sidik hanya dibandingkan dengan sidik anggota itu sendiri.
+
+**Sinkron.** Layar menanyakan `GET /api/event/sinkron` tiap 4 detik (bukan
+realtime PocketBase: `event_answers` sengaja tertutup untuk non-admin). Endpoint
+ini ringan — tanpa teks soal, dan `rev` (jumlah + waktu perubahan terakhir +
+status kumpul) membuat jawaban "tidak berubah" nyaris tanpa isi. Kumpul oleh satu
+anggota membuat layar lain langsung berpindah ke "selesai".
+
+**Konflik jawaban.** Tiap jawaban membawa `dasar` (waktu jawaban nomor itu yang
+terakhir dilihat layar). `simpanJawabanTim` membaca-memeriksa-menulis **dalam
+satu transaksi**: kalau server sudah punya jawaban lebih baru yang berbeda, ia
+menjawab `409 BERUBAH` beserta jawaban terkini, dan layar memperlihatkannya
+alih-alih menimpa. Yang kalah berebut membuat baris pertama (indeks unik)
+mengulang sekali dan mendapat 409 yang sama. (Tanpa transaksi, uji 40 pasangan
+jawaban serentak menghasilkan 33 galat 400 dan celah penimpaan diam-diam.)
+"Kumpulkan" mengirim seluruh isi layar, tapi di tim server **hanya mengisi nomor
+yang masih kosong** — layar yang ketinggalan tidak menimpa teman.
+
+**Admin.** Tab Peserta: tiap tim menampilkan anggota (titik hijau = laptop
+tercatat), tambah anggota (email/Login ID, lewat
+`POST /api/event/tim/tambah-anggota`: mencari di dua collection akun, menjaga
+ukuran tim dan "satu orang satu tim"), keluarkan anggota, reset perangkat per
+anggota, dan nama tim.
+
+**Belum ada (tahap 2).** Layar pendaftaran tim di sisi peserta (saat ini tim
+dibentuk admin: ketua mendaftar seperti biasa, admin menambahkan anggota),
+penanda "sedang dikerjakan Budi", dan nama tim di ekspor CSV hasil.
+
+**Batas yang jujur.** Belum diuji dengan SEB sungguhan dan tiga laptop fisik.
+Perilaku SEB yang diasumsikan (penyimpanan dihapus tiap dibuka) mengikuti
+catatan di kode lama, bukan hasil percobaan.
+
 ---
 
 ## Yang sudah diuji

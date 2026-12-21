@@ -174,6 +174,11 @@ function Baris({ d, sekarangMs }) {
             <span className={`rounded-full border px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider ${tipe.cls}`}>
               {tipe.teks}
             </span>
+            {d.tim && (
+              <span className="rounded-full border border-maroon-200 bg-maroon-50 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-maroon-700">
+                <span className="sr-only">Tim </span>{d.tim.nama}
+              </span>
+            )}
             {d.iniBerkasnya && (
               <span className="inline-flex items-center gap-1 rounded-full border border-maroon-200 bg-maroon-50 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-maroon-600">
                 <ShieldCheck size={10} /> Berkas ini

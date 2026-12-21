@@ -116,6 +116,8 @@ export default function EventInfoTab({ ev, onSimpan }) {
         gformUrl: String(f.gformUrl || '').trim(),
         rulesText: f.rulesText,
         sebRequired: !!f.sebRequired,
+        teamMode: !!f.teamMode,
+        teamSize: Math.min(10, Math.max(2, Number(f.teamSize) || 3)),
         watermarkOff: !!f.watermarkOff,
         sebQuitPassword: f.sebQuitPassword,
         sebAdminPassword: f.sebAdminPassword,
@@ -463,6 +465,43 @@ export default function EventInfoTab({ ev, onSimpan }) {
                 Kalau timer pribadi ini melewati jam “ditutup”, yang dipakai tetap jam tutupnya - mana yang lebih dulu.
               </p>
             </div>
+          </>
+        )}
+      </Bagian>
+
+      <Bagian
+        judul="Format tim"
+        catatan="Satu tim mengerjakan satu lembar jawaban bersama, masing-masing di laptopnya sendiri."
+      >
+        <Saklar
+          nyala={!!f.teamMode}
+          onUbah={(v) => set('teamMode', v)}
+          judul="Lomba ini dikerjakan berkelompok"
+          isi="Anggota tim login dengan akunnya sendiri dan membuka soal di laptop masing-masing. Jawaban yang diisi satu anggota langsung terlihat di layar yang lain (sekitar 4 detik), dan satu tombol Kumpulkan menutup ujian untuk seluruh tim. Skor dan peringkat milik tim."
+        />
+        {f.teamMode && (
+          <>
+            <div>
+              <label htmlFor="ev-ukuran-tim" className={labelCls}>Anggota paling banyak per tim</label>
+              <input
+                id="ev-ukuran-tim"
+                type="number"
+                min={2}
+                max={10}
+                value={f.teamSize || 3}
+                onChange={ubah('teamSize')}
+                className={`${inputCls} sm:max-w-[200px]`}
+              />
+            </div>
+            <p className="flex items-start gap-2 rounded-xl border border-gold-200 bg-gold-100/60 px-4 py-3 text-[12px] leading-relaxed text-gold-600">
+              <AlertTriangle size={14} className="mt-0.5 shrink-0" />
+              <span>
+                Aktifkan <span className="font-semibold">sebelum</span> ada yang mendaftar. Anggota ditambahkan di tab
+                Peserta, per tim. Kunci perangkat pindah dari tim ke tiap anggota. Pendaftaran yang sudah ada otomatis
+                menjadi tim beranggota satu orang (ketuanya). Mematikan mode ini setelah tim terbentuk membuat
+                anggota selain ketua tidak bisa masuk.
+              </span>
+            </p>
           </>
         )}
       </Bagian>

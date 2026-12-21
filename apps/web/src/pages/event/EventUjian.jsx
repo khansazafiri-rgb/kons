@@ -1,10 +1,10 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import {
-  AlertTriangle, CheckCircle2, ChevronLeft, ChevronRight, Clock, LayoutList, Loader2, ShieldCheck, Timer,
+  AlertTriangle, CheckCircle2, ChevronLeft, ChevronRight, Clock, LayoutList, Loader2, ShieldCheck, Timer, Users,
 } from 'lucide-react';
 import { identitasEvent, jamMundur, jamWib, panggilEvent, tanggalPanjang } from '@/lib/eventLomba';
-import { olimpDeviceName, olimpFingerprint } from '@/lib/olimp';
+import { olimpDeviceName, olimpFingerprint, olimpFingerprintStabil } from '@/lib/olimp';
 import { isSeb } from '@/lib/seb';
 import TandaAirUjian from '@/components/TandaAirUjian';
 import { teksKeHtml } from '@/lib/teksSoal';
@@ -33,6 +33,31 @@ function Layar({ children }) {
     <div className="min-h-screen bg-alba-50">
       <div className="h-1 bg-gradient-to-r from-maroon-600 via-gold-400 to-maroon-600" />
       <div className="mx-auto w-full max-w-3xl px-6 py-12">{children}</div>
+    </div>
+  );
+}
+
+// Nama tim dan siapa saja yang sudah bergabung (titik hijau = laptopnya sudah
+// tercatat). Hanya nama - tidak ada data pribadi lain yang dikirim server.
+function DaftarTim({ tim, ringkas = false, className = '' }) {
+  if (!tim?.anggota?.length) return null;
+  return (
+    <div className={`rounded-xl border border-alba-200 bg-alba-100/60 px-4 ${ringkas ? 'py-2.5' : 'py-3 text-left'} ${className}`}>
+      <p className="inline-flex items-center gap-2 text-[12px] font-bold uppercase tracking-wider text-maroon-600">
+        <Users size={13} aria-hidden /> <span className="sr-only">Tim </span>{tim.nama}
+      </p>
+      <ul className="mt-1.5 flex flex-wrap gap-x-4 gap-y-1">
+        {tim.anggota.map((a) => (
+          <li key={a.nama} className="inline-flex items-center gap-1.5 text-[13px] text-stone-700">
+            <span
+              aria-hidden
+              className={`h-2 w-2 rounded-full ${a.bergabung ? 'bg-emerald-500' : 'bg-stone-300'}`}
+            />
+            <span className={a.saya ? 'font-bold' : ''}>{a.nama}{a.saya ? ' (kamu)' : ''}</span>
+            <span className="sr-only">{a.bergabung ? ' sudah bergabung' : ' belum bergabung'}</span>
+          </li>
+        ))}
+      </ul>
     </div>
   );
 }
@@ -98,6 +123,35 @@ export default function EventUjian() {
   const [jumlahAntre, setJumlahAntre] = useState(0);
   useEffect(() => { jawabanRef.current = jawaban; }, [jawaban]);
   const [nomor, setNomor] = useState(0);
+
+  // LOMBA TIM - tiga orang, tiga laptop, satu lembar jawaban.
+  //
+  // `tim`        : nama tim dan siapa saja yang sudah bergabung.
+  // `oleh`       : siapa yang mengisi tiap nomor (id soal -> nama).
+  // `versi`      : waktu jawaban tiap nomor yang TERAKHIR dilihat layar ini.
+  //                Dikirim bersama tiap jawaban sebagai `dasar`; kalau server
+  //                sudah punya jawaban yang lebih baru dari teman, server
+  //                menolak (409) alih-alih diam-diam menimpanya.
+  // `kirimanAktif`: berapa pengiriman per nomor yang masih di jalan. Nomor yang
+  //                sedang dikirim tidak ditimpa kabar dari server.
+  const [tim, setTim] = useState(null);
+  const [oleh, setOleh] = useState({});
+  const versi = useRef({});
+  const kirimanAktif = useRef({});
+  const revSinkron = useRef('');
+  const [kabarTim, setKabarTim] = useState('');
+  const [sinkronGagal, setSinkronGagal] = useState(0);
+  const soalRef = useRef([]);
+  useEffect(() => { soalRef.current = soal; }, [soal]);
+  const timAktif = !!ev?.tim?.aktif;
+  const timAktifRef = useRef(false);
+  useEffect(() => { timAktifRef.current = timAktif; }, [timAktif]);
+  // Penanda perangkat yang dikirim ke server. Lomba tim memakai sidik yang
+  // tidak ikut berganti saat SEB dibuka ulang (lihat olimpFingerprintStabil).
+  const sidik = useCallback(
+    () => (timAktifRef.current ? olimpFingerprintStabil() : olimpFingerprint()),
+    [],
+  );
   const [sisa, setSisa] = useState(null);
   const [sibuk, setSibuk] = useState(false);
   const [tanggalRilis, setTanggalRilis] = useState('');
@@ -117,8 +171,17 @@ export default function EventUjian() {
 
   // --- memuat soal (dipanggil setelah "Mulai", dan saat membuka ulang) ---
   const muatSoal = useCallback(async () => {
-    const d = await panggilEvent('/api/event/soal', { query: { slug, t: token } });
+    const d = await panggilEvent('/api/event/soal', { query: { slug, t: token, deviceId: sidik() } });
     setSoal(d.soal || []);
+    if (d.tim) {
+      setTim(d.tim);
+      const o = {};
+      Object.entries(d.infoJawaban || {}).forEach(([qid, info]) => {
+        versi.current[qid] = info.pada || '';
+        if (info.oleh) o[qid] = info.oleh;
+      });
+      setOleh(o);
+    }
     setPenguranganSalah(Number(d.penguranganSalah) || 0);
     setTandaAir(d.tandaAir || null);
     const awal = {};
@@ -135,7 +198,7 @@ export default function EventUjian() {
     // putus di tengah tidak perlu menggulung dari nomor satu lagi.
     const pertamaKosong = (d.soal || []).findIndex((s) => !awal[s.id]);
     setNomor(pertamaKosong >= 0 ? pertamaKosong : 0);
-  }, [slug, token]);
+  }, [slug, token, sidik]);
 
   // --- pemuatan awal ---
   useEffect(() => {
@@ -158,9 +221,13 @@ export default function EventUjian() {
           setKode(d.saya.kodeJendela || 'TERTUTUP');
           return;
         }
+        // Lomba tim: pendaftaran timnya bisa saja sudah dimulai temanku, tapi
+        // PERANGKATKU belum tercatat. Aku perlu bergabung dulu (layar "siap").
+        timAktifRef.current = !!d.tim?.aktif;
+        if (d.tim?.aktif) setTim(d.saya.tim || null);
         // Sudah pernah menekan Mulai (mis. koneksi putus lalu masuk lagi):
         // langsung lanjutkan, jangan minta menekan Mulai dua kali.
-        if (d.saya.sudahMulai) { await muatSoal(); return; }
+        if (d.saya.sudahMulai && (!d.tim?.aktif || d.saya.bergabung)) { await muatSoal(); return; }
         setKeadaan('siap');
       } catch (err) {
         if (!hidup) return;
@@ -180,23 +247,35 @@ export default function EventUjian() {
     if (sudahKumpul.current) return;
     sudahKumpul.current = true;
     setSibuk(true);
+    let ditolakIzin = null;
     try {
       const hasil = await panggilEvent('/api/event/selesai', {
         method: 'POST',
         // Seluruh jawaban dikirim ulang: server menyusulkan yang belum
         // tersimpan satu per satu (mis. koneksi sempat putus).
-        body: { slug, t: token, otomatis: !!otomatis, jawaban: jawabanRef.current, deviceId: olimpFingerprint() },
+        body: { slug, t: token, otomatis: !!otomatis, jawaban: jawabanRef.current, deviceId: sidik() },
       });
       setTanggalRilis(hasil.tanggalRilis || '');
-    } catch (_) {
+    } catch (err) {
       // Kegagalan jaringan di sini tidak boleh membuat peserta panik: jawaban
       // sudah tersimpan satu per satu sepanjang ujian, dan server menutup
       // sendiri pengerjaan yang lewat batas waktu.
+      //
+      // Pengecualian di lomba tim: penolakan karena PERANGKAT berarti tim
+      // belum benar-benar dikumpulkan, dan layar "selesai" akan berbohong.
+      if (timAktifRef.current && (err.kode === 'DEVICE_LAIN' || err.kode === 'BELUM_GABUNG')) ditolakIzin = err;
     } finally {
       setSibuk(false);
-      setKeadaan('selesai');
+      if (ditolakIzin) {
+        sudahKumpul.current = false;
+        setKode(ditolakIzin.kode);
+        setPesan(ditolakIzin.message || '');
+        setKeadaan('galat');
+      } else {
+        setKeadaan('selesai');
+      }
     }
-  }, [slug, token]);
+  }, [slug, token, sidik]);
 
   // --- penghitung mundur ---
   useEffect(() => {
@@ -228,7 +307,7 @@ export default function EventUjian() {
         body: {
           slug,
           t: token,
-          deviceId: olimpFingerprint(),
+          deviceId: sidik(),
           deviceName: olimpDeviceName(),
           userAgent: navigator.userAgent || '',
           seb: isSeb(),
@@ -248,11 +327,17 @@ export default function EventUjian() {
   const kirimJawaban = async (soalId, pilih) => {
     const hasil = await panggilEvent('/api/event/jawab', {
       method: 'POST',
-      body: { slug, t: token, soal: soalId, jawaban: pilih, deviceId: olimpFingerprint() },
+      body: { slug, t: token, soal: soalId, jawaban: pilih, deviceId: sidik(), dasar: versi.current[soalId] || '' },
     });
     // Sisa waktu diselaraskan dari server tiap kali menyimpan - inilah yang
     // membuat jam peramban yang dimajukan tidak berguna.
     if (typeof hasil.sisaDetik === 'number') setSisa(hasil.sisaDetik);
+    // Tim: simpan "versi" jawaban ini supaya pengiriman berikutnya (dan kabar
+    // dari server) tahu apa yang sudah dilihat layar ini.
+    if (hasil.pada) {
+      versi.current[soalId] = hasil.pada;
+      if (hasil.oleh) setOleh((o) => ({ ...o, [soalId]: hasil.oleh }));
+    }
   };
 
   // Pengiriman untuk SATU soal dirantai: peserta yang mengetuk B lalu C dengan
@@ -264,6 +349,7 @@ export default function EventUjian() {
   const rantai = useRef({});
   const simpanJawaban = async (soalId, pilih) => {
     setJawaban((j) => ({ ...j, [soalId]: pilih }));
+    kirimanAktif.current[soalId] = (kirimanAktif.current[soalId] || 0) + 1;
     const kirim = (rantai.current[soalId] || Promise.resolve())
       .catch(() => {})
       .then(() => kirimJawaban(soalId, pilih));
@@ -273,14 +359,121 @@ export default function EventUjian() {
       delete antre.current[soalId];
       setJumlahAntre(Object.keys(antre.current).length);
     } catch (err) {
-      if (err.kode === 'WAKTU_HABIS' || err.kode === 'SUDAH_SELESAI') {
+      if (err.kode === 'WAKTU_HABIS' || err.kode === 'SUDAH_SELESAI' || err.kode === 'SUDAH_KUMPUL') {
+        // Di tim, "sudah dikumpulkan" bisa berarti TEMAN yang mengumpulkan.
+        if (timAktifRef.current && err.kode === 'SUDAH_KUMPUL') {
+          sudahKumpul.current = true;
+          setKeadaan('selesai');
+          return;
+        }
         kumpulkan(true);
+        return;
+      }
+      if (err.kode === 'BERUBAH' && err.data) {
+        // Teman setim sudah mengisi nomor ini lebih dulu. Jawabannya
+        // ditampilkan, TIDAK ditimpa; kalau memang tidak setuju, pilih lagi
+        // (versi yang dibawa sudah yang terbaru).
+        delete antre.current[soalId];
+        setJumlahAntre(Object.keys(antre.current).length);
+        terapkanDariTeman(soalId, err.data.pilih, err.data.pada, err.data.oleh, true);
+        return;
+      }
+      if (err.kode === 'DEVICE_LAIN' || err.kode === 'BELUM_GABUNG') {
+        setKode(err.kode);
+        setPesan(err.message || '');
+        setKeadaan('galat');
         return;
       }
       antre.current[soalId] = pilih;
       setJumlahAntre(Object.keys(antre.current).length);
+    } finally {
+      kirimanAktif.current[soalId] = Math.max(0, (kirimanAktif.current[soalId] || 1) - 1);
     }
   };
+
+  // Menampilkan jawaban dari teman setim di layar ini.
+  const terapkanDariTeman = (soalId, pilih, pada, siapa, beritahu) => {
+    versi.current[soalId] = pada || '';
+    jawabanRef.current = { ...jawabanRef.current, [soalId]: pilih };
+    setJawaban((j) => ({ ...j, [soalId]: pilih }));
+    if (siapa) setOleh((o) => ({ ...o, [soalId]: siapa }));
+    if (beritahu) {
+      const no = soalRef.current.findIndex((q) => q.id === soalId) + 1;
+      setKabarTim(`${siapa || 'Temanmu'} baru saja mengisi nomor ${no}${pilih ? ` (${pilih})` : ''}. Pilih lagi kalau kamu tidak setuju.`);
+    }
+  };
+
+  // SINKRON TIM: tiap beberapa detik tanyakan apa yang sudah diisi teman.
+  //
+  // Memakai endpoint ringan /api/event/sinkron (bukan memuat ulang seluruh soal),
+  // dan `rev` supaya di antara dua jawaban yang kembali cuma "tidak berubah".
+  // Nomor yang sedang dikirim atau masih menunggu kirim ulang dari layar ini
+  // sendiri tidak ditimpa - pengirimannya yang akan berhadapan dengan server.
+  useEffect(() => {
+    if (keadaan !== 'mengerjakan' || !timAktif) return undefined;
+    let hidup = true;
+    const tanya = async () => {
+      try {
+        const d = await panggilEvent('/api/event/sinkron', {
+          query: { slug, deviceId: sidik(), rev: revSinkron.current },
+        });
+        if (!hidup) return;
+        setSinkronGagal(0);
+        if (d.tim) setTim(d.tim);
+        if (typeof d.sisaDetik === 'number') {
+          // Server yang berkuasa atas waktu; selisih kecil diabaikan supaya
+          // angka di layar tidak melompat-lompat tiap polling.
+          setSisa((s) => (s === null || Math.abs(s - d.sisaDetik) > 2 ? d.sisaDetik : s));
+        }
+        if (d.sudahKumpul) {
+          // Teman yang mengumpulkan: layar ini ikut selesai, tanpa mengirim
+          // apa pun lagi.
+          sudahKumpul.current = true;
+          setKeadaan('selesai');
+          return;
+        }
+        if (d.tidakBerubah) return;
+        revSinkron.current = d.rev || '';
+        const baru = [];
+        Object.entries(d.jawaban || {}).forEach(([qid, info]) => {
+          if ((kirimanAktif.current[qid] || 0) > 0 || antre.current[qid]) return;
+          if (versi.current[qid] === info.pada) return; // sudah dilihat layar ini
+          baru.push([qid, info]);
+        });
+        if (baru.length > 0) {
+          const dariTeman = baru.filter(([, i]) => i.oleh);
+          baru.forEach(([qid, info]) => terapkanDariTeman(qid, info.pilih, info.pada, info.oleh, false));
+          const sebut = dariTeman.slice(0, 2).map(([qid, i]) => {
+            const no = soalRef.current.findIndex((q) => q.id === qid) + 1;
+            return `${i.oleh} mengisi nomor ${no}`;
+          });
+          if (sebut.length) setKabarTim(`${sebut.join(', ')}${dariTeman.length > 2 ? `, dan ${dariTeman.length - 2} lainnya` : ''}.`);
+        }
+      } catch (err) {
+        if (!hidup) return;
+        if (err.kode === 'WAKTU_HABIS' || err.kode === 'SUDAH_SELESAI') { kumpulkan(true); return; }
+        if (err.kode === 'DEVICE_LAIN' || err.kode === 'BELUM_GABUNG' || err.kode === 'PERLU_MASUK') {
+          setKode(err.kode);
+          setPesan(err.message || '');
+          setKeadaan('galat');
+          return;
+        }
+        // Jaringan putus sebentar: coba lagi di putaran berikutnya.
+        setSinkronGagal((n) => n + 1);
+      }
+    };
+    tanya();
+    const id = setInterval(tanya, 4000);
+    return () => { hidup = false; clearInterval(id); };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [keadaan, timAktif, slug]);
+
+  // Kabar dari teman hilang sendiri setelah beberapa detik.
+  useEffect(() => {
+    if (!kabarTim) return undefined;
+    const t = setTimeout(() => setKabarTim(''), 7000);
+    return () => clearTimeout(t);
+  }, [kabarTim]);
 
   // Coba lagi jawaban yang tertunda, tiap beberapa detik, sampai berhasil.
   useEffect(() => {
@@ -363,11 +556,12 @@ export default function EventUjian() {
     return (
       <Pesan
         judul="Terima kasih sudah mengerjakan"
-        isi={
-          tanggalRilis
-            ? `Jawabanmu sudah tersimpan. Hasil akan diumumkan pada ${tanggalPanjang(tanggalRilis)}.`
-            : 'Jawabanmu sudah tersimpan. Hasil akan diumumkan setelah semua peserta selesai mengerjakan.'
-        }
+        isi={(() => {
+          const subjek = timAktif ? 'Jawaban timmu sudah dikumpulkan' : 'Jawabanmu sudah tersimpan';
+          return tanggalRilis
+            ? `${subjek}. Hasil akan diumumkan pada ${tanggalPanjang(tanggalRilis)}.`
+            : `${subjek}. Hasil akan diumumkan setelah semua peserta selesai mengerjakan.`;
+        })()}
         anak={
           <div className="mt-6 space-y-3">
             <p className="inline-flex items-center gap-2 text-sm font-semibold text-emerald-700">
@@ -400,18 +594,31 @@ export default function EventUjian() {
       <Pesan
         judul={ev?.nama || 'Lomba'}
         isi={
-          ev?.modelWaktu === 'PERSONAL_DURATION'
-            ? `Begitu kamu menekan Mulai, timer pribadimu berjalan ${menit} menit dan tidak bisa dijeda. Pastikan koneksimu siap sebelum menekannya.`
-            : `Ujian ini dikerjakan serentak dan selesai bersamaan untuk semua peserta pukul ${jamWib(ev?.selesaiUjian)}.${sibuk ? ' Membuka soal…' : ''}`
+          timAktif
+            ? (ev?.modelWaktu === 'PERSONAL_DURATION'
+              ? `Ujian ini dikerjakan berkelompok${tim?.nama ? ` (tim: ${tim.nama})` : ''}. Begitu salah satu anggota menekan Mulai, timer tim berjalan ${menit} menit untuk semua anggota dan tidak bisa dijeda.`
+              : `Ujian ini dikerjakan berkelompok${tim?.nama ? ` (tim: ${tim.nama})` : ''} dan selesai bersamaan pukul ${jamWib(ev?.selesaiUjian)}.${sibuk ? ' Membuka soal…' : ''}`)
+            : ev?.modelWaktu === 'PERSONAL_DURATION'
+              ? `Begitu kamu menekan Mulai, timer pribadimu berjalan ${menit} menit dan tidak bisa dijeda. Pastikan koneksimu siap sebelum menekannya.`
+              : `Ujian ini dikerjakan serentak dan selesai bersamaan untuk semua peserta pukul ${jamWib(ev?.selesaiUjian)}.${sibuk ? ' Membuka soal…' : ''}`
         }
         anak={
           <div className="mt-6 space-y-4">
+            {timAktif && tim && <DaftarTim tim={tim} />}
             <div className="rounded-xl border border-gold-200 bg-gold-100/50 px-4 py-3 text-left">
               <p className="inline-flex items-center gap-2 text-[13px] font-semibold text-gold-600">
                 <AlertTriangle size={14} /> Sebelum menekan Mulai
               </p>
               <ul className="mt-1.5 space-y-1 text-[12px] leading-relaxed text-stone-600">
-                <li>· Perangkat ini akan dikunci untuk lomba ini - pindah perangkat perlu izin admin.</li>
+                {timAktif ? (
+                  <>
+                    <li>· Laptop ini akan tercatat sebagai laptopmu di tim - pindah laptop perlu izin admin. Temanmu memakai laptopnya masing-masing.</li>
+                    <li>· Jawaban satu lembar untuk seluruh tim: yang kamu isi muncul di layar teman, dan sebaliknya.</li>
+                    <li>· Tombol Kumpulkan menutup ujian untuk SELURUH tim.</li>
+                  </>
+                ) : (
+                  <li>· Perangkat ini akan dikunci untuk lomba ini - pindah perangkat perlu izin admin.</li>
+                )}
                 <li>· Tidak ada tanda benar/salah selama mengerjakan. Hasil diumumkan belakangan.</li>
                 <li>· Jawaban tersimpan otomatis tiap kali kamu memilih opsi.</li>
               </ul>
@@ -425,7 +632,7 @@ export default function EventUjian() {
               className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-maroon-600 px-6 py-3 text-sm font-semibold text-alba-50 transition-colors hover:bg-maroon-700 disabled:opacity-50"
             >
               {sibuk ? <Loader2 size={16} className="animate-spin" /> : <Timer size={16} />}
-              {sibuk ? 'Menyiapkan…' : 'Mulai Ujian'}
+              {sibuk ? 'Menyiapkan…' : (timAktif ? 'Masuk ke Ujian Tim' : 'Mulai Ujian')}
             </button>
           </div>
         }
@@ -477,6 +684,18 @@ export default function EventUjian() {
       </header>
 
       <main className="mx-auto w-full max-w-3xl px-6 py-8">
+        {timAktif && tim && <DaftarTim tim={tim} ringkas className="mb-4" />}
+        {kabarTim && (
+          <p role="status" className="mb-4 flex items-center gap-2 rounded-xl border border-maroon-200 bg-maroon-50 px-4 py-2.5 text-[13px] font-semibold text-maroon-700">
+            <Users size={14} className="shrink-0" /> {kabarTim}
+          </p>
+        )}
+        {sinkronGagal >= 3 && (
+          <p className="mb-4 rounded-xl border border-gold-200 bg-gold-100/60 px-4 py-2.5 text-[13px] text-gold-700">
+            Belum bisa melihat jawaban temanmu (koneksi bermasalah). Jawabanmu sendiri tetap dikirim;
+            layar ini menyusul otomatis begitu koneksi kembali.
+          </p>
+        )}
         {jumlahAntre > 0 && (
           <p className="mb-4 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm font-semibold text-red-700">
             {jumlahAntre} jawabanmu belum tersimpan ke server. Aplikasi mencoba lagi otomatis -
@@ -541,6 +760,12 @@ export default function EventUjian() {
               })}
             </div>
 
+            {timAktif && oleh[aktif.id] && jawaban[aktif.id] && (
+              <p className="mt-3 text-[12px] text-stone-500">
+                Nomor ini diisi oleh <span className="font-semibold text-stone-700">{oleh[aktif.id]}</span>.
+              </p>
+            )}
+
             {/* Sengaja TIDAK ada tombol "Cek Jawaban" di sini. */}
             <div className="mt-6 flex items-center justify-between gap-3">
               <button
@@ -562,9 +787,13 @@ export default function EventUjian() {
                 <button
                   onClick={() => {
                     const belum = soal.length - dijawab;
-                    const tanya = belum > 0
-                      ? `Masih ada ${belum} soal yang belum dijawab. Kumpulkan sekarang?`
-                      : 'Kumpulkan jawabanmu sekarang? Setelah dikumpulkan, jawaban tidak bisa diubah lagi.';
+                    const tanya = timAktif
+                      ? (belum > 0
+                        ? `Masih ada ${belum} soal yang belum dijawab. Kumpulkan untuk SELURUH tim sekarang? Setelah dikumpulkan, semua anggota tidak bisa mengubah jawaban lagi.`
+                        : 'Kumpulkan jawaban untuk SELURUH tim sekarang? Setelah dikumpulkan, semua anggota tidak bisa mengubah jawaban lagi.')
+                      : (belum > 0
+                        ? `Masih ada ${belum} soal yang belum dijawab. Kumpulkan sekarang?`
+                        : 'Kumpulkan jawabanmu sekarang? Setelah dikumpulkan, jawaban tidak bisa diubah lagi.');
                     if (window.confirm(tanya)) kumpulkan(false);
                   }}
                   disabled={sibuk}

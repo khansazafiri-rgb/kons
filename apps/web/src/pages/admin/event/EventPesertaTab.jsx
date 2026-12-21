@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { Check, Download, Laptop, RotateCcw, Search, Trash2, Wallet, X } from 'lucide-react';
+import { Check, Download, Laptop, Plus, RotateCcw, Search, Trash2, Users, Wallet, X } from 'lucide-react';
 import pb from '@/lib/pocketbaseClient';
 import { useAuth } from '@/context/AuthContext';
 import { gayaStatus, tanggalPendek } from '@/lib/eventLomba';
@@ -37,6 +37,143 @@ const SARINGAN_GFORM = [
 // Status yang dianggap "antrean ACC" - yang dihitung, disaring pertama kali,
 // dan ikut "ACC semua".
 const statusAntre = (gform) => (gform ? ['PENDING_PAYMENT', 'PAID_PENDING_APPROVAL'] : ['PAID_PENDING_APPROVAL']);
+
+// ANGGOTA TIM (hanya untuk lomba berformat tim)
+//
+// Satu pendaftaran = satu tim. Yang mendaftar menjadi ketua (otomatis anggota
+// pertama); anggota lain ditambahkan di sini lewat email/Login ID akunnya.
+// Kunci perangkat ada di tiap anggota: "Reset" mengosongkannya, dan anggota itu
+// bergabung lagi dari laptop barunya dengan menekan tombol di layar ujian.
+//
+// Ketua baru punya baris anggota saat ia pertama membuka lomba. Sebelum itu ia
+// tetap anggota tim, jadi daftarnya menampilkan ketua sebagai baris sementara
+// (tanpa tombol), supaya hitungan "n/maks anggota" dan daftarnya cocok.
+export function anggotaTimLengkap(r, anggota) {
+  const milik = anggota.filter((a) => a.registration === r.id);
+  const kolomPemilik = r.user ? 'user' : 'olimpUser';
+  const ketuaAda = milik.some((a) => a[kolomPemilik] === r[kolomPemilik]);
+  if (ketuaAda) return milik;
+  return [{ id: `ketua-${r.id}`, nama: r.pesertaNama, [kolomPemilik]: r[kolomPemilik], deviceId: '', sementara: true }, ...milik];
+}
+
+function PanelTim({ r, ev, anggota, muatAnggota, simpanReg, setError }) {
+  const [identitas, setIdentitas] = useState('');
+  const [sibuk, setSibuk] = useState(false);
+  const [nama, setNama] = useState(r.teamName || '');
+  const milik = anggotaTimLengkap(r, anggota);
+  const kolomPemilik = r.user ? 'user' : 'olimpUser';
+  const ukuran = Math.min(10, Math.max(2, Number(ev.teamSize) || 3));
+  const jumlah = milik.length;
+
+  const tambah = async () => {
+    if (!identitas.trim()) return;
+    setSibuk(true);
+    setError('');
+    try {
+      await pb.send('/api/event/tim/tambah-anggota', {
+        method: 'POST',
+        body: { pendaftaranId: r.id, identitas: identitas.trim() },
+      });
+      setIdentitas('');
+      muatAnggota();
+    } catch (err) {
+      setError(err?.response?.message || err?.message || 'Gagal menambahkan anggota.');
+    } finally {
+      setSibuk(false);
+    }
+  };
+
+  const keluarkan = async (a) => {
+    if (!window.confirm(`Keluarkan ${a.nama} dari tim ini? Jawaban yang sudah ia isi tetap ada di lembar tim.`)) return;
+    try {
+      await pb.collection('event_team_members').delete(a.id);
+      muatAnggota();
+    } catch (err) {
+      setError('Gagal mengeluarkan anggota: ' + (err?.message || ''));
+    }
+  };
+
+  const resetAnggota = async (a) => {
+    if (!window.confirm(`Reset perangkat ${a.nama}? Laptop lamanya langsung tidak bisa dipakai; ia harus menekan tombol masuk di layar ujian dari laptop barunya.`)) return;
+    try {
+      await pb.collection('event_team_members').update(a.id, { deviceId: '', deviceInfo: null, deviceResetPending: false });
+      muatAnggota();
+    } catch (err) {
+      setError('Gagal mereset perangkat: ' + (err?.message || ''));
+    }
+  };
+
+  return (
+    <div className="mt-3 rounded-xl border border-alba-200 bg-alba-100/50 p-3">
+      <div className="flex flex-wrap items-end gap-2">
+        <div className="min-w-[180px] flex-1">
+          <label htmlFor={`tim-${r.id}`} className="text-[11px] font-bold uppercase tracking-wider text-stone-500">Nama tim</label>
+          <input
+            id={`tim-${r.id}`}
+            value={nama}
+            onChange={(e) => setNama(e.target.value)}
+            onBlur={() => { if (nama.trim() !== (r.teamName || '')) simpanReg(r, { teamName: nama.trim() }); }}
+            placeholder="mis. Tim Garuda"
+            maxLength={120}
+            className="mt-1 w-full rounded-lg border border-alba-300 bg-alba-50 px-3 py-1.5 text-sm text-stone-800 focus:border-maroon-300 focus:outline-none"
+          />
+        </div>
+        <p className="pb-1.5 text-[12px] font-semibold text-stone-600">{jumlah}/{ukuran} anggota</p>
+      </div>
+
+      <ul className="mt-3 space-y-1.5">
+        {milik.map((a) => {
+          const ketua = a[kolomPemilik] === r[kolomPemilik];
+          return (
+            <li key={a.id} className="flex flex-wrap items-center gap-2 rounded-lg bg-alba-50 px-3 py-1.5">
+              <span aria-hidden className={`h-2 w-2 rounded-full ${a.deviceId ? 'bg-emerald-500' : 'bg-stone-300'}`} />
+              <span className="text-[13px] font-semibold text-stone-800">{a.nama || '(tanpa nama)'}</span>
+              {ketua && <span className="rounded-full bg-maroon-50 px-2 py-0.5 text-[10px] font-bold text-maroon-700">Ketua</span>}
+              <span className="text-[11px] text-stone-500">
+                {a.deviceId ? `laptop tercatat${a.deviceInfo?.nama ? ` · ${a.deviceInfo.nama}` : ''}` : 'belum bergabung'}
+              </span>
+              <span className="ml-auto flex items-center gap-1">
+                {a.deviceId && (
+                  <button onClick={() => resetAnggota(a)} className="inline-flex items-center gap-1 rounded-lg border border-alba-300 px-2.5 py-1 text-[11px] font-semibold text-stone-600 hover:border-maroon-300">
+                    <RotateCcw size={11} /> Reset
+                  </button>
+                )}
+                {!ketua && (
+                  <button onClick={() => keluarkan(a)} aria-label={`Keluarkan ${a.nama}`} className="rounded-lg p-1.5 text-stone-400 hover:bg-red-50 hover:text-red-600">
+                    <Trash2 size={12} />
+                  </button>
+                )}
+              </span>
+            </li>
+          );
+        })}
+      </ul>
+
+      {jumlah < ukuran && (
+        <form
+          className="mt-3 flex flex-wrap gap-2"
+          onSubmit={(e) => { e.preventDefault(); tambah(); }}
+        >
+          <label htmlFor={`tambah-${r.id}`} className="sr-only">Email atau Login ID anggota</label>
+          <input
+            id={`tambah-${r.id}`}
+            value={identitas}
+            onChange={(e) => setIdentitas(e.target.value)}
+            placeholder="Email atau Login ID anggota"
+            className="min-w-[200px] flex-1 rounded-lg border border-alba-300 bg-alba-50 px-3 py-1.5 text-sm text-stone-800 focus:border-maroon-300 focus:outline-none"
+          />
+          <button
+            type="submit"
+            disabled={sibuk || !identitas.trim()}
+            className="inline-flex items-center gap-1.5 rounded-lg bg-maroon-600 px-3.5 py-1.5 text-[12px] font-semibold text-alba-50 hover:bg-maroon-700 disabled:opacity-50"
+          >
+            <Plus size={12} /> Tambah anggota
+          </button>
+        </form>
+      )}
+    </div>
+  );
+}
 
 export default function EventPesertaTab({ ev }) {
   const { user: admin } = useAuth();
@@ -76,6 +213,17 @@ export default function EventPesertaTab({ ev }) {
   }, [ev.id, ev.registrationMode]);
 
   useEffect(muat, [muat]);
+
+  // Anggota semua tim di lomba ini (hanya lomba berformat tim).
+  const [anggota, setAnggota] = useState([]);
+  const muatAnggota = useCallback(() => {
+    if (!ev.teamMode) return;
+    pb.collection('event_team_members')
+      .getFullList({ filter: `event = "${ev.id}"`, sort: 'created' })
+      .then(setAnggota)
+      .catch((err) => setError('Gagal memuat anggota tim: ' + (err?.message || '')));
+  }, [ev.id, ev.teamMode]);
+  useEffect(muatAnggota, [muatAnggota]);
 
   const simpan = async (r, patch) => {
     setSibuk(r.id);
@@ -277,17 +425,22 @@ export default function EventPesertaTab({ ev }) {
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <button onClick={() => setBuka(buka?.id === r.id ? null : r)} className="min-w-0 flex-1 text-left">
                   <p className="font-display text-sm font-semibold text-stone-800">
-                    {r.pesertaNama || '(tanpa nama)'}
+                    {ev.teamMode && r.teamName ? r.teamName : (r.pesertaNama || '(tanpa nama)')}
                   </p>
                   <p className="truncate text-[12px] text-stone-500">
-                    {r.pesertaEmail}{r.pesertaWa && ` · ${r.pesertaWa}`}
+                    {ev.teamMode && r.teamName ? `Ketua: ${r.pesertaNama || '-'} · ` : ''}{r.pesertaEmail}{r.pesertaWa && ` · ${r.pesertaWa}`}
                   </p>
                 </button>
                 <div className="flex shrink-0 flex-wrap items-center gap-2">
                   <span className={`rounded-full border px-2.5 py-1 text-[10px] font-bold ${gaya.cls}`}>
                     {gaya.teks}
                   </span>
-                  {r.deviceId && (
+                  {ev.teamMode && (
+                    <span className="inline-flex items-center gap-1 rounded-full border border-alba-300 bg-alba-100 px-2 py-1 text-[10px] font-semibold text-stone-600">
+                      <Users size={10} /> {anggotaTimLengkap(r, anggota).filter((a) => a.deviceId).length}/{anggotaTimLengkap(r, anggota).length} bergabung
+                    </span>
+                  )}
+                  {!ev.teamMode && r.deviceId && (
                     <span
                       title={r.deviceResetPending ? 'Menunggu perangkat baru didaftarkan' : 'Terkunci ke satu perangkat'}
                       className={`inline-flex items-center gap-1 rounded-full border px-2 py-1 text-[10px] font-semibold ${
@@ -318,7 +471,7 @@ export default function EventPesertaTab({ ev }) {
                     <X size={12} /> Tolak
                   </button>
                 )}
-                {r.deviceId && !r.deviceResetPending && (
+                {!ev.teamMode && r.deviceId && !r.deviceResetPending && (
                   <button onClick={() => resetDevice(r)} disabled={kerja} className="inline-flex items-center gap-1.5 rounded-lg border border-alba-300 px-3.5 py-1.5 text-[12px] font-semibold text-stone-600 hover:border-maroon-300 disabled:opacity-50">
                     <RotateCcw size={12} /> Reset perangkat
                   </button>
@@ -336,6 +489,10 @@ export default function EventPesertaTab({ ev }) {
                   <Trash2 size={14} />
                 </button>
               </div>
+
+              {ev.teamMode && (
+                <PanelTim r={r} ev={ev} anggota={anggota} muatAnggota={muatAnggota} simpanReg={simpan} setError={setError} />
+              )}
 
               {buka?.id === r.id && (
                 <dl className="mt-3 grid grid-cols-2 gap-x-4 gap-y-2 border-t border-alba-200 pt-3 text-[12px] sm:grid-cols-3">

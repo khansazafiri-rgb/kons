@@ -375,14 +375,45 @@ export function olimpFingerprint() {
     String(navigator.hardwareConcurrency || 0),
     Intl.DateTimeFormat().resolvedOptions().timeZone || '',
   ].join('|');
-  // Hash sederhana (FNV-1a 32-bit) supaya yang tersimpan pendek dan tidak
-  // memuat keterangan device apa adanya.
+  return hashSidik('fp', bagian);
+}
+
+// Hash sederhana (FNV-1a 32-bit) supaya yang tersimpan pendek dan tidak
+// memuat keterangan device apa adanya.
+function hashSidik(awalan, bagian) {
   let h = 0x811c9dc5;
   for (let i = 0; i < bagian.length; i += 1) {
     h ^= bagian.charCodeAt(i);
     h = Math.imul(h, 0x01000193) >>> 0;
   }
-  return `fp_${h.toString(16)}_${bagian.length}`;
+  return `${awalan}_${h.toString(16)}_${bagian.length}`;
+}
+
+// Sidik jari TANPA penanda acak `pcv_device_id`, dipakai kunci per anggota di
+// lomba TIM.
+//
+// Kenapa terpisah: berkas .seb menghapus penyimpanan peramban tiap kali SEB
+// dijalankan (clearSessionOnStart), dan `pcv_device_id` dibuat ulang dengan
+// nilai acak baru tiap aplikasi dibuka. Sidik jari biasa di atas karena itu
+// BERUBAH setiap SEB dibuka ulang - laptop yang sama dianggap perangkat baru.
+// Untuk lomba individual itu sudah lama begitu; untuk tim, anggota yang SEB-nya
+// tertutup tak sengaja di tengah ujian akan terkunci di luar dan menahan satu
+// tim penuh.
+//
+// Bagian yang tetap pada satu laptop (sistem, bahasa, layar, jumlah inti,
+// zona waktu) tidak berubah antar-peluncuran. Harga yang dibayar: dua laptop
+// dengan spesifikasi kembar menghasilkan sidik yang sama - itu tidak
+// merugikan di sini, karena kunci tim dipasang PER ANGGOTA dan hanya
+// dibandingkan dengan sidik anggota itu sendiri.
+export function olimpFingerprintStabil() {
+  const bagian = [
+    navigator.platform || '',
+    navigator.language || '',
+    `${window.screen?.width || 0}x${window.screen?.height || 0}x${window.screen?.colorDepth || 0}`,
+    String(navigator.hardwareConcurrency || 0),
+    Intl.DateTimeFormat().resolvedOptions().timeZone || '',
+  ].join('|');
+  return hashSidik('fs', bagian);
 }
 
 // Nama device yang bisa dibaca admin di daftar peserta.

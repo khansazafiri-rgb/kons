@@ -109,16 +109,30 @@ routerAdd("GET", "/api/event/detail", (e) => {
   let saya = null;
   if (regSaya && H.iso(regSaya, "deletedAt") === "") {
     const jendela = H.jendelaUjian(ev, regSaya, now);
+    // Lomba tim: kunci perangkat ada di baris anggota, bukan di pendaftaran,
+    // dan layar perlu tahu apakah ORANG INI sudah bergabung (perangkatnya
+    // tercatat) - pendaftarannya sendiri bisa saja sudah dimulai temannya.
+    // Ketua yang membuka halaman ini untuk pertama kali langsung dicatat sebagai
+    // anggota (pastikanAnggota hanya membuat baris untuk pemilik pendaftaran).
+    const anggotaSaya = (H.modeTim(ev) && peserta && !lewatToken)
+      ? (H.cariAnggota(e.app, ev.id, peserta) || (peserta.isAdmin ? null : H.pastikanAnggota(e.app, ev, regSaya, peserta)))
+      : null;
     saya = {
       pendaftaranId: regSaya.id,
       status: regSaya.getString("paymentStatus"),
       alasanTolak: regSaya.getString("rejectionReason"),
       sudahMulai: H.iso(regSaya, "examStartedAt") !== "",
       sudahKumpul: H.iso(regSaya, "examSubmittedAt") !== "",
-      deviceTerkunci: regSaya.getString("deviceId") !== "",
+      deviceTerkunci: H.modeTim(ev)
+        ? (!!anggotaSaya && anggotaSaya.getString("deviceId") !== "")
+        : regSaya.getString("deviceId") !== "",
       bolehUjian: jendela.boleh,
       kodeJendela: jendela.kode,
     };
+    if (H.modeTim(ev)) {
+      saya.tim = H.ringkasTim(e.app, regSaya, anggotaSaya);
+      saya.bergabung = !!anggotaSaya && anggotaSaya.getString("deviceId") !== "";
+    }
     // Setelah dirilis, kartu pendaftaran berubah jadi kartu hasil. Hanya untuk
     // peserta yang sedang login: tautan token (?t=) tidak membuka nilai.
     if (H.iso(ev, "resultsReleasedAt") !== "" && peserta && !lewatToken && sudahAcc) {
@@ -489,17 +503,68 @@ routerAdd("POST", "/api/event/mulai", (e) => {
     return e.json(403, { message: jendela.pesan, kode: jendela.kode });
   }
 
-  // --- Kunci device, PER PENDAFTARAN (PRD bagian 6) ---
+  // --- Kunci device ---
   //
   // Sidik jari device dikirim peramban. Ia jelas bisa dipalsukan dari peramban,
   // dan memang bukan itu gunanya: yang benar-benar mengunci adalah SEB. Kunci
   // ini menangkap kasus yang jauh lebih umum - satu berkas konfigurasi
   // diteruskan ke teman lewat WhatsApp lalu dipakai bersamaan.
   const sidik = String(body.deviceId || "").slice(0, 200);
-  const terkunci = reg.getString("deviceId");
   if (!sidik) {
     return e.json(400, { message: "Penanda perangkat tidak terbaca. Muat ulang halamannya." });
   }
+
+  // LOMBA TIM: kuncinya PER ANGGOTA (satu orang, satu laptop), dan "Mulai"
+  // untuk anggota ke-2 dst. berarti "Gabung" - pendaftaran timnya sudah
+  // dimulai anggota pertama, yang tercatat hanya perangkat orang ini.
+  if (H.modeTim(ev)) {
+    const anggota = siapa.anggota;
+    const lama = anggota.getString("deviceId");
+    if (lama && lama !== sidik) {
+      H.catatTolakan(ev, { kode: "DEVICE_LAIN", status: 403 }, {
+        langkah: "mulai",
+        pendaftaran: reg.id,
+        anggota: anggota.id,
+        resetDibuka: anggota.getBool("deviceResetPending"),
+      });
+      if (!anggota.getBool("deviceResetPending")) {
+        return e.json(403, {
+          kode: "DEVICE_LAIN",
+          message: "Kamu sudah bergabung dari perangkat lain. Kalau kamu memang berganti perangkat, minta admin melakukan Reset Perangkat untukmu.",
+        });
+      }
+    }
+    if (lama !== sidik) {
+      anggota.set("deviceId", sidik);
+      anggota.set("deviceInfo", {
+        userAgent: String(body.userAgent || "").slice(0, 400),
+        nama: String(body.deviceName || "").slice(0, 160),
+        seb: !!body.seb,
+      });
+      anggota.set("deviceResetPending", false);
+      if (!anggota.getString("joinedAt")) anggota.set("joinedAt", new Date().toISOString());
+      e.app.save(anggota);
+    }
+    // Muat ulang: anggota lain bisa saja menekan Mulai di detik yang sama, dan
+    // waktu mulai tim harus yang PERTAMA, bukan yang terakhir menyimpan.
+    let regTim = reg;
+    try { regTim = e.app.findRecordById("event_registrations", reg.id); } catch (_) { regTim = reg; }
+    if (H.iso(regTim, "examStartedAt") === "") {
+      regTim.set("examStartedAt", new Date().toISOString());
+      e.app.save(regTim);
+    }
+    const batasTim = H.batasWaktu(ev, regTim);
+    return e.json(200, {
+      ok: true,
+      pendaftaranId: regTim.id,
+      batas: batasTim ? new Date(batasTim).toISOString() : "",
+      sisaDetik: batasTim ? Math.max(0, Math.floor((batasTim - Date.now()) / 1000)) : 0,
+      tim: H.ringkasTim(e.app, regTim, anggota),
+    });
+  }
+
+  // LOMBA INDIVIDUAL: kunci per pendaftaran (PRD bagian 6), seperti sebelumnya.
+  const terkunci = reg.getString("deviceId");
   if (terkunci && terkunci !== sidik) {
     H.catatTolakan(ev, { kode: "DEVICE_LAIN", status: 403 }, {
       langkah: "mulai",
@@ -563,6 +628,18 @@ routerAdd("GET", "/api/event/soal", (e) => {
     return e.json(403, tolakSeb);
   }
 
+  // Lomba tim: soal hanya untuk anggota yang perangkatnya tercatat. (Pada
+  // lomba individual soal sengaja tidak memeriksa perangkat - tidak berubah.)
+  // Setelah hasil dirilis, tinjauan boleh dibuka dari perangkat mana pun.
+  const sudahDirilis = H.iso(ev, "resultsReleasedAt") !== "";
+  if (H.modeTim(ev) && !sudahDirilis) {
+    const tolakPerangkat = H.periksaPerangkatTim(siapa.anggota, String(e.request.url.query().get("deviceId") || "").slice(0, 200));
+    if (tolakPerangkat) {
+      H.catatTolakan(ev, tolakPerangkat, { langkah: "soal", pendaftaran: reg.id, anggota: siapa.anggota.id });
+      return e.json(tolakPerangkat.status, tolakPerangkat);
+    }
+  }
+
   const now = Date.now();
   const jendela = H.jendelaUjian(ev, reg, now);
   const dirilis = H.iso(ev, "resultsReleasedAt") !== "";
@@ -592,7 +669,11 @@ routerAdd("GET", "/api/event/soal", (e) => {
     jawaban = e.app.findRecordsByFilter("event_answers", "registration = '" + rid + "'", "", 0, 0);
   } catch (_) { jawaban = []; }
   const pilihan = {};
-  jawaban.forEach((j) => { pilihan[j.getString("question")] = j.getString("selectedAnswer"); });
+  const infoJawaban = {};
+  jawaban.forEach((j) => {
+    pilihan[j.getString("question")] = j.getString("selectedAnswer");
+    infoJawaban[j.getString("question")] = { oleh: j.getString("answeredBy"), pada: H.iso(j, "answeredAt") };
+  });
 
   // Pembahasan cuma ikut kalau hasil sudah dirilis DAN admin menyalakan
   // saklarnya (PRD bagian 9.2 tab Hasil).
@@ -646,7 +727,10 @@ routerAdd("GET", "/api/event/soal", (e) => {
     // Dikirim di sini juga berarti isinya tidak bisa dipalsukan dari layar:
     // yang tercetak adalah pemilik pendaftaran menurut basis data, bukan yang
     // diketik orangnya sendiri.
-    tandaAir: H.tandaAirDari(ev, reg),
+    tandaAir: H.tandaAirDari(ev, reg, H.modeTim(ev) ? siapa.peserta : null),
+    // Lomba tim: siapa yang mengisi tiap nomor dan KAPAN (dipakai layar sebagai
+    // dasar versi - lihat /api/event/jawab), plus daftar anggota timnya.
+    ...(H.modeTim(ev) ? { tim: H.ringkasTim(e.app, reg, siapa.anggota), infoJawaban } : {}),
   });
 });
 
@@ -682,13 +766,23 @@ routerAdd("POST", "/api/event/jawab", (e) => {
   // menekan Mulai - kalau tidak, berkas konfigurasi yang diteruskan ke teman
   // masih bisa dipakai mengerjakan bareng.
   const sidik = String(body.deviceId || "").slice(0, 200);
-  const terkunci = reg.getString("deviceId");
-  if (terkunci && sidik && terkunci !== sidik) {
-    H.catatTolakan(ev, { kode: "DEVICE_LAIN", status: 403 }, { langkah: "jawab", pendaftaran: reg.id });
-    return e.json(403, {
-      kode: "DEVICE_LAIN",
-      message: "Perangkat ini bukan perangkat yang dipakai memulai ujian. Kalau kamu memang berganti perangkat, minta admin melakukan Reset Perangkat untuk lomba ini.",
-    });
+  const timMode = H.modeTim(ev);
+  if (timMode) {
+    // Tim: kunci per anggota, dan penanda yang tidak dikirim juga ditolak.
+    const tolakPerangkat = H.periksaPerangkatTim(siapa.anggota, sidik);
+    if (tolakPerangkat) {
+      H.catatTolakan(ev, tolakPerangkat, { langkah: "jawab", pendaftaran: reg.id, anggota: siapa.anggota.id });
+      return e.json(tolakPerangkat.status, tolakPerangkat);
+    }
+  } else {
+    const terkunci = reg.getString("deviceId");
+    if (terkunci && sidik && terkunci !== sidik) {
+      H.catatTolakan(ev, { kode: "DEVICE_LAIN", status: 403 }, { langkah: "jawab", pendaftaran: reg.id });
+      return e.json(403, {
+        kode: "DEVICE_LAIN",
+        message: "Perangkat ini bukan perangkat yang dipakai memulai ujian. Kalau kamu memang berganti perangkat, minta admin melakukan Reset Perangkat untuk lomba ini.",
+      });
+    }
   }
 
   const now = Date.now();
@@ -705,6 +799,27 @@ routerAdd("POST", "/api/event/jawab", (e) => {
   const pilih = String(body.jawaban || "").toUpperCase();
   if (pilih && ["A", "B", "C", "D", "E"].indexOf(pilih) === -1) {
     return e.json(400, { message: "Pilihan jawaban tidak sah." });
+  }
+
+  // LOMBA TIM - jangan diam-diam menimpa jawaban teman.
+  //
+  // Layar membawa `dasar`: waktu jawaban nomor ini yang TERAKHIR ia lihat.
+  // Kalau di server sudah ada jawaban yang lebih baru dan isinya berbeda,
+  // teman setim menjawab lebih dulu (atau antrian kirim ulang dari koneksi
+  // yang putus tiba terlambat). Server menolak dengan 409 dan mengirim jawaban
+  // terkini, supaya layar memperlihatkannya dulu dan pengirimnya memutuskan
+  // sadar. Pemeriksaannya atomik - lihat simpanJawabanTim.
+  if (H.modeTim(ev)) {
+    const hasilTim = H.simpanJawabanTim(
+      e.app, reg, soal, pilih, String(body.dasar || ""),
+      String(siapa.anggota.getString("nama") || "Anggota").slice(0, 160),
+    );
+    if (hasilTim.status !== 200) return e.json(hasilTim.status, hasilTim.body);
+    const batasTim = H.batasWaktu(ev, reg);
+    return e.json(200, {
+      ...hasilTim.body,
+      sisaDetik: batasTim ? Math.max(0, Math.floor((batasTim - Date.now()) / 1000)) : 0,
+    });
   }
 
   const rid = H.amanId(reg.id);
@@ -736,6 +851,178 @@ routerAdd("POST", "/api/event/jawab", (e) => {
 });
 
 // ---------------------------------------------------------------------------
+// 7b. Sinkron tim - apa yang sudah diisi teman setim
+// ---------------------------------------------------------------------------
+//
+// Layar tim menanyakan ini tiap beberapa detik. Sengaja endpoint TERPISAH dari
+// /api/event/soal: soal memuat seluruh teks soal, sedangkan yang berubah selama
+// ujian cuma jawaban - jadi jawaban ringan ini bisa sering ditanyakan tanpa
+// menarik ulang puluhan soal tiap kali.
+//
+// `rev` adalah sidik keadaan jawaban (jumlah + waktu perubahan terakhir +
+// sudah-dikumpulkan). Layar mengirim `rev` yang terakhir ia lihat; kalau tidak
+// berubah, yang kembali cuma `tidakBerubah` - jadi sebagian besar permintaan
+// (hampir selalu, di antara dua jawaban) nyaris tanpa isi.
+//
+// Syaratnya sama ketatnya dengan /api/event/soal: akun anggota tim, ACC, SEB
+// sah, dan perangkat yang tercatat. Tidak ada kunci jawaban di sini.
+routerAdd("GET", "/api/event/sinkron", (e) => {
+  const H = require(`${__hooks}/event-shared.js`);
+
+  const ev = H.cariEventBySlug(e.app, e.request.url.query().get("slug"));
+  if (!ev) return e.json(404, { message: "Lomba tidak ditemukan." });
+  if (!H.modeTim(ev)) return e.json(400, { message: "Lomba ini bukan lomba tim." });
+
+  const siapa = H.pendaftaranUntuk(e, ev, "");
+  if (siapa.tolak) {
+    H.catatTolakan(ev, siapa.tolak, { langkah: "sinkron" });
+    return e.json(siapa.tolak.status, siapa.tolak);
+  }
+  const reg = siapa.reg;
+
+  const tolakSeb = H.periksaSeb(e, ev, H.sebSetelan(e.app, ev));
+  if (tolakSeb) return e.json(403, tolakSeb);
+
+  const tolakPerangkat = H.periksaPerangkatTim(siapa.anggota, String(e.request.url.query().get("deviceId") || "").slice(0, 200));
+  if (tolakPerangkat) return e.json(tolakPerangkat.status, tolakPerangkat);
+
+  const now = Date.now();
+  const jendela = H.jendelaUjian(ev, reg, now);
+  const sudahKumpul = H.iso(reg, "examSubmittedAt") !== "";
+  // Waktu habis / jendela ditutup: layar yang sedang menunggu harus tahu, supaya
+  // ia mengumpulkan sendiri - sama seperti yang terjadi saat menyimpan jawaban.
+  if (!jendela.boleh && !sudahKumpul) {
+    return e.json(403, { message: jendela.pesan, kode: jendela.kode });
+  }
+
+  let baris = [];
+  try {
+    baris = e.app.findRecordsByFilter("event_answers", "registration = '" + H.amanId(reg.id) + "'", "", 0, 0);
+  } catch (_) { baris = []; }
+
+  let terbaru = "";
+  baris.forEach((j) => {
+    const t = H.iso(j, "answeredAt");
+    if (t > terbaru) terbaru = t;
+  });
+  const rev = baris.length + "|" + terbaru + "|" + (sudahKumpul ? "1" : "0");
+
+  const batas = H.batasWaktu(ev, reg);
+  const dasar = {
+    rev: rev,
+    sudahKumpul: sudahKumpul,
+    sisaDetik: batas ? Math.max(0, Math.floor((batas - now) / 1000)) : 0,
+    tim: H.ringkasTim(e.app, reg, siapa.anggota),
+  };
+
+  if (String(e.request.url.query().get("rev") || "") === rev) {
+    return e.json(200, { ...dasar, tidakBerubah: true });
+  }
+
+  const jawaban = {};
+  baris.forEach((j) => {
+    jawaban[j.getString("question")] = {
+      pilih: j.getString("selectedAnswer"),
+      oleh: j.getString("answeredBy"),
+      pada: H.iso(j, "answeredAt"),
+    };
+  });
+  return e.json(200, { ...dasar, jawaban: jawaban });
+});
+
+// ---------------------------------------------------------------------------
+// 7c. Admin: menambahkan anggota ke sebuah tim
+// ---------------------------------------------------------------------------
+//
+// Lewat server (bukan langsung ke collection) karena butuh tiga hal yang tidak
+// bisa dijaga aturan collection: mencari akun dari email di DUA collection akun
+// (admin biasa tidak boleh membaca peserta Olimp), membatasi ukuran tim, dan
+// memastikan satu orang tidak masuk dua tim di lomba yang sama.
+routerAdd("POST", "/api/event/tim/tambah-anggota", (e) => {
+  const H = require(`${__hooks}/event-shared.js`);
+  if (!H.isAdminPcv(e)) return e.json(403, { message: "Hanya admin yang bisa mengatur anggota tim." });
+
+  const body = e.requestInfo().body || {};
+  let reg = null;
+  try { reg = e.app.findRecordById("event_registrations", H.amanId(body.pendaftaranId)); } catch (_) { reg = null; }
+  if (!reg) return e.json(404, { message: "Pendaftaran tim tidak ditemukan." });
+
+  const ev = H.cariEventById(e.app, reg.getString("event"));
+  if (!ev || !H.modeTim(ev)) {
+    return e.json(400, { message: "Aktifkan Mode Tim di pengaturan lomba ini dulu." });
+  }
+
+  const identitas = String(body.identitas || "").trim().toLowerCase().slice(0, 200);
+  if (identitas.length < 3) return e.json(400, { message: "Isi email atau Login ID anggota." });
+
+  // Akun siswa PCV (email atau Login ID), lalu akun peserta Olimp (email).
+  let orang = null;
+  try {
+    const u = e.app.findFirstRecordByFilter(
+      "users",
+      "(email = {:v} || userId = {:v}) && role = 'student' && deletedAt = ''",
+      { v: identitas },
+    );
+    orang = { kind: "users", id: u.id, nama: u.getString("name"), email: u.getString("email") };
+  } catch (_) { orang = null; }
+  if (!orang) {
+    try {
+      const o = e.app.findFirstRecordByFilter(
+        "olimp_users",
+        "email = {:v} && deletedAt = ''",
+        { v: identitas },
+      );
+      orang = { kind: "olimp_users", id: o.id, nama: o.getString("name"), email: o.getString("email") };
+    } catch (_) { orang = null; }
+  }
+  if (!orang) return e.json(404, { message: "Tidak ada akun peserta dengan email/Login ID itu." });
+
+  const kolom = H.kolomPeserta(orang);
+  const anggotaAda = H.anggotaTim(e.app, reg);
+
+  // Sudah di tim lain pada lomba ini?
+  const sudah = H.cariAnggota(e.app, ev.id, orang);
+  if (sudah) {
+    return e.json(409, {
+      message: sudah.getString("registration") === reg.id
+        ? "Orang ini sudah menjadi anggota tim ini."
+        : "Orang ini sudah menjadi anggota tim lain di lomba ini.",
+    });
+  }
+  // Atau sudah mendaftar sendiri (sebagai pemilik pendaftaran lain)?
+  const milikSendiri = H.cariPendaftaran(e.app, ev.id, orang);
+  if (milikSendiri && milikSendiri.id !== reg.id) {
+    return e.json(409, { message: "Orang ini sudah punya pendaftaran sendiri di lomba ini. Hapus pendaftaran itu dulu kalau ia memang harus pindah ke tim ini." });
+  }
+
+  // Ukuran tim. Pemilik pendaftaran (ketua) selalu dihitung, walau barisnya
+  // baru dibuat saat ia pertama kali membuka lomba.
+  const kolomPemilik = reg.getString("user") ? "user" : "olimpUser";
+  const pemilikAda = anggotaAda.some((a) => a.getString(kolomPemilik) === reg.getString(kolomPemilik));
+  const jumlah = anggotaAda.length + (pemilikAda ? 0 : 1);
+  const adalahPemilik = reg.getString(kolom) === orang.id;
+  if (!adalahPemilik && jumlah >= H.ukuranTim(ev)) {
+    return e.json(409, { message: "Tim ini sudah penuh (" + H.ukuranTim(ev) + " orang). Naikkan ukuran tim di pengaturan lomba kalau memang perlu." });
+  }
+
+  try {
+    const baris = new Record(e.app.findCollectionByNameOrId("event_team_members"));
+    baris.set("event", ev.id);
+    baris.set("registration", reg.id);
+    baris.set(kolom, orang.id);
+    baris.set("nama", String(orang.nama || orang.email || "").slice(0, 160));
+    e.app.save(baris);
+  } catch (err) {
+    return e.json(409, { message: "Gagal menambahkan anggota (mungkin sudah masuk tim lain): " + err });
+  }
+
+  return e.json(200, {
+    ok: true,
+    anggota: H.anggotaTim(e.app, reg).map((a) => ({ id: a.id, nama: a.getString("nama"), bergabung: a.getString("deviceId") !== "" })),
+  });
+});
+
+// ---------------------------------------------------------------------------
 // 8. Mengumpulkan
 // ---------------------------------------------------------------------------
 routerAdd("POST", "/api/event/selesai", (e) => {
@@ -753,9 +1040,21 @@ routerAdd("POST", "/api/event/selesai", (e) => {
   const reg = siapa.reg;
 
   // Mengumpulkan dua kali tidak dianggap galat: peramban yang mengirim ulang
-  // karena koneksi putus tidak boleh melihat pesan error yang menakutkan.
+  // karena koneksi putus tidak boleh melihat pesan error yang menakutkan. Di
+  // tim, ini juga yang terjadi saat dua anggota menekan Kumpulkan bersamaan.
   if (H.iso(reg, "examSubmittedAt") !== "") {
     return e.json(200, { ok: true, sudah: true });
+  }
+
+  // Lomba tim: mengumpulkan menutup ujian untuk SELURUH tim, jadi hanya
+  // anggota yang perangkatnya tercatat yang boleh melakukannya.
+  const timMode = H.modeTim(ev);
+  if (timMode) {
+    const tolakPerangkat = H.periksaPerangkatTim(siapa.anggota, String(body.deviceId || "").slice(0, 200));
+    if (tolakPerangkat) {
+      H.catatTolakan(ev, tolakPerangkat, { langkah: "selesai", pendaftaran: reg.id, anggota: siapa.anggota.id });
+      return e.json(tolakPerangkat.status, tolakPerangkat);
+    }
   }
 
   // Susulkan jawaban yang gagal tersimpan satu per satu (lihat
@@ -768,12 +1067,19 @@ routerAdd("POST", "/api/event/selesai", (e) => {
     const tolakSeb = H.periksaSeb(e, ev, setelan);
     const sidik = String(body.deviceId || "").slice(0, 200);
     const terkunci = reg.getString("deviceId");
-    const perangkatCocok = !terkunci || !sidik || terkunci === sidik;
+    const perangkatCocok = timMode ? true : (!terkunci || !sidik || terkunci === sidik);
     const batas = H.batasWaktu(ev, reg);
     const dalamJendela = !batas || Date.now() <= batas + 30000;
     if (!tolakSeb && perangkatCocok && dalamJendela) {
       try {
-        disusulkan = H.simpanJawabanSusulan(e.app, reg, H.soalEvent(e.app, ev.id), body.jawaban);
+        // Tim: hanya isi nomor yang masih kosong - layar ini bisa saja
+        // ketinggalan dari teman setim, dan tidak boleh menimpa mereka.
+        disusulkan = timMode
+          ? H.simpanJawabanSusulan(e.app, reg, H.soalEvent(e.app, ev.id), body.jawaban, {
+            hanyaKosong: true,
+            oleh: siapa.anggota.getString("nama"),
+          })
+          : H.simpanJawabanSusulan(e.app, reg, H.soalEvent(e.app, ev.id), body.jawaban);
       } catch (err) {
         console.log("[event] gagal menyusulkan jawaban: " + err);
       }
@@ -881,7 +1187,7 @@ routerAdd("GET", "/api/event/peringkat", (e) => {
     isiPengumuman: isi,
     peringkat: baris.map((r) => ({
       rank: r.getInt("rank"),
-      nama: namaUntuk(r.getString("pesertaNama")),
+      nama: namaUntuk(r.getString("teamName") || r.getString("pesertaNama")),
       skor: isi === "RANK_ONLY" && !adminPcv ? null : r.getInt("score"),
       totalPoin: isi === "RANK_ONLY" && !adminPcv ? null : r.getInt("totalPoints"),
     })),
@@ -1025,6 +1331,26 @@ routerAdd("GET", "/api/event/saya", (e) => {
         0,
       );
     } catch (_) { baris = []; }
+    // Tim yang diikuti sebagai ANGGOTA (bukan pemilik pendaftarannya). Tanpa
+    // ini teman setim tidak melihat lomba timnya di Pusat Ujian.
+    try {
+      const sudah = {};
+      baris.forEach((b) => { sudah[b.id] = true; });
+      e.app.findRecordsByFilter(
+        "event_team_members",
+        kolom + " = '" + peserta.id + "'",
+        "-created",
+        200,
+        0,
+      ).forEach((a) => {
+        const rid = a.getString("registration");
+        if (sudah[rid]) return;
+        try {
+          const reg = e.app.findRecordById("event_registrations", rid);
+          if (H.iso(reg, "deletedAt") === "") { baris.push(reg); sudah[rid] = true; }
+        } catch (_) { /* pendaftaran timnya sudah tidak ada */ }
+      });
+    } catch (_) { /* collection anggota belum ada (migrasi belum jalan) */ }
   } else if (H.iso(lewatToken, "deletedAt") === "") {
     baris = [lewatToken];
   }
@@ -1079,6 +1405,10 @@ routerAdd("GET", "/api/event/saya", (e) => {
 
       hasilDirilis: H.iso(ev, "resultsReleasedAt") !== "",
       peringkatPublik: ev.getBool("leaderboardPublic"),
+
+      // Lomba tim: nama tim, supaya anggota yang bukan pemilik pendaftaran
+      // tahu ia sedang melihat tim yang mana.
+      tim: H.modeTim(ev) ? { nama: reg.getString("teamName") || reg.getString("pesertaNama") } : null,
 
       // Soal berkas konfigurasi
       wajibSeb: setelan.wajib,
