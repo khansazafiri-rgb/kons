@@ -540,6 +540,7 @@ function periksaPerangkatTim(anggota, sidik) {
 function ringkasTim(app, reg, anggotaSaya) {
   const baris = anggotaTim(app, reg);
   const anggota = baris.map((a) => ({
+    id: a.id,
     nama: a.getString("nama") || "Anggota",
     bergabung: a.getString("deviceId") !== "",
     saya: !!anggotaSaya && a.id === anggotaSaya.id,
@@ -550,12 +551,153 @@ function ringkasTim(app, reg, anggotaSaya) {
   const kolom = reg.getString("user") ? "user" : "olimpUser";
   const ketuaAda = baris.some((a) => a.getString(kolom) === reg.getString(kolom));
   if (!ketuaAda) {
-    anggota.unshift({ nama: reg.getString("pesertaNama") || "Ketua", bergabung: false, saya: false });
+    anggota.unshift({ id: null, nama: reg.getString("pesertaNama") || "Ketua", bergabung: false, saya: false });
   }
+  // Ketua = orang yang namanya tercatat di pendaftaran. Dikirim sebagai nama
+  // supaya layar bisa menandainya tanpa membuka id akun.
   return {
     nama: reg.getString("teamName") || reg.getString("pesertaNama"),
+    ketua: reg.getString("pesertaNama"),
     anggota: anggota,
   };
+}
+
+// ---------------------------------------------------------------------------
+// Membentuk tim: mencari akun dan menambah anggota
+// ---------------------------------------------------------------------------
+//
+// Dipakai tiga pintu - ketua saat mendaftar, ketua sesudahnya (selama ujian
+// belum dimulai), dan admin kapan saja - supaya aturannya tidak bisa berbeda
+// antar-pintu: satu orang satu tim, ukuran tim, dan akun yang sah.
+
+// Akun peserta dari email atau Login ID. Siswa PCV boleh dicari dengan
+// keduanya, peserta Olimp hanya dengan email. Akun admin, pengajar, dan yang
+// sudah dihapus tidak pernah cocok. Nilai dikirim sebagai parameter, tidak
+// disambung ke filter.
+//
+// HURUF BESAR-KECIL DIABAIKAN, dan itu disengaja: "=" di SQLite membedakannya,
+// padahal email diketik apa adanya saat orang mendaftar ("Budi@Gmail.com"),
+// sementara ketua mengetik email temannya sesuka tangannya. Operator "~"
+// (LIKE) tidak membedakan huruf, tapi mencocokkan SEBAGIAN teks ("ani@x.id"
+// cocok dengan "dani@x.id") - jadi hasilnya hanya dipakai sebagai kandidat, lalu
+// dicocokkan persis (tanpa beda huruf) di sini. Tanpa itu, anggota dengan email
+// berhuruf besar tidak pernah ketemu.
+function cariAkunPeserta(app, identitas) {
+  const v = String(identitas || "").trim().toLowerCase().slice(0, 200);
+  if (v.length < 3) return null;
+  const persis = (daftar, kolom) =>
+    daftar.find((r) => kolom.some((k) => String(r.getString(k) || "").trim().toLowerCase() === v)) || null;
+
+  try {
+    const kandidat = app.findRecordsByFilter(
+      "users",
+      "(email ~ {:v} || userId ~ {:v}) && role = 'student' && deletedAt = ''",
+      "",
+      50,
+      0,
+      { v: v },
+    );
+    const u = persis(kandidat, ["email", "userId"]);
+    if (u) return { kind: "users", id: u.id, nama: u.getString("name"), email: u.getString("email") };
+  } catch (_) { /* bukan siswa PCV */ }
+  try {
+    const kandidat = app.findRecordsByFilter(
+      "olimp_users",
+      "email ~ {:v} && deletedAt = ''",
+      "",
+      50,
+      0,
+      { v: v },
+    );
+    const o = persis(kandidat, ["email"]);
+    if (o) return { kind: "olimp_users", id: o.id, nama: o.getString("name"), email: o.getString("email") };
+  } catch (_) { /* tidak ada */ }
+  return null;
+}
+
+// Pendaftaran milik orang itu yang MASIH berlaku di lomba ini (bukan yang
+// ditolak, dibatalkan, atau dihapus), atau null.
+function pendaftaranAktifOrang(app, eventId, orang) {
+  const reg = cariPendaftaran(app, eventId, orang);
+  if (!reg) return null;
+  if (iso(reg, "deletedAt") !== "") return null;
+  const st = reg.getString("paymentStatus");
+  if (st === "REJECTED" || st === "CANCELLED") return null;
+  return reg;
+}
+
+// Jumlah anggota tim termasuk ketua, walau baris ketua belum dibuat.
+function jumlahAnggotaTim(app, reg) {
+  const baris = anggotaTim(app, reg);
+  const kolom = reg.getString("user") ? "user" : "olimpUser";
+  const ketuaAda = baris.some((a) => a.getString(kolom) === reg.getString(kolom));
+  return baris.length + (ketuaAda ? 0 : 1);
+}
+
+// Menambahkan satu orang ke tim. Mengembalikan { ok: true, orang } atau
+// { ok: false, status, message } - pemanggil yang memutuskan cara
+// menampilkannya.
+function tambahAnggotaTim(app, ev, reg, identitas) {
+  const orang = cariAkunPeserta(app, identitas);
+  if (!orang) {
+    return { ok: false, status: 404, message: "Tidak ada akun peserta dengan email/Login ID \"" + String(identitas).trim().slice(0, 80) + "\". Anggota harus sudah punya akun PCV atau Web Olimp." };
+  }
+  const kolom = kolomPeserta(orang);
+
+  const sudah = cariAnggota(app, ev.id, orang);
+  if (sudah) {
+    return {
+      ok: false,
+      status: 409,
+      message: sudah.getString("registration") === reg.id
+        ? orang.nama + " sudah menjadi anggota tim ini."
+        : orang.nama + " sudah menjadi anggota tim lain di lomba ini.",
+    };
+  }
+  const milikSendiri = pendaftaranAktifOrang(app, ev.id, orang);
+  if (milikSendiri && milikSendiri.id !== reg.id) {
+    return { ok: false, status: 409, message: orang.nama + " sudah mendaftar sendiri di lomba ini, jadi tidak bisa dimasukkan ke tim." };
+  }
+
+  const adalahKetua = reg.getString(kolom) === orang.id;
+  if (!adalahKetua && jumlahAnggotaTim(app, reg) >= ukuranTim(ev)) {
+    return { ok: false, status: 409, message: "Tim ini sudah penuh (" + ukuranTim(ev) + " orang)." };
+  }
+
+  try {
+    const baris = new Record(app.findCollectionByNameOrId("event_team_members"));
+    baris.set("event", ev.id);
+    baris.set("registration", reg.id);
+    baris.set(kolom, orang.id);
+    baris.set("nama", String(orang.nama || orang.email || "").slice(0, 160));
+    app.save(baris);
+  } catch (err) {
+    return { ok: false, status: 409, message: "Gagal menambahkan " + (orang.nama || "anggota") + " (mungkin baru saja masuk tim lain)." };
+  }
+  return { ok: true, orang: orang };
+}
+
+// Nama tim yang sah: 3-60 karakter, dan belum dipakai tim lain di lomba ini
+// (tanpa membedakan huruf besar-kecil). `kecuali` = id pendaftaran yang sedang
+// mengganti namanya sendiri. Mengembalikan pesan galat, atau "" kalau sah.
+function periksaNamaTim(app, ev, nama, kecuali) {
+  const n = String(nama || "").trim();
+  if (n.length < 3) return "Nama tim minimal 3 karakter.";
+  if (n.length > 60) return "Nama tim paling panjang 60 karakter.";
+  try {
+    const semua = app.findRecordsByFilter(
+      "event_registrations",
+      "event = '" + amanId(ev.id) + "' && deletedAt = ''",
+      "",
+      1000,
+      0,
+    );
+    const kecil = n.toLowerCase();
+    if (semua.some((r) => r.id !== kecuali && r.getString("teamName").trim().toLowerCase() === kecil)) {
+      return "Nama tim \"" + n + "\" sudah dipakai tim lain. Pilih nama lain.";
+    }
+  } catch (_) { /* tanpa pembanding, lolos */ }
+  return "";
 }
 
 // Mengisi satu baris pendaftaran dari biodata yang dikirim. Dipakai dua pintu:
@@ -1006,6 +1148,11 @@ module.exports = {
   ukuranTim,
   kolomPeserta,
   cariAnggota,
+  cariAkunPeserta,
+  pendaftaranAktifOrang,
+  jumlahAnggotaTim,
+  tambahAnggotaTim,
+  periksaNamaTim,
   anggotaTim,
   pastikanAnggota,
   periksaPerangkatTim,

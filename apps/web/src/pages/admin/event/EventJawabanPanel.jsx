@@ -234,11 +234,17 @@ export default function EventJawabanPanel({ ev, peserta, dirilis, onUbahPeserta 
       'Peringkat (sementara)', 'Nama', 'Email', 'Poin dari jawaban', 'Pengurangan jawaban salah', 'Penyesuaian poin', 'Keterangan penyesuaian',
       'Poin akhir', 'Total poin soal', 'Benar', 'Salah', 'Tidak dijawab', 'Soal bonus', 'Status', 'Alasan diskualifikasi', 'Mengumpulkan',
     ];
-    const isi = baris.map((b) => [
+    // Lomba tim: satu baris = satu tim, jadi nama timnya disebut di depan.
+    if (ev.teamMode) kolom.splice(1, 0, 'Nama Tim');
+    const isi = baris.map((b) => {
+      const satu = [
       b.dq ? '' : (b.peringkat || ''), b.r.pesertaNama, b.r.pesertaEmail, b.poinJawab, b.pengurangan ? -b.pengurangan : 0, b.tambah, b.r.adjustmentNote || '',
       b.akhir, b.total, b.benar, b.salah, b.kosong, b.bonus, status(b), b.dq ? (b.r.disqualifiedReason || '') : '',
       b.r.examSubmittedAt ? tanggalPendek(b.r.examSubmittedAt) : 'tidak',
-    ]);
+      ];
+      if (ev.teamMode) satu.splice(1, 0, b.r.teamName || '');
+      return satu;
+    });
     unduh(`skor-${ev.slug}.csv`, csv([kolom, ...isi]));
   };
 
