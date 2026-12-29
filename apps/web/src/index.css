@@ -488,6 +488,9 @@ body::before {
   z-index: -1;
   pointer-events: none;
   background:
+    radial-gradient(circle 30vmax at 14% 42%, rgba(176, 23, 15, 0.30), transparent 100%),
+    radial-gradient(circle 26vmax at 84% 70%, rgba(142, 1, 0, 0.28), transparent 100%),
+    radial-gradient(circle 20vmax at 58% 16%, rgba(229, 90, 80, 0.30), transparent 100%),
     radial-gradient(60vmax 60vmax at 0% 0%, rgba(142, 1, 0, 0.30), transparent 68%),
     radial-gradient(52vmax 52vmax at 102% 22%, rgba(201, 52, 43, 0.24), transparent 68%),
     radial-gradient(58vmax 58vmax at 40% 112%, rgba(229, 138, 134, 0.42), transparent 68%),
@@ -495,6 +498,8 @@ body::before {
 }
 .dark body::before {
   background:
+    radial-gradient(circle 24vmax at 14% 42%, rgba(176, 23, 15, 0.34), transparent 100%),
+    radial-gradient(circle 20vmax at 84% 70%, rgba(201, 52, 43, 0.24), transparent 100%),
     radial-gradient(60vmax 60vmax at 0% 0%, rgba(142, 1, 0, 0.42), transparent 68%),
     radial-gradient(52vmax 52vmax at 102% 22%, rgba(201, 52, 43, 0.20), transparent 68%),
     radial-gradient(58vmax 58vmax at 40% 112%, rgba(142, 1, 0, 0.30), transparent 68%),
@@ -523,13 +528,13 @@ body::before {
    disorot, garis pilihan, dan bayangan khusus milik komponen tetap menang. */
 :where(.rounded-2xl, .rounded-3xl).bg-alba-50,
 :where(.rounded-2xl, .rounded-3xl).bg-white,
-:where(.rounded-2xl, .rounded-3xl).bg-card { background-color: rgba(255, 251, 251, 0.62); }
+:where(.rounded-2xl, .rounded-3xl).bg-card { background-color: rgba(255, 251, 251, 0.54); }
 :where(.rounded-2xl, .rounded-3xl):is([class~="bg-alba-100"], [class~="bg-alba-100/40"], [class~="bg-alba-100/50"], [class~="bg-alba-100/60"], [class~="bg-alba-100/70"]) {
   background-color: rgba(255, 251, 251, 0.48);
 }
-:where(.rounded-2xl, .rounded-3xl).border-alba-200 { border-color: rgba(255, 255, 255, 0.85); }
+:where(.rounded-2xl, .rounded-3xl).border-alba-200 { border-color: #fff; }
 :where(.rounded-2xl, .rounded-3xl):where(.bg-alba-50, .bg-white, .bg-card) {
-  box-shadow: 0 14px 40px rgba(70, 10, 5, 0.10), inset 0 1px 0 rgba(255, 255, 255, 0.75);
+  box-shadow: 0 16px 44px rgba(70, 10, 5, 0.14), inset 0 1px 0 #fff, inset 0 0 0 1px rgba(255, 255, 255, 0.45);
 }
 
 .dark :where(.rounded-2xl, .rounded-3xl).bg-alba-50,
