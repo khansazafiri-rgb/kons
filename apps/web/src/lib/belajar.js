@@ -17,6 +17,7 @@
 
 import pb from '@/lib/pocketbaseClient';
 import { fetchEnrolledSubjectIds } from '@/components/Header';
+import { ambilBatas, boleh as bolehBuka } from '@/lib/les';
 import {
   cocokUniversitas, filterCbtKind, filterLatihan, filterTampilSoal, gabung,
   SCOPE_MATERI, SCOPE_SOAL,
@@ -119,20 +120,24 @@ export async function muatRingkasan(user, subjectIds) {
   soal = satuPerBab(soal);
   const latihan = new Map(soal.map((s) => [s.chapter, s]));
   const boleh = subjectIds ? new Set(subjectIds) : null;
+  // Batasan dari pendaftaran les (kosong = bebas).
+  const batas = await ambilBatas(user, user?.role);
+  const bisaMateri = (c) => tampilMateri(c) && bolehBuka(batas, c.subject, c.id, 'ppt');
+  const bisaSoal = (c) => tampilSoal(c) && bolehBuka(batas, c.subject, c.id, 'latihan');
 
   const perMk = {};
   chapters.forEach((c) => {
     if (boleh && !boleh.has(c.subject)) return;
-    if (!tampilMateri(c) && !tampilSoal(c)) return;
+    if (!bisaMateri(c) && !bisaSoal(c)) return;
     const r = perMk[c.subject] || (perMk[c.subject] = {
       bab: 0, pptTotal: 0, pptDibaca: 0, latihanTotal: 0, latihanSelesai: 0, latihanProses: 0, babBerikutnya: null,
     });
     r.bab += 1;
-    if (tampilMateri(c)) {
+    if (bisaMateri(c)) {
       r.pptTotal += 1;
       if (dibaca.has(c.id)) r.pptDibaca += 1;
     }
-    if (tampilSoal(c)) {
+    if (bisaSoal(c)) {
       r.latihanTotal += 1;
       const p = latihan.get(c.id);
       if (p?.status === 'completed') r.latihanSelesai += 1;
@@ -141,8 +146,8 @@ export async function muatRingkasan(user, subjectIds) {
     // BAB pertama (menurut urutan admin) yang belum tuntas: belum dibaca, atau
     // latihannya belum selesai. Dipakai sebagai saran "langkah berikutnya".
     if (!r.babBerikutnya) {
-      const belumBaca = tampilMateri(c) && !dibaca.has(c.id);
-      const belumLatihan = tampilSoal(c) && latihan.get(c.id)?.status !== 'completed';
+      const belumBaca = bisaMateri(c) && !dibaca.has(c.id);
+      const belumLatihan = bisaSoal(c) && latihan.get(c.id)?.status !== 'completed';
       if (belumBaca || belumLatihan) r.babBerikutnya = { id: c.id, title: c.title, belumBaca };
     }
   });
@@ -150,13 +155,13 @@ export async function muatRingkasan(user, subjectIds) {
   const sedang = soal
     .filter((s) => s.status === 'in_progress')
     .map((s) => ({ ...s, bab: chapters.find((c) => c.id === s.chapter) }))
-    .filter((s) => s.bab && (!boleh || boleh.has(s.bab.subject)) && tampilSoal(s.bab));
+    .filter((s) => s.bab && (!boleh || boleh.has(s.bab.subject)) && bisaSoal(s.bab));
 
   // Pengerjaan tanpa jawaban dan tanpa urutan tersimpan adalah sisa versi
   // lama (dulu tiap "Mulai" membuat pengerjaan baru): tidak ditawarkan.
   const sedangCbt = cbt
     .filter((a) => a.chapter && (Array.isArray(a.urutan) || Object.keys(a.answers || {}).length > 0))
-    .filter((a) => !boleh || boleh.has(a.subject))
+    .filter((a) => (!boleh || boleh.has(a.subject)) && bolehBuka(batas, a.subject, a.chapter, 'tahunan'))
     .map((a) => ({ id: a.id, subject: a.subject, chapter: a.chapter, mode: a.mode, updated: a.updated, judul: a.expand?.chapter?.title || 'Soal tahun sebelumnya' }));
 
   return { perMk, sedang, sedangCbt };
@@ -213,15 +218,18 @@ export async function muatDetailMataKuliah(user, subjectId) {
   const dibaca = new Set(materi.map((m) => m.chapter));
   const progres = new Map(satuPerBab(soal).map((s) => [s.chapter, s]));
 
+  const batas = await ambilBatas(user, user?.role);
+  const bisaMateri = (c) => tampilMateri(c) && bolehBuka(batas, subjectId, c.id, 'ppt');
+  const bisaSoal = (c) => tampilSoal(c) && bolehBuka(batas, subjectId, c.id, 'latihan');
   const bab = chapters
-    .filter((c) => tampilMateri(c) || tampilSoal(c))
+    .filter((c) => bisaMateri(c) || bisaSoal(c))
     .map((c, i) => {
       const n = jumlahSoal[c.id] || 0;
       const p = progres.get(c.id);
-      const statusPpt = !tampilMateri(c) || !adaPpt.has(c.id)
+      const statusPpt = !bisaMateri(c) || !adaPpt.has(c.id)
         ? STATUS.TIDAK_ADA
         : dibaca.has(c.id) ? STATUS.SELESAI : STATUS.BELUM;
-      const statusLatihan = !tampilSoal(c) || n === 0
+      const statusLatihan = !bisaSoal(c) || n === 0
         ? STATUS.TIDAK_ADA
         : p?.status === 'completed' ? STATUS.SELESAI
           : p?.status === 'in_progress' ? STATUS.PROSES : STATUS.BELUM;
@@ -256,7 +264,7 @@ export async function muatDetailMataKuliah(user, subjectId) {
   });
   const namaSection = new Map(sections.map((s) => [s.id, s.title]));
   const tahunLalu = babCbt
-    .filter((c) => cocokUniversitas(c.universities, asal) && adaSoalCbt.has(c.id))
+    .filter((c) => cocokUniversitas(c.universities, asal) && adaSoalCbt.has(c.id) && bolehBuka(batas, subjectId, c.id, 'tahunan'))
     .map((c) => {
       const a = selesaiCbt.get(c.id);
       const t = tertundaCbt.get(c.id);

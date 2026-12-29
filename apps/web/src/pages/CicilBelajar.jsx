@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { ArrowLeft, BookOpen, ClipboardList, History, Lock, PencilLine } from 'lucide-react';
 import Header, { bumpStreak, fetchEnrolledSubjectIds } from '@/components/Header';
+import { ambilBatas, boleh as bolehBuka } from '@/lib/les';
 import pb from '@/lib/pocketbaseClient';
 import { filterLatihan, filterTampilSoal, gabung } from '@/lib/chapterScope';
 import { useAuth } from '@/context/AuthContext';
@@ -81,6 +82,8 @@ export default function CicilBelajar() {
      try {
        // BAB yang di-hide tidak dihitung sebagai bagian dari progress siswa.
        const allChapters = await pb.collection('chapters').getFullList({ filter: gabung(filterTampilSoal(), filterLatihan()), fields: 'id,subject' });
+       const batas = await ambilBatas(user, role);
+       const bisa = allChapters.filter((c) => bolehBuka(batas, c.subject, c.id, 'latihan'));
        let doneSet = new Set();
        if (user?.id) {
          const prog = await pb
@@ -91,7 +94,7 @@ export default function CicilBelajar() {
        }
        const map = {};
        subs.forEach((s) => {
-         const chaptersOfS = allChapters.filter((c) => c.subject === s.id);
+         const chaptersOfS = bisa.filter((c) => c.subject === s.id);
          map[s.id] = {
            done: chaptersOfS.filter((c) => doneSet.has(c.id)).length,
            total: chaptersOfS.length,
@@ -108,7 +111,8 @@ export default function CicilBelajar() {
    if (!subjectId) return setChapters([]);
    // BAB yang di-hide disembunyikan dari siswa (tetap bisa dikelola di Edit Soal).
    const filter = gabung(pb.filter('subject = {:s}', { s: subjectId }), filterTampilSoal(), filterLatihan());
-   pb.collection('chapters').getFullList({ sort: 'order', filter }).then(setChapters);
+   Promise.all([pb.collection('chapters').getFullList({ sort: 'order', filter }), ambilBatas(user, role)])
+     .then(([list, batas]) => setChapters(list.filter((c) => bolehBuka(batas, subjectId, c.id, 'latihan'))));
  }, [subjectId]);
 
  // Dibungkus penjaga: klik ganda pada tombol mulai (atau klik ulang karena
@@ -131,6 +135,10 @@ export default function CicilBelajar() {
    if (!chapterId || !mode) return;
    if (enrolled && subjectId && !enrolled.includes(subjectId)) {
      alert('Akun Anda tidak memiliki akses ke mata kuliah ini.');
+     return;
+   }
+   if (!bolehBuka(await ambilBatas(user, role), subjectId, chapterId, 'latihan')) {
+     alert('BAB ini belum termasuk akses akunmu. Hubungi admin kalau ini keliru.');
      return;
    }
    const qs = await pb.collection('questions').getFullList({

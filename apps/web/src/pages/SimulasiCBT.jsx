@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { ArrowLeft, BookOpen, History, ListChecks, Lock, Timer, Trophy } from 'lucide-react';
 import Header, { bumpStreak, fetchEnrolledSubjectIds } from '@/components/Header';
+import { ambilBatas, boleh as bolehBuka } from '@/lib/les';
 import pb from '@/lib/pocketbaseClient';
 import { useAuth } from '@/context/AuthContext';
 import QuestionRunner, { semuaEsai } from '@/components/QuestionRunner';
@@ -78,7 +79,8 @@ export default function SimulasiCBT() {
          fields: 'id,subject,title,order,universities,section,acakSoal',
        });
        const asalKuliah = String(user?.asalKuliah || '').trim();
-       const babBoleh = semuaBab.filter((c) => cocokUniversitas(c.universities, asalKuliah));
+       const batas = await ambilBatas(user, role);
+       const babBoleh = semuaBab.filter((c) => cocokUniversitas(c.universities, asalKuliah) && bolehBuka(batas, c.subject, c.id, 'tahunan'));
        const bolehIds = new Set(babBoleh.map((c) => c.id));
 
        const cbtQs = await pb.collection('questions').getFullList({ filter: "type = 'cbt'", fields: 'subject,chapter' });
@@ -231,7 +233,7 @@ export default function SimulasiCBT() {
      try {
        const rec = await pb.collection('cbt_attempts').getOne(id);
        const ids = await fetchEnrolledSubjectIds(pb, user, role);
-       const boleh = !ids || ids.includes(rec.subject);
+       const boleh = (!ids || ids.includes(rec.subject)) && bolehBuka(await ambilBatas(user, role), rec.subject, rec.chapter, 'tahunan');
        if (rec.owner !== user.id || rec.status !== 'in_progress' || !boleh || !(await lanjutkanRecord(rec))) {
          aturParam({ kerja: '' });
        }
@@ -267,6 +269,11 @@ export default function SimulasiCBT() {
    if (!subjectId || !chapterId || !mode) return;
    if (enrolled && !enrolled.includes(subjectId)) {
      alert('Akun Anda tidak memiliki akses ke mata kuliah ini.');
+     return;
+   }
+
+   if (!bolehBuka(await ambilBatas(user, role), subjectId, chapterId, 'tahunan')) {
+     alert('BAB ini belum termasuk akses akunmu. Hubungi admin kalau ini keliru.');
      return;
    }
 

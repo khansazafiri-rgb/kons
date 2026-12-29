@@ -13,6 +13,7 @@ import OlympiadProgramPage from './pages/landing/OlympiadProgramPage';
 import TeamPage from './pages/landing/TeamPage';
 import StudentWebPage from './pages/landing/StudentWebPage';
 import LoginPage from './pages/LoginPage';
+import DaftarLes from '@/pages/daftar/DaftarLes';
 import SignupPage from './pages/SignupPage';
 import StaffSignupPage from '@/pages/StaffSignupPage';
 import ApprovalPage from './pages/ApprovalPage';
@@ -195,6 +196,7 @@ function App() {
          <Route path="/student-web" element={<StudentWebPage />} />
          <Route path="/login" element={<LoginPage />} />
          <Route path="/signup" element={<SignupPage />} />
+         <Route path="/daftar" element={<DaftarLes />} />
         {/* Pendaftaran pengajar & admin: dua halaman terpisah, dan keduanya
             hanya bisa dibuka lewat link undangan dari dashboard admin. */}
         <Route path="/daftar-pengajar" element={<StaffSignupPage role="teacher" />} />
