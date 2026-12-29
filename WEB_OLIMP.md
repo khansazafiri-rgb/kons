@@ -47,6 +47,31 @@ dan hitungan sisa hari langganan di kanan atas.
 
 ---
 
+## Catatan (dijual satuan atau per bidang)
+
+Dibaca di `/olimp/catatan`, di browser biasa (tidak perlu SEB). Latihan soal
+dari catatan belum ada.
+
+Alur admin (Dashboard Olimp -> tab **Catatan**, super admin):
+
+1. **Catatan Baru**: judul, bidang, harga, lalu unggah PDF (PPT disimpan dulu
+   sebagai PDF). Browser admin memecahnya jadi gambar per halaman; PDF aslinya
+   tidak disimpan di server.
+2. Isi **Harga paket per bidang** kalau mau dijual paketan.
+3. Pembeli membuat akun (`/olimp/daftar?untuk=catatan`) dan membayar lewat admin.
+4. **Buka akses pembeli**: email + catatan atau paket bidang. Tidak perlu ACC
+   peserta, dan tidak membuka bank soal.
+
+| Berkas | Isi |
+|---|---|
+| `pb_migrations/1789200000_olimp_catatan.js` | `olimp_notes`, `olimp_note_pages`, `olimp_note_access`, harga paket per bidang |
+| `pb_hooks/olimp-catatan.pb.js` + `olimp-catatan-lib.js` | Etalase dan pengiriman halaman hanya ke yang berhak |
+| `web/src/pages/olimp/OlimpCatatan*.jsx` | Etalase dan pembaca (nama pembaca tercetak samar di tiap halaman) |
+| `web/src/pages/olimp/admin/CatatanOlimp.jsx` | Unggah, harga, akses |
+
+Batasnya: tidak ada tombol unduh, tetapi tangkapan layar tidak bisa dicegah, dan
+pembeli yang paham teknis bisa menyimpan gambar halaman yang memang haknya.
+
 ## Peta berkas
 
 ### Basis data (PocketBase)
