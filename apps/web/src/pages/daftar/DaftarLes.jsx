@@ -6,6 +6,7 @@ import pb from '@/lib/pocketbaseClient';
 import { useAuth } from '@/context/AuthContext';
 import { GAMBAR, sampulMataKuliah } from '@/lib/gambar';
 import { NAMA_JENIS, ambilConfigLes, rupiah, tarif } from '@/lib/les';
+import './les.css';
 
 // PENDAFTARAN LES (sekaligus membuat akun web)
 //

@@ -471,38 +471,3 @@ body[data-fokus] .nav-bawah { display: none; }
     scroll-behavior: auto !important;
   }
 }
-
-/* ===== HALAMAN PENDAFTARAN LES ===== */
-.les-latar {
-  min-height: 100vh;
-  background:
-    radial-gradient(60vmax 60vmax at 0% 0%, rgba(142, 1, 0, 0.30), transparent 68%),
-    radial-gradient(52vmax 52vmax at 102% 22%, rgba(201, 52, 43, 0.24), transparent 68%),
-    radial-gradient(58vmax 58vmax at 40% 112%, rgba(229, 138, 134, 0.42), transparent 68%),
-    #F8F1F1;
-  background-attachment: fixed;
-}
-.les-kaca {
-  border-radius: 1.25rem;
-  border: 1px solid rgba(255, 255, 255, 0.85);
-  background: rgba(255, 251, 251, 0.64);
-  box-shadow: 0 14px 40px rgba(70, 10, 5, 0.10), inset 0 1px 0 rgba(255, 255, 255, 0.75);
-  padding: 1.25rem;
-}
-.les-isian {
-  width: 100%;
-  border-radius: 0.75rem;
-  border: 1px solid rgba(142, 1, 0, 0.18);
-  background: rgba(255, 255, 255, 0.75);
-  padding: 0.65rem 0.85rem;
-  font-size: 0.875rem;
-}
-.les-pilih[aria-pressed="true"] { border-color: #8E0100; box-shadow: 0 0 0 2px #8E0100; }
-.dark .les-latar {
-  background:
-    radial-gradient(60vmax 60vmax at 0% 0%, rgba(142, 1, 0, 0.42), transparent 68%),
-    radial-gradient(52vmax 52vmax at 102% 22%, rgba(201, 52, 43, 0.20), transparent 68%),
-    #160B0B;
-}
-.dark .les-kaca { background: rgba(52, 24, 23, 0.60); border-color: rgba(255, 235, 220, 0.14); box-shadow: none; }
-.dark .les-isian { background: rgba(23, 18, 14, 0.8); border-color: rgba(255, 235, 220, 0.18); color: #ece3d4; }
