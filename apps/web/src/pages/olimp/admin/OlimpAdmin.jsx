@@ -12,6 +12,7 @@ import AnalitikOlimp from '@/pages/olimp/admin/AnalitikOlimp';
 import MataKuliahOlimp from '@/pages/olimp/admin/MataKuliahOlimp';
 import PaketLangganan from '@/pages/olimp/admin/PaketLangganan';
 import SebOlimp from '@/pages/olimp/admin/SebOlimp';
+import CatatanOlimp from '@/pages/olimp/admin/CatatanOlimp';
 
 // DASHBOARD OLIMP - panel admin untuk Web Olimp.
 //
@@ -26,6 +27,7 @@ import SebOlimp from '@/pages/olimp/admin/SebOlimp';
 const TABS = [
   { key: 'Paket Soal', desc: 'Rancang paket, blueprint, dan terbitkan' },
   { key: 'Edit Soal', desc: 'Mata kuliah → topik → soal' },
+  { key: 'Catatan', desc: 'Unggah PDF, harga, dan akses pembeli' },
   { key: 'Mata Kuliah', desc: 'Cabang olimpiade & kode soal' },
   { key: 'Paket Langganan', desc: 'Yang dipilih peserta saat mendaftar' },
   { key: 'Peserta', desc: 'Hak akses, langganan, reset device' },
@@ -72,6 +74,7 @@ export default function OlimpAdmin() {
         <div className="min-w-0">
           {tab === 'Paket Soal' && <PaketManager />}
           {tab === 'Edit Soal' && <EditSoalOlimp />}
+          {tab === 'Catatan' && <CatatanOlimp />}
           {tab === 'Mata Kuliah' && <MataKuliahOlimp />}
           {tab === 'Paket Langganan' && <PaketLangganan />}
           {tab === 'Peserta' && <PesertaOlimp />}

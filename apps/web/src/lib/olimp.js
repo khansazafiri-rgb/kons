@@ -273,7 +273,7 @@ export function olimpAccess(sesi) {
       perluLogin: false,
       reason:
         user.status === 'pending'
-          ? 'Pendaftaranmu masih menunggu konfirmasi admin.'
+          ? 'Bank soal masih menunggu konfirmasi admin. Catatan yang sudah dibeli bisa langsung dibuka di menu Catatan.'
           : user.status === 'lomba'
             ? 'Akun ini akun peserta lomba, jadi belum membuka bank soal Web Olimp. Hubungi admin kalau mau ikut program Web Olimp.'
           : user.status === 'expired'
