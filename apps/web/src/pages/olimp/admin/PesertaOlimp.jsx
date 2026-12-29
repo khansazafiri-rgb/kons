@@ -45,6 +45,7 @@ export default function PesertaOlimp() {
   const [packages, setPackages] = useState([]);
   const [devices, setDevices] = useState([]);
   const [attempts, setAttempts] = useState([]);
+  const [pembeliCatatan, setPembeliCatatan] = useState(new Set());
   const [cari, setCari] = useState('');
   const [saring, setSaring] = useState('pending');
   const [buka, setBuka] = useState(null);
@@ -52,6 +53,10 @@ export default function PesertaOlimp() {
   const [sibuk, setSibuk] = useState('');
 
   const muat = () => {
+    // Terpisah dari muatan utama: daftar peserta tetap tampil walau ini gagal.
+    pb.collection('olimp_note_access').getFullList({ fields: 'user' })
+      .then((a) => setPembeliCatatan(new Set(a.map((x) => x.user))))
+      .catch(() => {});
     Promise.all([
       pb.collection('olimp_users').getFullList({ sort: '-created' }),
       pb.collection('olimp_plans').getFullList({ sort: 'order' }),
@@ -230,6 +235,11 @@ export default function PesertaOlimp() {
                     <span className={`shrink-0 rounded-full border text-[10px] font-bold uppercase tracking-wider px-2.5 py-0.5 ${st.cls}`}>
                       {st.teks}
                     </span>
+                    {pembeliCatatan.has(u.id) && (
+                      <span title="Aksesnya diatur di tab Catatan. Tidak perlu ACC kalau tidak berlangganan soal." className="shrink-0 rounded-full border border-maroon-200 bg-maroon-50 text-maroon-600 text-[10px] font-bold uppercase tracking-wider px-2.5 py-0.5">
+                        Pembeli catatan
+                      </span>
+                    )}
                   </span>
                   <span className="block text-[11px] text-stone-500 truncate">
                     {u.email}

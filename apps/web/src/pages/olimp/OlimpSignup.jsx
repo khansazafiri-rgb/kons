@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { ArrowLeft, ArrowRight, Check, CheckCircle2, Globe2, Loader2, Medal, MessageCircle, Search } from 'lucide-react';
 import pbo from '@/lib/olimpClient';
 import { OLYMPIADS } from '@/data/olympiads';
@@ -52,7 +52,10 @@ function Langkah({ no, judul, aktif, selesai }) {
 export default function OlimpSignup() {
   const navigate = useNavigate();
   const [plans, setPlans] = useState([]);
-  const [step, setStep] = useState(0);
+  // Pembeli catatan cukup mengisi biodata: tidak memilih paket langganan.
+  const [params] = useSearchParams();
+  const untukCatatan = params.get('untuk') === 'catatan';
+  const [step, setStep] = useState(untukCatatan ? 2 : 0);
   const [sudahChat, setSudahChat] = useState(null); // null | true | false
   const [cariLomba, setCariLomba] = useState('');
   const [error, setError] = useState('');
@@ -82,10 +85,10 @@ export default function OlimpSignup() {
         // Paket percobaan dipilih lebih dulu - itu pintu masuk yang paling
         // masuk akal untuk orang yang baru menemukan halaman ini.
         const awal = list.find((p) => p.trial) || list[0];
-        if (awal) set({ plan: awal.id });
+        if (awal && !untukCatatan) set({ plan: awal.id });
       })
       .catch(() => setError('Gagal memuat daftar paket. Coba muat ulang halaman.'));
-  }, []);
+  }, [untukCatatan]);
 
   const paketDipilih = plans.find((p) => p.id === form.plan);
 
@@ -165,6 +168,22 @@ export default function OlimpSignup() {
     }
   };
 
+  if (hasil && untukCatatan) {
+    return (
+      <div className="min-h-screen bg-alba-50 px-6 py-24">
+        <div className="max-w-md mx-auto rounded-2xl border border-alba-200 bg-alba-50 shadow-card p-8 text-center">
+          <h1 className="font-display text-2xl font-semibold text-stone-800">Akun sudah dibuat</h1>
+          <p className="mt-3 text-sm text-stone-600 leading-relaxed">
+            Sekarang pilih catatannya dan bayar lewat admin. Setelah admin membuka aksesnya, kamu tinggal masuk dengan email dan password tadi.
+          </p>
+          <Link to="/olimp/catatan" className="mt-6 inline-flex rounded-xl bg-maroon-600 text-alba-50 text-sm font-semibold px-6 py-3 hover:bg-maroon-700 transition-colors">
+            Pilih catatan
+          </Link>
+        </div>
+      </div>
+    );
+  }
+
   // ---- layar sesudah berhasil ----
   //
   // Selalu "menunggu ACC" - tidak ada lagi jalur aktif otomatis. Yang membuat
@@ -221,19 +240,19 @@ export default function OlimpSignup() {
 
         <header className="mb-8">
           <p className="text-[11px] font-bold uppercase tracking-[0.2em] text-maroon-500">Pendaftaran</p>
-          <h1 className="mt-1.5 font-display text-3xl font-semibold text-stone-800">Daftar Program Olimp</h1>
+          <h1 className="mt-1.5 font-display text-3xl font-semibold text-stone-800">{untukCatatan ? 'Akun pembeli catatan' : 'Daftar Program Olimp'}</h1>
           <p className="mt-2 text-sm text-stone-600 leading-relaxed max-w-xl">
             Web Olimp punya basis data peserta sendiri, jadi ini akun baru - terpisah dari akun web siswa PCV.
-            Isi formulirnya <b>setelah</b> kamu menyepakati paket dengan admin.
+            {!untukCatatan && <> Isi formulirnya <b>setelah</b> kamu menyepakati paket dengan admin.</>}
           </p>
         </header>
 
-        <div className="flex flex-wrap items-center gap-x-6 gap-y-2 mb-7 pb-5 border-b border-alba-200">
+        {!untukCatatan && <div className="flex flex-wrap items-center gap-x-6 gap-y-2 mb-7 pb-5 border-b border-alba-200">
           <Langkah no={1} judul="Hubungi admin" aktif={step === 0} selesai={step > 0} />
           <Langkah no={2} judul="Pilih paket" aktif={step === 1} selesai={step > 1} />
           <Langkah no={3} judul="Biodata" aktif={step === 2} selesai={step > 2} />
           <Langkah no={4} judul="Lomba yang diincar" aktif={step === 3} selesai={false} />
-        </div>
+        </div>}
 
         {error && <p className="rounded-xl border border-red-200 bg-red-50 text-red-700 text-sm px-4 py-3 mb-5 leading-relaxed">{error}</p>}
 
@@ -434,15 +453,15 @@ export default function OlimpSignup() {
             )}
 
             <div className="flex justify-between gap-3 pt-2">
-              <button onClick={() => setStep(1)} className="inline-flex items-center gap-2 rounded-xl border border-alba-300 text-stone-600 text-sm font-semibold px-5 py-3 hover:border-maroon-300 transition-colors">
+              <button onClick={() => (untukCatatan ? navigate('/olimp/catatan') : setStep(1))} className="inline-flex items-center gap-2 rounded-xl border border-alba-300 text-stone-600 text-sm font-semibold px-5 py-3 hover:border-maroon-300 transition-colors">
                 <ArrowLeft size={15} /> Kembali
               </button>
               <button
-                onClick={() => { setError(''); setStep(3); }}
-                disabled={!biodataLengkap}
+                onClick={() => { setError(''); if (untukCatatan) daftar(); else setStep(3); }}
+                disabled={!biodataLengkap || sibuk}
                 className="inline-flex items-center gap-2 rounded-xl bg-maroon-600 text-alba-50 text-sm font-semibold px-6 py-3 hover:bg-maroon-700 disabled:opacity-40 transition-colors"
               >
-                Lanjut pilih lomba <ArrowRight size={15} />
+                {untukCatatan ? (sibuk ? 'Membuat akun…' : 'Buat akun') : 'Lanjut pilih lomba'} <ArrowRight size={15} />
               </button>
             </div>
           </div>
