@@ -33,8 +33,9 @@ import RentalHub from '@/pages/admin/RentalHub';
 import EventManager from '@/pages/admin/event/EventManager';
 import KabarSiswa from '@/pages/admin/KabarSiswa';
 import JadwalOffline from '@/pages/admin/JadwalOffline';
+import PendaftaranLes from '@/pages/admin/PendaftaranLes';
 
-const TABS = ['Pengajar', 'Siswa', 'Dashboard Activity', 'Peta Konten', 'Edit Soal', 'Perdalam Materi', 'Tambah Akun', 'Jadwal Ujian', 'Kelas & Reminder', 'Jadwal Offline', 'Notifikasi WA', 'Landing Page', 'Web Olimp', 'PCV Rental', 'Event/Lomba'];
+const TABS = ['Pengajar', 'Siswa', 'Dashboard Activity', 'Peta Konten', 'Edit Soal', 'Perdalam Materi', 'Tambah Akun', 'Pendaftaran Les', 'Jadwal Ujian', 'Kelas & Reminder', 'Jadwal Offline', 'Notifikasi WA', 'Landing Page', 'Web Olimp', 'PCV Rental', 'Event/Lomba'];
 // Nilai TABS juga dipakai sebagai ?tab= di URL dan dibandingkan dengan ===, jadi
 // nilainya tidak boleh diganti. Tulisan di tombol tab saja yang dipetakan di sini.
 const TAB_LABEL = { 'Perdalam Materi': 'Baca PPT' };
@@ -43,7 +44,7 @@ const TAB_LABEL = { 'Perdalam Materi': 'Baca PPT' };
 // di "Lainnya", jadi menambah tab baru tidak bisa membuatnya hilang.
 const KELOMPOK_TAB = (() => {
   const g = [
-    { judul: 'Pengguna', tab: ['Pengajar', 'Siswa', 'Tambah Akun', 'Dashboard Activity'] },
+    { judul: 'Pengguna', tab: ['Pengajar', 'Siswa', 'Pendaftaran Les', 'Tambah Akun', 'Dashboard Activity'] },
     { judul: 'Konten belajar', tab: ['Peta Konten', 'Edit Soal', 'Perdalam Materi', 'Jadwal Ujian'] },
     { judul: 'Kelas & notifikasi', tab: ['Kelas & Reminder', 'Jadwal Offline', 'Notifikasi WA'] },
     { judul: 'Situs & layanan', tab: ['Landing Page', 'Event/Lomba', 'Web Olimp', 'PCV Rental'] },
@@ -151,6 +152,7 @@ export default function AdminPanel() {
           )}
           {tab === 'Pengajar' && <Pengajar />}
           {tab === 'Siswa' && <StudentCards adminMode />}
+          {tab === 'Pendaftaran Les' && <PendaftaranLes />}
           {tab === 'Dashboard Activity' && <DashboardActivity />}
           {/* Peta Konten: daftar seluruh BAB + status PPT/soalnya, dipisah per lembar fitur */}
           {tab === 'Peta Konten' && <PetaKonten allowedSubjectIds={null} basePath="/admin" pptTab="Perdalam Materi" />}
@@ -2778,7 +2780,7 @@ function PendingSignups() {
 
   const load = () =>
     Promise.all([
-      pb.collection('users').getFullList({ filter: 'signupPending = true', sort: '-created' }),
+      pb.collection('users').getFullList({ filter: 'signupPending = true && dariLes != true', sort: '-created' }),
       pb.collection('subjects').getFullList({ sort: 'order' }),
       pb.collection('classes').getFullList({ sort: 'order', filter: 'hidden != true' }).catch(() => []),
     ])

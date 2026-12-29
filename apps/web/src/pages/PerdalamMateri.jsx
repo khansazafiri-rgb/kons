@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { BookOpenText, Lock } from 'lucide-react';
 import Header, { fetchEnrolledSubjectIds } from '@/components/Header';
+import { ambilBatas, boleh as bolehBuka } from '@/lib/les';
 import pb from '@/lib/pocketbaseClient';
 import useUrlState from '@/lib/useUrlState';
 import { filterLatihan, filterTampilMateri, gabung } from '@/lib/chapterScope';
@@ -53,8 +54,10 @@ export default function PerdalamMateri() {
        // Yang dipakai di sini penyembunyian khusus Baca PPT - BAB yang
        // cuma disembunyikan dari halaman soal tetap ikut dihitung di sini.
        const allChapters = await pb.collection('chapters').getFullList({ filter: gabung(filterTampilMateri(), filterLatihan()), fields: 'id,subject' });
+       const batas = await ambilBatas(user, role);
+       const bisa = allChapters.filter((c) => bolehBuka(batas, c.subject, c.id, 'ppt'));
        const totals = {};
-       allChapters.forEach((c) => { totals[c.subject] = (totals[c.subject] || 0) + 1; });
+       bisa.forEach((c) => { totals[c.subject] = (totals[c.subject] || 0) + 1; });
        let doneSet = new Set();
        if (pb.authStore.record?.id) {
          const prog = await pb
@@ -66,7 +69,7 @@ export default function PerdalamMateri() {
        const map = {};
        subs.forEach((s) => {
          const total = totals[s.id] || 0;
-         const done = allChapters.filter((c) => c.subject === s.id && doneSet.has(c.id)).length;
+         const done = bisa.filter((c) => c.subject === s.id && doneSet.has(c.id)).length;
          map[s.id] = { done, total };
        });
        setProgressMap(map);
@@ -82,8 +85,8 @@ export default function PerdalamMateri() {
    // disembunyikan dari Soal Tiap BAB TETAP tampil di sini selama PPT/videonya
    // memang mau dibaca siswa.
    const filter = gabung(pb.filter('subject = {:s}', { s: subjectId }), filterTampilMateri(), filterLatihan());
-   pb.collection('chapters').getFullList({ sort: 'order', filter }).then((chs) => {
-     setChapters(chs);
+   Promise.all([pb.collection('chapters').getFullList({ sort: 'order', filter }), ambilBatas(user, role)]).then(([list, batas]) => {
+     setChapters(list.filter((c) => bolehBuka(batas, subjectId, c.id, 'ppt')));
      // BAB pilihan hanya dikosongkan kalau mata kuliahnya BENAR-BENAR berganti.
      // Kalau tidak dijaga, BAB yang dipulihkan dari URL ikut terhapus tiap kali
      // halaman dibuka ulang.
@@ -111,6 +114,10 @@ export default function PerdalamMateri() {
    if (!subjectId || !chapterId) return;
    if (enrolled && !enrolled.includes(subjectId)) {
      alert('Akun Anda tidak memiliki akses ke mata kuliah ini.');
+     return;
+   }
+   if (!chapters.some((c) => c.id === chapterId)) {
+     alert('BAB ini belum termasuk akses akunmu. Hubungi admin kalau ini keliru.');
      return;
    }
    // Langsung buka materi di tab baru dari gesture klik ini (tidak diblokir popup).

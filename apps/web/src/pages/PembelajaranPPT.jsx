@@ -4,6 +4,7 @@ import {
   AlertTriangle, ArrowLeft, ArrowRight, CheckCircle2, ChevronLeft, ChevronRight, Download, ExternalLink, Eye, FileText, Lock, PlayCircle, RefreshCw,
 } from 'lucide-react';
 import Header, { fetchEnrolledSubjectIds } from '@/components/Header';
+import { ambilBatas, boleh as bolehBuka } from '@/lib/les';
 import pb from '@/lib/pocketbaseClient';
 import { useAuth } from '@/context/AuthContext';
 import { touchActivity } from '@/lib/activityLog';
@@ -59,9 +60,11 @@ export default function PembelajaranPPT() {
       const enrolled = await fetchEnrolledSubjectIds(pb, user, role);
       if (!alive) return;
       if (enrolled && subjectId && !enrolled.includes(subjectId)) setDenied(true);
+      const batas = await ambilBatas(user, role);
+      if (alive && subjectId && chapterId && !bolehBuka(batas, subjectId, chapterId, 'ppt')) setDenied(true);
     })();
     return () => { alive = false; };
-  }, [user, role, subjectId]);
+  }, [user, role, subjectId, chapterId]);
 
   // Video penjelasan per kelas reguler (aturan API sudah menyaring).
   useEffect(() => {
@@ -95,7 +98,9 @@ export default function PembelajaranPPT() {
           sort: 'order',
           filter: gabung(pb.filter('subject = {:s}', { s: subjectId }), filterTampilMateri(), filterLatihan()),
           fields: 'id,title',
-        }).then((list) => {
+        }).then(async (semua) => {
+          const batas = await ambilBatas(user, role);
+          const list = semua.filter((c) => bolehBuka(batas, subjectId, c.id, 'ppt'));
           if (!alive) return;
           const i = list.findIndex((c) => c.id === chapterId);
           setTetangga({ sebelum: i > 0 ? list[i - 1] : null, sesudah: i >= 0 && i < list.length - 1 ? list[i + 1] : null });
