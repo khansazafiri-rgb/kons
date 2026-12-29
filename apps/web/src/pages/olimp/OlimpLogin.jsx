@@ -28,7 +28,8 @@ export default function OlimpLogin() {
       // dua jenis akun), jadi titipan alamatnya dihormati di sini juga. Akun
       // lomba tidak punya bank soal Olimp, jadi tanpa titipan ia diarahkan ke
       // Pusat Ujian - daftar lomba yang ia ikuti.
-      navigate(tujuanSetelahMasuk(rec?.status === 'lomba' ? '/ujian' : '/olimp'), { replace: true });
+      const bawaan = { active: '/olimp', lomba: '/ujian' }[rec?.status] || '/olimp/catatan';
+      navigate(tujuanSetelahMasuk(bawaan), { replace: true });
     } catch (err) {
       setError(err?.message || 'Email atau password salah.');
     } finally {
