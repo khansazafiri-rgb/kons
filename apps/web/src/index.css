@@ -471,3 +471,102 @@ body[data-fokus] .nav-bawah { display: none; }
     scroll-behavior: auto !important;
   }
 }
+
+/* ===== GLASSMORPHISM =====
+   Latar terang bergradasi merah lembut, kartu di atasnya tembus pandang dengan
+   tepi terang. Dipasang terpusat di sini lewat kelas yang sudah dipakai kartu
+   (rounded-2xl/3xl + latar ivory/putih), jadi halaman tidak perlu diubah satu
+   per satu. Untuk mengembalikan tampilan lama, hapus blok ini.
+
+   Kartu SENGAJA tidak memakai backdrop-filter: itu membuat menu dropdown di
+   dalam kartu tertimpa kartu berikutnya, dan berat di HP kalau kartunya
+   banyak. Di atas gradasi yang halus, hasil tampaknya sama. */
+body::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background:
+    radial-gradient(60vmax 60vmax at 0% 0%, rgba(142, 1, 0, 0.30), transparent 68%),
+    radial-gradient(52vmax 52vmax at 102% 22%, rgba(201, 52, 43, 0.24), transparent 68%),
+    radial-gradient(58vmax 58vmax at 40% 112%, rgba(229, 138, 134, 0.42), transparent 68%),
+    #F8F1F1;
+}
+.dark body::before {
+  background:
+    radial-gradient(60vmax 60vmax at 0% 0%, rgba(142, 1, 0, 0.42), transparent 68%),
+    radial-gradient(52vmax 52vmax at 102% 22%, rgba(201, 52, 43, 0.20), transparent 68%),
+    radial-gradient(58vmax 58vmax at 40% 112%, rgba(142, 1, 0, 0.30), transparent 68%),
+    #160B0B;
+}
+@media print { body::before { display: none; } }
+
+/* Pembungkus halaman jadi tembus, supaya latar di atas kelihatan. */
+.min-h-screen.bg-alba-50,
+.min-h-screen.bg-alba-100,
+.min-h-screen.bg-paper,
+.min-h-screen.bg-grid-soft,
+.min-h-screen.bg-diagonal-soft,
+.min-h-screen.bg-glow-soft,
+.dark .min-h-screen.bg-alba-50,
+.dark .min-h-screen.bg-alba-100,
+.dark .min-h-screen.bg-paper,
+.dark .min-h-screen.bg-grid-soft,
+.dark .min-h-screen.bg-diagonal-soft,
+.dark .min-h-screen.bg-glow-soft {
+  background-color: transparent;
+}
+.min-h-screen.bg-glow-soft { background-image: none; }
+
+/* Kartu kaca. :where() menjaga bobot selektor tetap rendah, jadi warna saat
+   disorot, garis pilihan, dan bayangan khusus milik komponen tetap menang. */
+:where(.rounded-2xl, .rounded-3xl).bg-alba-50,
+:where(.rounded-2xl, .rounded-3xl).bg-white,
+:where(.rounded-2xl, .rounded-3xl).bg-card { background-color: rgba(255, 251, 251, 0.62); }
+:where(.rounded-2xl, .rounded-3xl):is([class~="bg-alba-100"], [class~="bg-alba-100/40"], [class~="bg-alba-100/50"], [class~="bg-alba-100/60"], [class~="bg-alba-100/70"]) {
+  background-color: rgba(255, 251, 251, 0.48);
+}
+:where(.rounded-2xl, .rounded-3xl).border-alba-200 { border-color: rgba(255, 255, 255, 0.85); }
+:where(.rounded-2xl, .rounded-3xl):where(.bg-alba-50, .bg-white, .bg-card) {
+  box-shadow: 0 14px 40px rgba(70, 10, 5, 0.10), inset 0 1px 0 rgba(255, 255, 255, 0.75);
+}
+
+.dark :where(.rounded-2xl, .rounded-3xl).bg-alba-50,
+.dark :where(.rounded-2xl, .rounded-3xl).bg-white,
+.dark :where(.rounded-2xl, .rounded-3xl).bg-card { background-color: rgba(52, 24, 23, 0.55); }
+.dark :where(.rounded-2xl, .rounded-3xl):is([class~="bg-alba-100"], [class~="bg-alba-100/40"], [class~="bg-alba-100/50"], [class~="bg-alba-100/60"], [class~="bg-alba-100/70"]) {
+  background-color: rgba(52, 24, 23, 0.40);
+}
+.dark :where(.rounded-2xl, .rounded-3xl).border-alba-200 { border-color: rgba(255, 235, 220, 0.14); }
+
+/* Pop-up dan menu melayang harus tetap terbaca: hampir buram. */
+.fixed :where(.rounded-2xl, .rounded-3xl):where(.bg-alba-50, .bg-white, .bg-card),
+.absolute:where(.rounded-2xl, .rounded-3xl):where(.bg-alba-50, .bg-white, .bg-card) {
+  background-color: rgba(255, 251, 251, 0.96);
+}
+.dark .fixed :where(.rounded-2xl, .rounded-3xl):where(.bg-alba-50, .bg-white, .bg-card),
+.dark .absolute:where(.rounded-2xl, .rounded-3xl):where(.bg-alba-50, .bg-white, .bg-card) {
+  background-color: rgba(38, 18, 17, 0.97);
+}
+
+/* Kotak kecil di dalam kartu ikut tembus, tidak lagi krem. */
+:where(.rounded-xl):is(.bg-alba-50, [class~="bg-alba-100/40"], [class~="bg-alba-100/50"], [class~="bg-alba-100/60"], [class~="bg-alba-100/70"]):where(:not(.absolute)) {
+  background-color: rgba(255, 251, 251, 0.66);
+}
+.dark :where(.rounded-xl):is(.bg-alba-50, [class~="bg-alba-100/40"], [class~="bg-alba-100/50"], [class~="bg-alba-100/60"], [class~="bg-alba-100/70"]):where(:not(.absolute)) {
+  background-color: rgba(52, 24, 23, 0.45);
+}
+
+/* Kotak pemberitahuan: dari kuning ke merah muda. */
+:where(.rounded-xl, .rounded-2xl):is(.bg-gold-100, [class~="bg-gold-100/50"], [class~="bg-gold-100/60"], [class~="bg-gold-100/70"]) {
+  background-color: rgba(142, 1, 0, 0.07);
+}
+:where(.rounded-xl, .rounded-2xl).border-gold-200 { border-color: rgba(142, 1, 0, 0.16); }
+.dark :where(.rounded-xl, .rounded-2xl):is(.bg-gold-100, [class~="bg-gold-100/50"], [class~="bg-gold-100/60"], [class~="bg-gold-100/70"]) {
+  background-color: rgba(240, 131, 119, 0.14);
+}
+.dark :where(.rounded-xl, .rounded-2xl).border-gold-200 { border-color: rgba(240, 131, 119, 0.24); }
+
+.kaca { background-color: rgba(255, 251, 251, 0.66); }
+.dark .kaca { background-color: rgba(30, 14, 13, 0.70); }
