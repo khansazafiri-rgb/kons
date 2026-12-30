@@ -1,8 +1,9 @@
 import React, { useEffect, useState } from 'react';
-import { Check, ExternalLink, FileText, MessageCircle, X } from 'lucide-react';
+import { Check, ExternalLink, FileText, MessageCircle, Pencil, X } from 'lucide-react';
 import pb from '@/lib/pocketbaseClient';
 import { olimpLog } from '@/lib/olimp';
 import { STATUS_PESANAN, rupiah } from '@/lib/olimpCatatan';
+import UbahPesanan from '@/pages/olimp/admin/UbahPesanan';
 import useUrlState from '@/lib/useUrlState';
 
 // PESANAN CATATAN - periksa bukti transfer, lalu terima atau tolak.
@@ -12,7 +13,7 @@ const tombolTipis = 'inline-flex items-center gap-1.5 rounded-lg border border-a
 const nomor = (o) => `CTT-${String(o.urutan).padStart(4, '0')}`;
 const waPembeli = (o) => {
   const teks = o.status === 'diterima'
-    ? `Halo ${o.nama}, pembayaran ${nomor(o)} sudah kami terima. Catatannya bisa diunduh di sini: ${window.location.origin}/catatan/pesanan/${o.id}`
+    ? `Halo ${o.nama}, pembayaran ${nomor(o)} sudah kami terima. Masuk dengan ${o.email} untuk mengunduh catatannya: ${window.location.origin}/catatan/pesanan/${o.id}`
     : o.status === 'ditolak'
       ? `Halo ${o.nama}, pembayaran ${nomor(o)} belum bisa kami konfirmasi.${o.alasan ? ` Alasannya: ${o.alasan}` : ''}`
       : `Halo ${o.nama}, soal pesanan catatan ${nomor(o)}:`;
@@ -24,6 +25,7 @@ export default function PesananCatatan() {
   const [saring, setSaring] = useState('menunggu');
   const [saringLomba, setSaringLomba] = useState('');
   const [tautan, setTautan] = useUrlState('pesanan', '');
+  const [diubah, setDiubah] = useState('');
   const [sibuk, setSibuk] = useState('');
   const [error, setError] = useState('');
 
@@ -105,11 +107,13 @@ export default function PesananCatatan() {
                 .map(([k, v]) => <div key={k} className="flex gap-2 min-w-0"><dt className="shrink-0 text-stone-500">{k}:</dt><dd className="min-w-0 break-words text-stone-800">{v}</dd></div>)}
             </dl>
             <p className="mt-3 text-sm text-stone-500">{o.jumlah} catatan{o.rincianHarga ? ` (paket ${o.rincianHarga})` : ''}: <span className="text-stone-800">{(o.items || []).map((i) => i.judul).join(', ')}</span></p>
+            {o.totalAwal > 0 && o.totalAwal !== o.total && <p className="mt-1 text-xs text-amber-700">Pilihannya sudah diubah. Total awal {rupiah(o.totalAwal)}.</p>}
             {o.galatSambungan && <p className="mt-2 text-xs text-amber-700">Pemberitahuan belum terkirim semua. {o.galatSambungan}</p>}
             <div className="mt-4 flex flex-wrap gap-2">
               <button type="button" onClick={() => lihatBukti(o)} className={tombolTipis}><FileText size={13} /> Bukti transfer</button>
               {o.driveUrl && <a href={o.driveUrl} target="_blank" rel="noopener noreferrer" className={tombolTipis}><ExternalLink size={13} /> Di Google Drive</a>}
               <a href={waPembeli(o)} target="_blank" rel="noopener noreferrer" className={tombolTipis}><MessageCircle size={13} /> {o.status === 'menunggu' ? 'Chat pembeli' : 'Kabari pembeli'}</a>
+              {o.status !== 'ditolak' && diubah !== o.id && <button type="button" disabled={!!sibuk} onClick={() => setDiubah(o.id)} className={tombolTipis}><Pencil size={13} /> Ubah catatan</button>}
               {o.status === 'menunggu' && (
                 <span className="ml-auto flex gap-2">
                   <button type="button" disabled={!!sibuk} onClick={() => proses(o, 'tolak')} className={tombolTipis}><X size={13} /> Tolak</button>
@@ -117,6 +121,7 @@ export default function PesananCatatan() {
                 </span>
               )}
             </div>
+            {diubah === o.id && <UbahPesanan order={o} onBatal={() => setDiubah('')} onSelesai={() => { olimpLog('note_order', `Ubah isi pesanan ${nomor(o)}`); setDiubah(''); muat(); }} />}
           </li>
         ))}
       </ul>

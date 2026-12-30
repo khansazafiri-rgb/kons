@@ -2,10 +2,11 @@ import React, { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { ArrowLeft, ArrowRight, BookOpen, Check, Clock, Plus } from 'lucide-react';
 import CatatanLayout from '@/pages/catatan/CatatanLayout';
+import DaftarHarga from '@/pages/catatan/DaftarHarga';
 import DaftarPesanan from '@/pages/catatan/DaftarPesanan';
 import UnduhCatatan from '@/pages/catatan/UnduhCatatan';
 import { useOlimpAuth } from '@/context/OlimpAuthContext';
-import { ambilKatalog, ambilPesanan, hitungHarga, rupiah } from '@/lib/olimpCatatan';
+import { ambilKatalog, ambilPesanan, hitungHarga, rupiah, saranTambah } from '@/lib/olimpCatatan';
 import usePilihanCatatan from '@/lib/usePilihanCatatan';
 
 // ETALASE CATATAN SATU LOMBA (/catatan/:slug)
@@ -17,21 +18,6 @@ import usePilihanCatatan from '@/lib/usePilihanCatatan';
 export const isiCatatan = (n) => (n.files.length > 1
   ? `${n.files.length} PDF: ${n.files.map((f) => f.judul).join(', ')}`
   : `PDF, ${n.files[0].pageCount} halaman`);
-
-// Paket yang sedang dipakai menghitung total diberi garis tepi.
-export function TabelHarga({ harga, dipakai = [] }) {
-  return (
-    <ul className="grid grid-cols-2 sm:flex sm:flex-wrap gap-2">
-      {harga.map((h) => (
-        <li key={h.min} className={`rounded-xl border px-4 py-2.5 ${dipakai.includes(h.min) ? 'border-maroon-500 bg-maroon-50' : 'border-alba-200 bg-alba-50'}`}>
-          <span className="block text-xs text-stone-500">{h.min} catatan</span>
-          <span className="block font-semibold text-stone-800">{rupiah(h.total)}</span>
-          {h.min > 1 && <span className="block text-[11px] text-stone-500">{rupiah(Math.round(h.total / h.min))} per catatan</span>}
-        </li>
-      ))}
-    </ul>
-  );
-}
 
 function Kartu({ note, sesi, bisaBeli, dipilih, onPilih }) {
   const depan = note.files.find((f) => f.cover);
@@ -93,6 +79,7 @@ export default function Catatan() {
 
   const semua = data?.catatan || [];
   const pilihan = dicentang.filter((id) => semua.some((n) => n.id === id && !n.owned && !n.menunggu));
+  const saran = saranTambah(data?.harga, pilihan.length, semua.filter((n) => !n.owned && !n.menunggu).length);
   const hitungan = data ? hitungHarga(data.harga, pilihan.length) : null;
 
   return (
@@ -104,9 +91,9 @@ export default function Catatan() {
         <h1 className="font-display text-3xl font-semibold text-stone-800">{data?.nama || 'Catatan olimpiade'}</h1>
         {data?.deskripsi && <p className="mt-2 text-sm text-stone-700 max-w-2xl leading-relaxed">{data.deskripsi}</p>}
         <p className="mt-2 text-sm text-stone-600 max-w-2xl leading-relaxed">
-          Pilih catatannya, transfer, lalu unduh PDF-nya setelah pembayaranmu dikonfirmasi admin. Setiap PDF memuat nama dan email pembelinya.
+          Pilih catatannya, transfer, lalu masuk dengan akunmu untuk mengunduh PDF-nya setelah admin mengonfirmasi. Setiap PDF memuat email pembelinya.
         </p>
-        {data && data.harga.length > 0 && <div className="mt-5"><TabelHarga harga={data.harga} dipakai={hitungan?.paket} /></div>}
+        {data && data.harga.length > 0 && <div className="mt-5"><DaftarHarga harga={data.harga} jumlah={pilihan.length} /></div>}
         {data && !data.buka && <p className="mt-4 text-sm text-stone-600">Pembelian sedang ditutup.</p>}
       </header>
 
@@ -127,6 +114,7 @@ export default function Catatan() {
           <p className="text-sm text-stone-600" aria-live="polite">
             {pilihan.length} catatan
             <b className="block text-lg text-stone-800">{hitungan ? rupiah(hitungan.total) : 'Belum ada paket yang pas'}</b>
+            {saran && <span className="block text-xs text-maroon-600">{saran}</span>}
           </p>
           <Link to={`/catatan/${slug}/beli?pilih=${pilihan.join(',')}`} className="inline-flex items-center gap-2 rounded-xl bg-maroon-600 text-alba-50 text-sm font-semibold px-6 py-3 hover:bg-maroon-700 transition-colors">
             Lanjut bayar <ArrowRight size={15} />

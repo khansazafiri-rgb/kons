@@ -46,6 +46,11 @@ routerAdd("POST", "/api/rental/telegram/webhook", (e) => {
   // -------------------------------------------------------------------
   if (update.callback_query) {
     const cq = update.callback_query;
+    // Catatan olimpiade boleh memakai bot yang sama; grup admin dan aturannya sendiri.
+    if (String(cq.data || "").indexOf("ctt:") === 0) {
+      try { require(`${__hooks}/olimp-catatan-lib.js`).tombolTelegram(e.app, cq); } catch (err) { console.log("catatan telegram:", err); }
+      return e.json(200, { ok: true });
+    }
     const chatId = String(((cq.message || {}).chat || {}).id || "");
     const userId = String((cq.from || {}).id || "");
     const data = String(cq.data || "");

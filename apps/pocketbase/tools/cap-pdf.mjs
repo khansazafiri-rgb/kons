@@ -1,4 +1,4 @@
-// Mencap nama pembeli di setiap halaman PDF. Dipanggil pb_hooks/olimp-catatan-lib.js:
+// Mencap email pembeli di setiap halaman PDF. Dipanggil pb_hooks/olimp-catatan-lib.js:
 //   node cap-pdf.mjs asli.pdf hasil.pdf '{"nama":"..","email":"..","nomor":".."}'
 // Mencetak "OK" kalau berhasil.
 import { readFile, writeFile } from 'node:fs/promises';
@@ -11,11 +11,9 @@ const aman = (s) => String(s || '').normalize('NFKD').replace(/[^\x20-\x7e]/g, (
 
 try {
   const siapa = JSON.parse(data);
-  const nama = aman(siapa.nama);
   const email = aman(siapa.email);
   const doc = await PDFDocument.load(await readFile(asal));
   const font = await doc.embedFont(StandardFonts.HelveticaBold);
-  const tegas = `Milik ${[nama, email, aman(siapa.nomor)].filter(Boolean).join(' - ')}. Dilarang disebarluaskan.`;
   const warna = rgb(0.55, 0, 0);
 
   for (const page of doc.getPages()) {
@@ -31,28 +29,26 @@ try {
     const tulis = (teks, x, y, size, sudut, opacity) =>
       page.drawText(teks, { ...titik(x, y), size, font, color: warna, opacity, rotate: degrees(sudut + putar) });
 
-    const besar = Math.min(lebar, tinggi) / 24;
-    const jarakX = Math.max(font.widthOfTextAtSize(nama, besar), font.widthOfTextAtSize(email, besar)) + besar * 3;
-    const jarakY = besar * 5.5;
+    // Kecil dan rapat, jarak antar-email sama ke samping dan ke bawah.
+    const besar = Math.min(lebar, tinggi) / 60;
+    const sela = besar * 3.2;
+    const panjang = font.widthOfTextAtSize(email, besar);
+    const jarakX = panjang + sela;
+    const jarakY = besar + sela;
     const rad = Math.PI / 6;
     const jauh = Math.hypot(lebar, tinggi) / 2 + jarakX;
     let baris = 0;
     for (let v = -jauh; v <= jauh; v += jarakY, baris += 1) {
       for (let u = -jauh - (baris % 2) * (jarakX / 2); u <= jauh; u += jarakX) {
-        [nama, email].forEach((teks, i) => {
-          const w = v - i * besar * 1.25;
-          const x = lebar / 2 + u * Math.cos(rad) - w * Math.sin(rad);
-          const y = tinggi / 2 + u * Math.sin(rad) + w * Math.cos(rad);
-          if (x > -jarakX && x < lebar + besar && y > -jarakX && y < tinggi + besar) tulis(teks, x, y, besar, 30, 0.16);
-        });
+        const x = lebar / 2 + u * Math.cos(rad) - v * Math.sin(rad);
+        const y = tinggi / 2 + u * Math.sin(rad) + v * Math.cos(rad);
+        if (x > -panjang && x < lebar + besar && y > -panjang && y < tinggi + besar) tulis(email, x, y, besar, 30, 0.2);
       }
     }
-
-    const kecil = Math.min(9, (lebar - 24) / font.widthOfTextAtSize(tegas, 1));
-    tulis(tegas, (lebar - font.widthOfTextAtSize(tegas, kecil)) / 2, 8, kecil, 0, 0.75);
   }
 
-  doc.setSubject(tegas);
+  // Tidak terlihat di halaman; untuk melacak berkas yang bocor.
+  doc.setSubject([siapa.nama, siapa.email, siapa.nomor].filter(Boolean).join(' - '));
   await writeFile(tujuan, await doc.save());
   process.stdout.write('OK');
 } catch (err) {
