@@ -40,8 +40,8 @@ export default function CatatanPesanan() {
   return (
     <CatatanLayout lebar="max-w-xl">
       <div>
-        <Link to="/catatan" className="inline-flex items-center gap-1.5 text-xs font-semibold text-stone-500 hover:text-maroon-600 mb-4">
-          <ArrowLeft size={13} /> Semua catatan
+        <Link to={o?.lomba.slug ? `/catatan/${o.lomba.slug}` : '/catatan'} className="inline-flex items-center gap-1.5 text-xs font-semibold text-stone-500 hover:text-maroon-600 mb-4">
+          <ArrowLeft size={13} /> {o?.lomba.nama || 'Semua catatan'}
         </Link>
         {error && <p role="alert" className="mb-4 rounded-xl border border-red-200 bg-red-50 text-red-700 text-sm px-4 py-3">{error}</p>}
         {!orders && !error && <p className="text-sm text-stone-500">Memuat…</p>}
@@ -53,6 +53,7 @@ export default function CatatanPesanan() {
               <span className={`rounded-full border text-xs font-semibold px-3 py-1 ${STATUS_PESANAN[o.status].cls}`}>{STATUS_PESANAN[o.status].teks}</span>
             </div>
 
+            <p className="mt-1 text-sm text-stone-600">{o.lomba.nama}</p>
             {o.status === 'menunggu' && (
               <>
                 <p className="mt-3 text-sm text-stone-600 leading-relaxed">Pesanan dan bukti transfermu sudah masuk. Konfirmasi ke admin lewat WhatsApp, lalu PDF-nya bisa diunduh di halaman ini setelah diterima.</p>
@@ -67,7 +68,7 @@ export default function CatatanPesanan() {
                 <p>{o.alasan ? <>Alasan dari admin: <b>{o.alasan}</b></> : 'Pembayaranmu belum bisa dikonfirmasi.'}</p>
                 <p className="mt-3 flex flex-wrap gap-x-4 gap-y-1 font-semibold text-maroon-600">
                   <a className="underline" href={o.wa} target="_blank" rel="noopener noreferrer">Tanya admin</a>
-                  <Link className="underline" to={`/catatan/beli?pilih=${o.items.map((i) => i.id).join(',')}`}>Pesan lagi</Link>
+                  <Link className="underline" to={`/catatan/${o.lomba.slug}/beli?pilih=${o.items.map((i) => i.id).join(',')}`}>Pesan lagi</Link>
                 </p>
               </div>
             )}
@@ -75,8 +76,8 @@ export default function CatatanPesanan() {
             <ul className="mt-5 border-t border-alba-200 divide-y divide-alba-200">
               {o.items.map((i) => (
                 <li key={i.id} className="py-3 flex flex-wrap items-center justify-between gap-3 text-sm text-stone-800">
-                  <span className="min-w-0 flex-1">{i.judul}</span>
-                  {o.status === 'diterima' && <UnduhCatatan klien={sesi.pbFor} id={i.id} judul={i.judul} className="shrink-0" />}
+                  <span className="min-w-0 flex-1 basis-36">{i.judul}</span>
+                  {o.status === 'diterima' && <UnduhCatatan klien={sesi.pbFor} id={i.id} judul={i.judul} jawaban={i.jawaban} className="shrink-0" />}
                 </li>
               ))}
             </ul>

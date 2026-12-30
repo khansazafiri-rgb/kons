@@ -27,12 +27,15 @@ function daftarAkses(app, auth) {
   return app.findRecordsByFilter("olimp_note_access", "user = {:u}", "", 0, 0, { u: auth.id });
 }
 
+// Semua kolom yang terisi harus cocok: `note` = satu catatan, `lomba` = semua
+// catatan lomba itu, `lomba` + `subject` = satu bidang di lomba itu.
 function cocok(akses, note) {
-  return akses.some(
-    (a) =>
-      a.getString("note") === note.id ||
-      (!a.getString("note") && a.getString("subject") === note.getString("subject")),
-  );
+  return akses.some((a) => {
+    if (a.getString("note")) return a.getString("note") === note.id;
+    const lomba = a.getString("lomba");
+    const bidang = a.getString("subject");
+    return !!lomba && lomba === note.getString("lomba") && (!bidang || bidang === note.getString("subject"));
+  });
 }
 
 function bolehUnduh(app, auth, note) {
@@ -51,21 +54,52 @@ const setelan = (app) => app.findRecordsByFilter("olimp_note_settings", "id != '
 // Harga
 // ---------------------------------------------------------------------------
 
-function daftarHarga(s) {
-  return json(s, "harga", [])
+function daftarHarga(lomba) {
+  return json(lomba, "harga", [])
     .map((h) => ({ min: Math.floor(Number(h.min) || 0), total: Math.round(Number(h.total) || 0) }))
     .filter((h) => h.min > 0 && h.total > 0)
     .sort((a, b) => a.min - b.min);
 }
 
-// Jumlah di antara dua paket memakai harga per catatan dari paket di BAWAHNYA:
-// beli 2 = harga satuan paket 1, beli 4 = harga satuan paket 3. Dibulatkan ke
-// Rp100. Salinan untuk tampilan ada di web/src/lib/olimpCatatan.js.
-function hitungTotal(harga, jumlah) {
-  const tingkat = harga.filter((h) => h.min <= jumlah).pop();
-  if (!tingkat) return 0;
-  if (tingkat.min === jumlah) return tingkat.total;
-  return Math.round((tingkat.total * jumlah) / tingkat.min / 100) * 100;
+// Rekening dan WhatsApp dipakai bersama; tanpa itu tidak ada lomba yang bisa dibeli.
+function terbuka(s, lomba) {
+  return lomba.getString("status") === "BUKA" && daftarHarga(lomba).length > 0 &&
+    !!s.getString("nomorRekening") && !!s.getString("waAdmin");
+}
+
+// Lomba berstatus draf hanya terlihat admin.
+function cariLomba(app, slug, auth) {
+  const l = app.findRecordsByFilter("olimp_note_lomba", "slug = {:s}", "", 1, 0, { s: String(slug || "") })[0];
+  return l && (l.getString("status") !== "DRAF" || adminPcv(auth)) ? l : null;
+}
+
+function lombaPesanan(app, order) {
+  try {
+    const l = app.findRecordById("olimp_note_lomba", order.getString("lomba"));
+    return { nama: l.getString("nama"), slug: l.getString("slug") };
+  } catch (_) {
+    return { nama: "Catatan Olimpiade", slug: "" };
+  }
+}
+
+// Gabungan paket termurah yang isinya PAS `jumlah` (8 = 5 + 3), jadi pembeli
+// tidak perlu memecah pesanannya sendiri. null = tidak ada gabungan yang pas.
+// Salinan yang sama untuk tampilan ada di web/src/lib/hargaCatatan.js.
+function hitungHarga(harga, jumlah) {
+  const termurah = [{ total: 0, paket: [] }];
+  for (let n = 1; n <= jumlah; n += 1) {
+    termurah[n] = null;
+    harga.forEach((h) => {
+      const sisa = h.min <= n ? termurah[n - h.min] : null;
+      if (!sisa) return;
+      const total = sisa.total + h.total;
+      const kini = termurah[n];
+      if (!kini || total < kini.total || (total === kini.total && sisa.paket.length + 1 < kini.paket.length)) {
+        termurah[n] = { total, paket: sisa.paket.concat(h.min).sort((a, b) => b - a) };
+      }
+    });
+  }
+  return jumlah > 0 ? termurah[jumlah] : null;
 }
 
 // ---------------------------------------------------------------------------
@@ -77,7 +111,7 @@ const rupiah = (n) => "Rp" + String(Math.round(n)).replace(/\B(?=(\d{3})+$)/g, "
 const appUrl = (app) => String(app.settings().meta.appURL || "https://pcvclassroom.com").replace(/\/+$/, "");
 
 const TEMPLATE_WA =
-  "Halo Admin PCV, saya sudah transfer untuk catatan olimpiade. Mohon dikonfirmasi ya.\n\n" +
+  "Halo Admin PCV, saya sudah transfer untuk catatan {lomba}. Mohon dikonfirmasi ya.\n\n" +
   "Nomor order: {nomor} (order ke-{urutan})\nNama: {nama}\nCatatan ({jumlah}):\n{catatan}\nTotal: {total}\nLink order: {link}";
 
 function linkWa(app, s, order) {
@@ -85,6 +119,7 @@ function linkWa(app, s, order) {
     nomor: nomor(order),
     urutan: String(order.getInt("urutan")),
     nama: order.getString("nama"),
+    lomba: lombaPesanan(app, order).nama,
     jumlah: String(order.getInt("jumlah")),
     catatan: json(order, "items", []).map((i) => "- " + i.judul).join("\n"),
     total: rupiah(order.getFloat("total")),
@@ -98,10 +133,16 @@ function untukPembeli(app, s, order) {
   return {
     id: order.id,
     nomor: nomor(order),
+    lomba: lombaPesanan(app, order),
     urutan: order.getInt("urutan"),
     status: order.getString("status"),
     alasan: order.getString("alasan"),
-    items: json(order, "items", []),
+    items: json(order, "items", []).map((i) => {
+      let jawaban = false;
+      try { jawaban = !!app.findRecordById("olimp_notes", i.id).getString("jawaban"); } catch (_) { /* sudah dihapus */ }
+      return { id: i.id, judul: i.judul, jawaban: jawaban };
+    }),
+    rincianHarga: order.getString("rincianHarga"),
     total: order.getFloat("total"),
     dibuat: order.getString("created"),
     wa: linkWa(app, s, order),
@@ -128,14 +169,15 @@ function identitas(app, auth, note) {
 
 // Mencap PDF lewat tools/cap-pdf.mjs. Mengembalikan folder sementara;
 // pemanggil wajib menghapusnya.
-function capPdf(app, note, siapa) {
+// `field`: "pdf" (catatan) atau "jawaban".
+function capPdf(app, note, field, siapa) {
   const dir = $os.tempDir() + "/catatan-" + $security.randomString(20);
   $os.mkdirAll(dir, 0o700);
   try {
     const fsys = app.newFilesystem();
     let pembaca;
     try {
-      pembaca = fsys.getReader(note.baseFilesPath() + "/" + note.getString("pdf"));
+      pembaca = fsys.getReader(note.baseFilesPath() + "/" + note.getString(field));
       $os.writeFile(dir + "/asli.pdf", toBytes(pembaca, 60 * 1024 * 1024), 0o600);
     } finally {
       if (pembaca) pembaca.close();
@@ -206,7 +248,7 @@ function pesanTelegram(app, IN, order) {
   const dashboard = appUrl(app) + "/olimp/admin?tab=Catatan&pesanan=" + order.id;
   const drive = order.getString("driveUrl");
   return [
-    "<b>Pesanan catatan olimpiade</b>",
+    "<b>Pesanan catatan: " + e(lombaPesanan(app, order).nama) + "</b>",
     "Nomor: <code>" + nomor(order) + "</code> (order ke-" + order.getInt("urutan") + ")",
     "",
     "Nama: " + e(order.getString("nama")),
@@ -220,7 +262,8 @@ function pesanTelegram(app, IN, order) {
     json(order, "items", []).map((i) => "• " + e(i.judul)),
     [
       "",
-      "Total: <b>" + rupiah(order.getFloat("total")) + "</b>",
+      "Total: <b>" + rupiah(order.getFloat("total")) + "</b>" +
+        (order.getString("rincianHarga") ? " (paket " + e(order.getString("rincianHarga")) + ")" : ""),
       "Bukti transfer: " + (drive ? '<a href="' + e(drive) + '">buka di Google Drive</a>' : "lihat di dashboard"),
       '<a href="' + e(dashboard) + '">Periksa dan konfirmasi di dashboard</a>',
     ],
@@ -279,6 +322,6 @@ function kirimPemberitahuan(app) {
 }
 
 module.exports = {
-  superAdmin, adminPcv, pembeli, daftarAkses, cocok, bolehUnduh, json, setelan, daftarHarga, hitungTotal,
+  superAdmin, adminPcv, pembeli, daftarAkses, cocok, bolehUnduh, json, setelan, daftarHarga, terbuka, cariLomba, hitungHarga,
   nomor, untukPembeli, identitas, capPdf, sambungan, siap, kirimPemberitahuan, TEMPLATE_WA,
 };

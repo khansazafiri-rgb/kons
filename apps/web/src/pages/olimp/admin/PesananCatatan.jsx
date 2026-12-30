@@ -22,11 +22,12 @@ const waPembeli = (o) => {
 export default function PesananCatatan() {
   const [orders, setOrders] = useState(null);
   const [saring, setSaring] = useState('menunggu');
+  const [saringLomba, setSaringLomba] = useState('');
   const [tautan, setTautan] = useUrlState('pesanan', '');
   const [sibuk, setSibuk] = useState('');
   const [error, setError] = useState('');
 
-  const muat = () => pb.collection('olimp_note_orders').getFullList({ sort: '-urutan' })
+  const muat = () => pb.collection('olimp_note_orders').getFullList({ sort: '-urutan', expand: 'lomba' })
     .then(setOrders)
     .catch((e) => setError('Gagal memuat pesanan: ' + (e?.message || '')));
   useEffect(() => { muat(); }, []);
@@ -62,8 +63,10 @@ export default function PesananCatatan() {
     setSibuk('');
   };
 
-  const daftar = (orders || []).filter((o) => (tautan ? o.id === tautan : saring === 'semua' || o.status === saring));
-  const hitung = (s) => (orders || []).filter((o) => s === 'semua' || o.status === s).length;
+  const lomba = [...new Map((orders || []).map((o) => [o.lomba, o.expand?.lomba?.nama || 'Tanpa lomba'])).entries()];
+  const diLomba = (orders || []).filter((o) => !saringLomba || o.lomba === saringLomba);
+  const daftar = (tautan ? orders || [] : diLomba).filter((o) => (tautan ? o.id === tautan : saring === 'semua' || o.status === saring));
+  const hitung = (s) => diLomba.filter((o) => s === 'semua' || o.status === s).length;
 
   return (
     <div className="space-y-4">
@@ -71,7 +74,13 @@ export default function PesananCatatan() {
       {tautan ? (
         <button type="button" onClick={() => setTautan('')} className={tombolTipis}>Lihat semua pesanan</button>
       ) : (
-        <div className="flex flex-wrap gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          {lomba.length > 1 && (
+            <select aria-label="Lomba" value={saringLomba} onChange={(e) => setSaringLomba(e.target.value)} className="rounded-full border border-alba-300 bg-alba-50 px-3.5 py-1.5 text-xs font-semibold text-stone-600">
+              <option value="">Semua lomba</option>
+              {lomba.map(([id, nama]) => <option key={id} value={id}>{nama}</option>)}
+            </select>
+          )}
           {[['menunggu', 'Menunggu'], ['diterima', 'Diterima'], ['ditolak', 'Ditolak'], ['semua', 'Semua']].map(([k, l]) => (
             <button key={k} type="button" aria-pressed={saring === k} onClick={() => setSaring(k)} className={`rounded-full border text-xs font-semibold px-3.5 py-1.5 ${saring === k ? 'bg-maroon-600 border-maroon-600 text-alba-50' : 'border-alba-300 text-stone-600 hover:border-maroon-300'}`}>
               {l} ({hitung(k)})
@@ -91,11 +100,11 @@ export default function PesananCatatan() {
               <b className="ml-auto text-lg text-stone-800">{rupiah(o.total)}</b>
             </div>
             <dl className="mt-3 grid sm:grid-cols-2 gap-x-6 gap-y-1.5 text-sm">
-              {[['Universitas', o.kampus], ['Bidang lomba', o.bidang], ['WhatsApp', o.wa], ['Email', o.email], ['Dipesan', new Date(o.created).toLocaleString('id-ID', { dateStyle: 'medium', timeStyle: 'short' })], ['Diproses oleh', o.diprosesOleh], ['Alasan ditolak', o.alasan]]
+              {[['Catatan', o.expand?.lomba?.nama], ['Universitas', o.kampus], ['Bidang lomba', o.bidang], ['WhatsApp', o.wa], ['Email', o.email], ['Dipesan', new Date(o.created).toLocaleString('id-ID', { dateStyle: 'medium', timeStyle: 'short' })], ['Diproses oleh', o.diprosesOleh], ['Alasan ditolak', o.alasan]]
                 .filter(([, v]) => v)
                 .map(([k, v]) => <div key={k} className="flex gap-2 min-w-0"><dt className="shrink-0 text-stone-500">{k}:</dt><dd className="min-w-0 break-words text-stone-800">{v}</dd></div>)}
             </dl>
-            <p className="mt-3 text-sm text-stone-500">{o.jumlah} catatan: <span className="text-stone-800">{(o.items || []).map((i) => i.judul).join(', ')}</span></p>
+            <p className="mt-3 text-sm text-stone-500">{o.jumlah} catatan{o.rincianHarga ? ` (paket ${o.rincianHarga})` : ''}: <span className="text-stone-800">{(o.items || []).map((i) => i.judul).join(', ')}</span></p>
             {o.galatSambungan && <p className="mt-2 text-xs text-amber-700">Pemberitahuan belum terkirim semua. {o.galatSambungan}</p>}
             <div className="mt-4 flex flex-wrap gap-2">
               <button type="button" onClick={() => lihatBukti(o)} className={tombolTipis}><FileText size={13} /> Bukti transfer</button>
