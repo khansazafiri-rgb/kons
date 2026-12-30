@@ -94,20 +94,28 @@ try {
   for (const [slug, h] of [['aorta', harga], ['next', [{ min: 1, total: 40000 }]]]) {
     lomba[slug] = (await minta('POST', '/api/collections/olimp_note_lomba/records', { token: admin, body: { nama: `Lomba ${slug}`, slug, status: 'DRAF', harga: h } })).id;
   }
-  const catatan = [];
+  const buatKelompok = async (l, judul, isi) => {
+    const id = (await minta('POST', '/api/collections/olimp_notes/records', { token: admin, body: { lomba: l, title: judul, status: 'PUBLISHED' } })).id;
+    const pdf = [];
+    for (const nama of isi) {
+      const f = new FormData();
+      f.append('lomba', l); f.append('judul', nama); f.append('pageCount', '3'); f.append('pdf', await contohPdf(), 'c.pdf');
+      const rec = await minta('POST', '/api/collections/olimp_note_files/records', { token: admin, body: f }); // belum dikelompokkan
+      await minta('GET', `/api/olimp/catatan-unduh/${rec.id}?uji=1`, { token: admin });
+      await minta('PATCH', `/api/collections/olimp_note_files/records/${rec.id}`, { token: admin, body: { note: id } });
+      pdf.push(rec.id);
+    }
+    return { id, pdf };
+  };
+  const catatan = []; const berkas = [];
   for (let i = 1; i <= 4; i += 1) {
-    const f = new FormData();
-    f.append('lomba', lomba.aorta); f.append('title', `Catatan ${i}`); f.append('subject', bidang); f.append('status', 'PUBLISHED'); f.append('pageCount', '3');
-    f.append('pdf', await contohPdf(), 'c.pdf');
-    if (i === 1) { f.append('jawaban', await contohPdf(), 'j.pdf'); f.append('jawabanPageCount', '3'); }
-    catatan.push((await minta('POST', '/api/collections/olimp_notes/records', { token: admin, body: f })).id);
+    const k = await buatKelompok(lomba.aorta, `Catatan ${i}`, i === 1 ? ['Materi', 'Soal', 'Pembahasan'] : [`Materi ${i}`]);
+    catatan.push(k.id); berkas.push(k.pdf);
   }
-  const lain = new FormData();
-  lain.append('lomba', lomba.next); lain.append('title', 'Catatan lain'); lain.append('subject', bidang); lain.append('status', 'PUBLISHED');
-  lain.append('pdf', await contohPdf(), 'l.pdf');
-  const catatanLain = (await minta('POST', '/api/collections/olimp_notes/records', { token: admin, body: lain })).id;
+  await buatKelompok(lomba.aorta, 'Kelompok kosong', []);
+  const kelompokLain = await buatKelompok(lomba.next, 'Catatan lain', ['Lain']);
+  const catatanLain = kelompokLain.id;
   await minta('DELETE', `/api/collections/olimp_note_lomba/records/${lomba.next}`, { token: admin, status: 400 }); // masih berisi
-  await minta('GET', `/api/olimp/catatan-unduh/${catatan[0]}?uji=1`, { token: admin });
 
   const rental = (await minta('GET', '/api/collections/rental_settings/records', { token: root })).items[0];
   await minta('PATCH', `/api/collections/rental_settings/records/${rental.id}`, { token: root, body: { googleEnabled: true, googleClientId: 'a', googleClientSecret: 'b', googleRefreshToken: 'c' } });
@@ -128,7 +136,7 @@ try {
   const daftar = (await minta('GET', '/api/olimp/catatan-lomba')).lomba;
   assert.deepEqual(daftar.map((l) => [l.slug, l.jumlah, l.mulai, l.buka]).sort(), [['aorta', 4, 25000, true], ['next', 1, 40000, true]]);
   const publik = await minta('GET', '/api/olimp/catatan-katalog?lomba=aorta');
-  assert.equal(publik.subjects.flatMap((b) => b.notes).length, 4, 'catatan lomba lain ikut tampil');
+  assert.equal(publik.catatan.length, 4, 'catatan lomba lain ikut tampil');
   assert.equal(publik.buka, true);
   assert.ok(!JSON.stringify(publik).includes('BOT'), 'token bot bocor ke etalase');
   const uji = await minta('POST', '/api/olimp/catatan-sambungan', { token: admin });
@@ -153,10 +161,10 @@ try {
   await pesan({ catatan: [catatan[0]] }, { token: budi.token, status: 400 }); // masih menunggu
 
   // --- sebelum diterima: tertutup ---
-  await minta('GET', `/api/olimp/catatan-unduh/${catatan[0]}`, { token: budi.token, status: 403 });
-  await minta('GET', `/api/olimp/catatan-unduh/${catatan[0]}`, { status: 401 });
+  await minta('GET', `/api/olimp/catatan-unduh/${berkas[0][0]}`, { token: budi.token, status: 403 });
+  await minta('GET', `/api/olimp/catatan-unduh/${berkas[0][0]}`, { status: 401 });
   await minta('POST', `/api/olimp/catatan-pesanan/${o1.id}/proses`, { token: budi.token, body: { aksi: 'terima' }, status: 403 });
-  for (const c of ['olimp_note_orders', 'olimp_note_settings', 'olimp_note_lomba', 'olimp_notes']) {
+  for (const c of ['olimp_note_orders', 'olimp_note_settings', 'olimp_note_lomba', 'olimp_notes', 'olimp_note_files']) {
     const l = await minta('GET', `/api/collections/${c}/records`, { token: budi.token, status: 403 }).catch(async () => minta('GET', `/api/collections/${c}/records`, { token: budi.token }));
     assert.ok(!l.items?.length, `${c} terbaca pembeli`);
   }
@@ -186,12 +194,11 @@ try {
   await minta('POST', `/api/olimp/catatan-pesanan/${o1.id}/proses`, { token: admin, body: { aksi: 'terima' } });
   await minta('POST', `/api/olimp/catatan-pesanan/${o1.id}/proses`, { token: admin, body: { aksi: 'terima' }, status: 400 });
   await minta('PATCH', `/api/collections/olimp_users/records/${budi.record.id}`, { token: budi.token, body: { name: 'Nama Palsu' } });
-  const pdf = await minta('GET', `/api/olimp/catatan-unduh/${catatan[0]}`, { token: budi.token });
+  const pdf = await minta('GET', `/api/olimp/catatan-unduh/${berkas[0][0]}`, { token: budi.token });
   const hasil = await PDFDocument.load(pdf);
-  const jawaban = await PDFDocument.load(await minta('GET', `/api/olimp/catatan-unduh/${catatan[0]}?bagian=jawaban`, { token: budi.token }));
+  const jawaban = await PDFDocument.load(await minta('GET', `/api/olimp/catatan-unduh/${berkas[0][1]}`, { token: budi.token }));
   assert.match(jawaban.getSubject(), /Budi & Anak/);
-  await minta('GET', `/api/olimp/catatan-unduh/${catatan[1]}?bagian=jawaban`, { token: budi.token, status: 404 });
-  assert.deepEqual((await minta('GET', '/api/olimp/catatan-pesanan', { token: budi.token })).orders[0].items.map((x) => x.jawaban), [true, false, false, false]);
+  assert.deepEqual((await minta('GET', '/api/olimp/catatan-pesanan', { token: budi.token })).orders[0].items.map((x) => x.files.length), [3, 1, 1, 1]);
   assert.equal(hasil.getPageCount(), 3);
   assert.match(hasil.getSubject(), /Budi & Anak - budi@gmail\.com - CTT-0001/);
   if (process.env.SIMPAN_PDF) (await import('node:fs')).writeFileSync(process.env.SIMPAN_PDF, pdf);
@@ -200,29 +207,34 @@ try {
   const o2 = await pesan({ catatan: catatan.slice(0, 2), email: 'ani@gmail.com', nama: 'Ani 😀 李' });
   assert.equal(o2.nomor, 'CTT-0002'); assert.equal(o2.total, 50000);
   const ani = await login('ani@gmail.com');
-  await minta('GET', `/api/olimp/catatan-unduh/${catatan[0]}`, { token: ani.token, status: 403 });
-  await minta('GET', `/api/olimp/catatan-unduh/${catatan[0]}?bagian=jawaban`, { token: ani.token, status: 403 });
+  await minta('GET', `/api/olimp/catatan-unduh/${berkas[0][0]}`, { token: ani.token, status: 403 });
+  await minta('GET', `/api/olimp/catatan-unduh/${berkas[0][1]}`, { token: ani.token, status: 403 });
   await minta('POST', `/api/olimp/catatan-pesanan/${o2.id}/proses`, { token: admin, body: { aksi: 'tolak', alasan: 'Buktinya buram' } });
-  await minta('GET', `/api/olimp/catatan-unduh/${catatan[0]}`, { token: ani.token, status: 403 });
+  await minta('GET', `/api/olimp/catatan-unduh/${berkas[0][0]}`, { token: ani.token, status: 403 });
   const punyaAni = (await minta('GET', '/api/olimp/catatan-pesanan', { token: ani.token })).orders;
   assert.deepEqual(punyaAni.map((o) => [o.nomor, o.status, o.alasan]), [['CTT-0002', 'ditolak', 'Buktinya buram']]);
   // Setelah ditolak boleh memesan lagi; nama non-Latin tidak menggagalkan watermark.
   const o3 = await pesan({ catatan: catatan.slice(0, 1), nama: 'Ani 😀 李' }, { token: ani.token });
   await minta('POST', `/api/olimp/catatan-pesanan/${o3.id}/proses`, { token: admin, body: { aksi: 'terima' } });
-  await minta('GET', `/api/olimp/catatan-unduh/${catatan[0]}`, { token: ani.token });
+  await minta('GET', `/api/olimp/catatan-unduh/${berkas[0][0]}`, { token: ani.token });
 
   // --- lomba kedua: harga dan aksesnya sendiri ---
-  await minta('GET', `/api/olimp/catatan-unduh/${catatanLain}`, { token: budi.token, status: 403 });
+  await minta('GET', `/api/olimp/catatan-unduh/${kelompokLain.pdf[0]}`, { token: budi.token, status: 403 });
   const o4 = await pesan({ lomba: 'next', catatan: [catatanLain] }, { token: budi.token });
   assert.deepEqual([o4.total, o4.lomba.slug, o4.nomor], [40000, 'next', 'CTT-0004']);
   // Akses satu lomba penuh tidak ikut membuka lomba lain.
   await minta('POST', '/api/collections/olimp_note_access/records', { token: admin, body: { user: ani.record.id, lomba: lomba.aorta } });
-  await minta('GET', `/api/olimp/catatan-unduh/${catatan[3]}`, { token: ani.token });
-  await minta('GET', `/api/olimp/catatan-unduh/${catatanLain}`, { token: ani.token, status: 403 });
+  await minta('GET', `/api/olimp/catatan-unduh/${berkas[3][0]}`, { token: ani.token });
+  await minta('GET', `/api/olimp/catatan-unduh/${kelompokLain.pdf[0]}`, { token: ani.token, status: 403 });
+  // PDF yang dilepas dari kelompoknya tertutup untuk pembeli; dibubarkan = PDF-nya tetap ada.
+  await minta('PATCH', `/api/collections/olimp_note_files/records/${berkas[0][2]}`, { token: admin, body: { note: '' } });
+  await minta('GET', `/api/olimp/catatan-unduh/${berkas[0][2]}`, { token: budi.token, status: 403 });
+  await minta('DELETE', `/api/collections/olimp_notes/records/${catatanLain}`, { token: admin, status: 204 });
+  assert.equal((await minta('GET', `/api/collections/olimp_note_files/records/${kelompokLain.pdf[0]}`, { token: admin })).note, '');
   // Lomba ditutup: tidak bisa dibeli, yang sudah dibeli tetap bisa diunduh.
   await minta('PATCH', `/api/collections/olimp_note_lomba/records/${lomba.aorta}`, { token: admin, body: { status: 'TUTUP' } });
   await pesan({ catatan: [catatan[1]] }, { token: ani.token, status: 400 });
-  await minta('GET', `/api/olimp/catatan-unduh/${catatan[0]}`, { token: budi.token });
+  await minta('GET', `/api/olimp/catatan-unduh/${berkas[0][0]}`, { token: budi.token });
 
   console.log('olimp-catatan: semua uji lolos');
 } finally {

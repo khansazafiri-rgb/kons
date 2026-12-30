@@ -77,7 +77,7 @@ export default function CatatanPesanan() {
               {o.items.map((i) => (
                 <li key={i.id} className="py-3 flex flex-wrap items-center justify-between gap-3 text-sm text-stone-800">
                   <span className="min-w-0 flex-1 basis-36">{i.judul}</span>
-                  {o.status === 'diterima' && <UnduhCatatan klien={sesi.pbFor} id={i.id} judul={i.judul} jawaban={i.jawaban} className="shrink-0" />}
+                  {o.status === 'diterima' && i.files.length > 0 && <UnduhCatatan klien={sesi.pbFor} judul={i.judul} files={i.files} className={i.files.length > 1 ? 'w-full' : 'shrink-0'} />}
                 </li>
               ))}
             </ul>

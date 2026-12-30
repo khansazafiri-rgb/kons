@@ -1,248 +1,262 @@
 import React, { useEffect, useState } from 'react';
-import { Loader2, Plus, Save, Trash2, Upload, X } from 'lucide-react';
+import { Download, Loader2, Trash2, Upload } from 'lucide-react';
 import pb from '@/lib/pocketbaseClient';
 import { olimpLog } from '@/lib/olimp';
-import { bacaPdf } from '@/lib/olimpCatatan';
-import { isiCatatan } from '@/pages/catatan/Catatan';
-import UnduhCatatan from '@/pages/catatan/UnduhCatatan';
+import { bacaPdf, unduhCatatan, urutJudul } from '@/lib/olimpCatatan';
+import AksesCatatan from '@/pages/olimp/admin/AksesCatatan';
 import { inputCls, kartuCls, pesanGalat, tombolCls, tombolTipis } from '@/pages/olimp/admin/gayaCatatan';
 
-// KATALOG PDF satu lomba, dan pembukaan akses tanpa pesanan.
+// PDF & KELOMPOK satu lomba.
 //
-// PDF asli disimpan terlindung di server. Yang diterima pembeli selalu salinan
-// yang sudah diberi nama dan emailnya.
+// Alurnya: unggah semua PDF sekaligus -> beri judul -> kelompokkan bebas ->
+// terbitkan. Satu kelompok = satu catatan yang dibeli, isinya berapa pun PDF.
+// Yang diterima pembeli selalu salinan yang sudah diberi nama dan emailnya.
+
+const BATAS = 50 * 1024 * 1024;
+const kecil = `${inputCls} !py-2`;
+
+// Tersimpan saat pindah dari kotaknya atau menekan Enter.
+function InputJudul({ nilai, label, wajib = true, onSimpan, className = '', ...sisa }) {
+  return (
+    <input
+      key={nilai}
+      aria-label={label}
+      maxLength={200}
+      defaultValue={nilai}
+      onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur(); }}
+      onBlur={(e) => {
+        const baru = e.target.value.trim();
+        if (baru === nilai) return;
+        if (!baru && wajib) e.target.value = nilai; else onSimpan(baru);
+      }}
+      className={`${kecil} ${className}`}
+      {...sisa}
+    />
+  );
+}
+
+function BarisPdf({ f, notes, sibuk, onJudul, onPindah, onHapus, onGalat, centang }) {
+  return (
+    <li className="py-2.5 flex flex-wrap items-center gap-2">
+      {centang}
+      <InputJudul nilai={f.judul} label="Judul PDF" onSimpan={onJudul} className="!w-auto flex-1 basis-56" />
+      <span className="text-xs text-stone-500 whitespace-nowrap">{f.pageCount} hlm</span>
+      <select aria-label={`Kelompok ${f.judul}`} disabled={sibuk} value={f.note} onChange={(e) => onPindah(e.target.value)} className={`${kecil} !w-52`}>
+        <option value="">Belum dikelompokkan</option>
+        {notes.map((n) => <option key={n.id} value={n.id}>{n.title}</option>)}
+        <option value="satu">+ Kelompok baru</option>
+      </select>
+      <button type="button" aria-label={`Lihat ${f.judul}`} title="Unduh contoh dengan watermark" onClick={() => unduhCatatan(pb, f.id, f.judul).catch((e) => onGalat(e.message))} className={tombolTipis}><Download size={13} /></button>
+      <button type="button" aria-label={`Hapus ${f.judul}`} disabled={sibuk} onClick={onHapus} className={tombolTipis}><Trash2 size={13} /></button>
+    </li>
+  );
+}
 
 export default function KatalogCatatan({ lomba }) {
+  const [files, setFiles] = useState([]);
   const [notes, setNotes] = useState([]);
-  const [subjects, setSubjects] = useState([]);
   const [peserta, setPeserta] = useState([]);
   const [akses, setAkses] = useState([]);
-  const [draft, setDraft] = useState(null);
-  const [berkas, setBerkas] = useState(null);
-  const [berkasJawaban, setBerkasJawaban] = useState(null);
+  const [centang, setCentang] = useState([]);
+  const [tujuan, setTujuan] = useState('satu');
   const [sibuk, setSibuk] = useState(false);
-  const [error, setError] = useState('');
-  const [beri, setBeri] = useState({ email: '', barang: '' });
+  const [proses, setProses] = useState('');
+  const [error, setError] = useState([]);
 
-  const muat = () => {
-    Promise.all([
-      pb.collection('olimp_notes').getFullList({ filter: `lomba = "${lomba.id}"`, sort: '-created' }),
-      pb.collection('olimp_subjects').getFullList({ sort: 'order' }),
-      pb.collection('olimp_users').getFullList({ sort: 'name', fields: 'id,name,email,status,deletedAt' }),
-      pb.collection('olimp_note_access').getFullList({ filter: `lomba = "${lomba.id}" || note.lomba = "${lomba.id}"`, sort: '-created' }),
-    ])
-      .then(([n, s, p, a]) => { setNotes(n); setSubjects(s); setPeserta(p.filter((x) => !x.deletedAt)); setAkses(a); })
-      .catch((e) => setError('Gagal memuat: ' + pesanGalat(e)));
+  const muat = async () => {
+    const filter = `lomba = "${lomba.id}"`;
+    try {
+      const [f, n, p, a] = await Promise.all([
+        pb.collection('olimp_note_files').getFullList({ filter }),
+        pb.collection('olimp_notes').getFullList({ filter }),
+        pb.collection('olimp_users').getFullList({ sort: 'name', fields: 'id,name,email,deletedAt' }),
+        pb.collection('olimp_note_access').getFullList({ filter: `${filter} || note.${filter}`, sort: '-created' }),
+      ]);
+      setFiles(urutJudul(f, 'judul'));
+      setNotes(urutJudul(n, 'title'));
+      setPeserta(p.filter((x) => !x.deletedAt));
+      setAkses(a);
+    } catch (e) {
+      setError(['Gagal memuat: ' + pesanGalat(e)]);
+    }
   };
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  useEffect(muat, [lomba.id]);
+  useEffect(() => { muat(); }, [lomba.id]);
 
-  const namaBidang = (id) => subjects.find((s) => s.id === id)?.name || 'Tanpa bidang';
-  const buka = (n) => { setError(''); setBerkas(null); setBerkasJawaban(null); setDraft(n ? { ...n, duaPdf: !!n.jawaban } : { duaPdf: false, title: '', subject: '', description: '', status: 'DRAFT' }); };
-
-  const simpan = async () => {
-    if (!draft.title.trim() || !draft.subject) { setError('Judul dan bidang wajib diisi.'); return; }
-    if (draft.status === 'PUBLISHED' && !draft.pdf && !berkas) { setError('Unggah PDF-nya dulu sebelum diterbitkan.'); return; }
-    if (draft.status === 'PUBLISHED' && draft.duaPdf && !draft.jawaban && !berkasJawaban) { setError('Unggah PDF jawabannya dulu sebelum diterbitkan.'); return; }
-    if (!draft.duaPdf && draft.jawaban && !window.confirm('PDF jawabannya akan dihapus, termasuk untuk yang sudah membeli. Lanjut?')) return;
+  // Satu perubahan pada satu waktu, lalu daftarnya dimuat ulang.
+  const kerjakan = async (tugas) => {
     setSibuk(true);
-    setError('');
-    const isi = {
-      lomba: lomba.id,
-      title: draft.title.trim(),
-      subject: draft.subject,
-      description: draft.description || '',
-    };
-    try {
-      // Catatan baru disimpan sebagai draf dulu: baru terbit setelah PDF-nya
-      // naik dan terbukti bisa diberi watermark.
-      let id = draft.id;
-      if (id) await pb.collection('olimp_notes').update(id, isi);
-      else {
-        id = (await pb.collection('olimp_notes').create({ ...isi, status: 'DRAFT' })).id;
-        setDraft((d) => ({ ...d, id }));
-      }
-      if (berkas) {
-        const { halaman, sampul } = await bacaPdf(berkas);
-        const unggah = new FormData();
-        unggah.append('pdf', berkas);
-        unggah.append('pageCount', String(halaman));
-        unggah.append('cover', sampul, 'sampul.jpg');
-        const rec = await pb.collection('olimp_notes').update(id, unggah);
-        setBerkas(null);
-        setDraft((d) => ({ ...d, pdf: rec.pdf, pageCount: rec.pageCount }));
-      }
-      if (draft.duaPdf && berkasJawaban) {
-        const { halaman } = await bacaPdf(berkasJawaban);
-        const unggah = new FormData();
-        unggah.append('jawaban', berkasJawaban);
-        unggah.append('jawabanPageCount', String(halaman));
-        const rec = await pb.collection('olimp_notes').update(id, unggah);
-        setBerkasJawaban(null);
-        setDraft((d) => ({ ...d, jawaban: rec.jawaban, jawabanPageCount: rec.jawabanPageCount }));
-      } else if (!draft.duaPdf && draft.jawaban) {
-        await pb.collection('olimp_notes').update(id, { jawaban: null, jawabanPageCount: 0 });
-      }
-      if (draft.status === 'PUBLISHED') {
-        await pb.send(`/api/olimp/catatan-unduh/${id}?uji=1`, { method: 'GET' });
-        if (draft.duaPdf) await pb.send(`/api/olimp/catatan-unduh/${id}?uji=1&bagian=jawaban`, { method: 'GET' });
-      }
-      await pb.collection('olimp_notes').update(id, { status: draft.status });
-      olimpLog('note_save', `Simpan catatan ${isi.title}`);
-      setDraft(null);
-    } catch (e) {
-      setError('Gagal menyimpan: ' + pesanGalat(e));
-    } finally {
-      setSibuk(false);
-      muat();
-    }
+    setError([]);
+    try { await tugas(); } catch (e) { setError(['Gagal menyimpan: ' + pesanGalat(e)]); }
+    await muat();
+    setSibuk(false);
   };
 
-  const hapus = async (n) => {
-    if (!window.confirm(`Hapus catatan "${n.title}" beserta PDF-nya? Pembeli tidak bisa mengunduhnya lagi.`)) return;
-    try {
+  const unggah = async (daftar) => {
+    if (!daftar.length) return;
+    setSibuk(true);
+    setError([]);
+    const gagal = [];
+    for (let i = 0; i < daftar.length; i += 1) {
+      const berkas = daftar[i];
+      setProses(`Mengunggah ${i + 1} dari ${daftar.length}: ${berkas.name}`);
+      let rec = null;
+      try {
+        if (berkas.size > BATAS) throw new Error('lebih dari 50 MB.');
+        const { halaman, sampul } = await bacaPdf(berkas).catch(() => { throw new Error('bukan PDF yang bisa dibaca.'); });
+        const isi = new FormData();
+        isi.append('lomba', lomba.id);
+        isi.append('judul', berkas.name.replace(/\.pdf$/i, '').replace(/_+/g, ' ').trim().slice(0, 200) || 'Tanpa judul');
+        isi.append('pdf', berkas);
+        isi.append('pageCount', String(halaman));
+        isi.append('cover', sampul, 'sampul.jpg');
+        rec = await pb.collection('olimp_note_files').create(isi);
+        await pb.send(`/api/olimp/catatan-unduh/${rec.id}?uji=1`, { method: 'GET' });
+      } catch (e) {
+        // PDF yang tidak bisa diberi watermark tidak disimpan.
+        if (rec) await pb.collection('olimp_note_files').delete(rec.id).catch(() => {});
+        gagal.push(`${berkas.name}: ${pesanGalat(e)}`);
+      }
+    }
+    olimpLog('note_upload', `Unggah ${daftar.length - gagal.length} PDF catatan ${lomba.nama}`);
+    setProses('');
+    setError(gagal);
+    await muat();
+    setSibuk(false);
+  };
+
+  const pembeli = (noteId) => new Set(akses.filter((a) => a.note === noteId).map((a) => a.user)).size;
+
+  // ke: id kelompok, '' (lepas), 'satu' (satu kelompok baru), 'masing' (satu kelompok per PDF)
+  const pindah = (pilihan, ke) => {
+    const ditinggal = pilihan.filter((f) => f.note && pembeli(f.note));
+    if (ditinggal.length && !window.confirm(`${pembeli(ditinggal[0].note)} orang sudah punya kelompok ini. Kalau "${ditinggal[0].judul}" dipindah, mereka tidak bisa mengunduhnya lagi. Lanjut?`)) return;
+    kerjakan(async () => {
+      const baru = async (f) => (await pb.collection('olimp_notes').create({ lomba: lomba.id, title: f.judul, status: 'DRAFT' })).id;
+      const bersama = ke === 'satu' ? await baru(pilihan[0]) : ke;
+      for (const f of pilihan) {
+        await pb.collection('olimp_note_files').update(f.id, { note: ke === 'masing' ? await baru(f) : bersama });
+      }
+      setCentang([]);
+    });
+  };
+
+  const hapusPdf = (f) => {
+    const n = f.note ? pembeli(f.note) : 0;
+    if (!window.confirm(`Hapus PDF "${f.judul}"?${n ? ` ${n} orang yang sudah punya tidak bisa mengunduhnya lagi.` : ''}`)) return;
+    kerjakan(async () => {
+      await pb.collection('olimp_note_files').delete(f.id);
+      olimpLog('note_file_delete', `Hapus PDF catatan ${f.judul}`, 'warning');
+    });
+  };
+
+  const hapusKelompok = (n) => {
+    const jumlah = pembeli(n.id);
+    if (!window.confirm(`Bubarkan kelompok "${n.title}"? PDF-nya kembali ke daftar belum dikelompokkan.${jumlah ? ` ${jumlah} orang yang sudah punya akan kehilangan aksesnya.` : ''}`)) return;
+    kerjakan(async () => {
       await pb.collection('olimp_notes').delete(n.id);
-      olimpLog('note_delete', `Hapus catatan ${n.title}`, 'warning');
-      muat();
-    } catch (e) {
-      setError('Gagal menghapus: ' + pesanGalat(e));
-    }
+      olimpLog('note_delete', `Bubarkan kelompok catatan ${n.title}`, 'warning');
+    });
   };
 
-  const beriAkses = async () => {
-    const orang = peserta.find((p) => (p.email || '').toLowerCase() === beri.email.trim().toLowerCase());
-    if (!orang) { setError('Email itu belum terdaftar di Web Olimp. Akunnya dibuat otomatis saat pembeli memesan.'); return; }
-    if (!beri.barang) { setError('Pilih yang dibeli.'); return; }
-    const [jenis, id] = beri.barang.split(':');
-    if (akses.some((a) => a.user === orang.id && a[jenis] === id && !a.subject)) { setError('Akses itu sudah diberikan.'); return; }
-    setSibuk(true);
-    setError('');
-    try {
-      await pb.collection('olimp_note_access').create({ user: orang.id, [jenis]: id });
-      olimpLog('note_access_grant', `Buka akses catatan untuk ${orang.email}`);
-      setBeri({ email: '', barang: '' });
-      muat();
-    } catch (e) {
-      setError('Gagal memberi akses: ' + pesanGalat(e));
-    } finally {
-      setSibuk(false);
-    }
-  };
+  const ubahNote = (n, isi) => kerjakan(() => pb.collection('olimp_notes').update(n.id, isi));
+  const baris = (f, sisa) => (
+    <BarisPdf
+      key={f.id}
+      f={f}
+      notes={notes}
+      sibuk={sibuk}
+      onJudul={(judul) => kerjakan(() => pb.collection('olimp_note_files').update(f.id, { judul }))}
+      onPindah={(ke) => pindah([f], ke)}
+      onHapus={() => hapusPdf(f)}
+      onGalat={(teks) => setError([teks])}
+      {...sisa}
+    />
+  );
 
-  const cabut = async (a, label) => {
-    if (!window.confirm(`Cabut akses ${label}?`)) return;
-    try {
-      await pb.collection('olimp_note_access').delete(a.id);
-      olimpLog('note_access_revoke', `Cabut akses ${label}`, 'warning');
-      muat();
-    } catch (e) {
-      setError('Gagal mencabut: ' + pesanGalat(e));
-    }
-  };
+  const lepas = files.filter((f) => !f.note);
+  const terpilih = lepas.filter((f) => centang.includes(f.id));
+  const draf = notes.filter((n) => n.status === 'DRAFT' && files.some((f) => f.note === n.id));
 
   return (
     <div className="space-y-5">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <h3 className="font-display text-lg font-semibold text-stone-800">Catatan ({notes.length})</h3>
-        <button onClick={() => buka(null)} className={tombolCls}><Plus size={15} /> Catatan Baru</button>
-      </div>
-
-      {error && <p className="rounded-xl border border-red-200 bg-red-50 text-red-700 text-sm px-4 py-3">{error}</p>}
-
-      {draft && (
-        <div className={`${kartuCls} space-y-3`}>
-          <div className="flex items-center justify-between">
-            <h3 className="font-semibold text-stone-800">{draft.id ? 'Ubah catatan' : 'Catatan baru'}</h3>
-            <button onClick={() => setDraft(null)} disabled={sibuk} aria-label="Tutup" className={tombolTipis}><X size={14} /></button>
+      <section className={kartuCls}>
+        <h3 className="font-semibold text-stone-800">1. Unggah PDF</h3>
+        <label className={`mt-3 flex items-center gap-3 rounded-xl border-2 border-dashed border-alba-300 px-4 py-5 focus-within:border-maroon-400 ${sibuk ? 'opacity-60' : 'cursor-pointer hover:border-maroon-300'}`}>
+          {proses ? <Loader2 size={18} className="shrink-0 animate-spin text-maroon-500" /> : <Upload size={18} className="shrink-0 text-maroon-500" />}
+          <span className="min-w-0 text-sm" role="status">
+            <span className="block font-semibold text-stone-800 break-words">{proses || 'Pilih PDF, boleh banyak sekaligus'}</span>
+            <span className="block text-xs text-stone-500">{proses ? 'Jangan tutup halaman ini.' : 'Judulnya diambil dari nama berkas dan bisa diganti. Maksimal 50 MB per PDF.'}</span>
+          </span>
+          <input type="file" multiple accept="application/pdf" disabled={sibuk} className="sr-only" onChange={(e) => { const d = [...e.target.files]; e.target.value = ''; unggah(d); }} />
+        </label>
+        {error.length > 0 && (
+          <div role="alert" className="mt-3 rounded-xl border border-red-200 bg-red-50 text-red-700 text-sm px-4 py-3">
+            {error.map((x) => <p key={x} className="break-words">{x}</p>)}
           </div>
-          <input className={inputCls} placeholder="Judul" value={draft.title} onChange={(e) => setDraft({ ...draft, title: e.target.value })} />
+        )}
+      </section>
+
+      <section className={kartuCls}>
+        <h3 className="font-semibold text-stone-800">2. Belum dikelompokkan ({lepas.length})</h3>
+        <p className="text-xs text-stone-500 mt-1">Centang PDF yang mau dijual jadi satu, lalu masukkan ke kelompok. PDF di sini belum terlihat pembeli.</p>
+        {lepas.length > 0 && (
+          <>
+            <div className="mt-3 flex flex-wrap items-center gap-2 text-sm text-stone-700">
+              <label className="flex items-center gap-2 mr-2 cursor-pointer">
+                <input type="checkbox" className="w-4 h-4 accent-maroon-600" checked={terpilih.length === lepas.length} onChange={(e) => setCentang(e.target.checked ? lepas.map((f) => f.id) : [])} />
+                Pilih semua
+              </label>
+              <select aria-label="Masukkan ke" value={tujuan} onChange={(e) => setTujuan(e.target.value)} className={`${kecil} !w-64`}>
+                <option value="satu">Jadikan satu kelompok baru</option>
+                <option value="masing">Jadikan kelompok sendiri-sendiri</option>
+                {notes.map((n) => <option key={n.id} value={n.id}>Masukkan ke: {n.title}</option>)}
+              </select>
+              <button type="button" disabled={sibuk || !terpilih.length} onClick={() => { pindah(terpilih, tujuan); setTujuan('satu'); }} className={tombolCls}>Kelompokkan ({terpilih.length})</button>
+            </div>
+            <ul className="mt-2 divide-y divide-alba-200">
+              {lepas.map((f) => baris(f, {
+                centang: <input type="checkbox" aria-label={`Pilih ${f.judul}`} className="w-4 h-4 accent-maroon-600" checked={centang.includes(f.id)} onChange={() => setCentang((c) => (c.includes(f.id) ? c.filter((x) => x !== f.id) : [...c, f.id]))} />,
+              }))}
+            </ul>
+          </>
+        )}
+      </section>
+
+      <section>
+        <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <select className={inputCls} aria-label="Bidang" value={draft.subject} onChange={(e) => setDraft({ ...draft, subject: e.target.value })}>
-              <option value="">Pilih bidang…</option>
-              {subjects.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
-            </select>
+            <h3 className="font-semibold text-stone-800">3. Kelompok yang dijual ({notes.length})</h3>
+            <p className="text-xs text-stone-500 mt-1">Satu kelompok dihitung satu catatan di paket harga, berapa pun isi PDF-nya.</p>
           </div>
-          <textarea className={inputCls} rows={3} placeholder="Deskripsi singkat (opsional)" value={draft.description || ''} onChange={(e) => setDraft({ ...draft, description: e.target.value })} />
-          <select className={inputCls} aria-label="Isi paket" value={draft.duaPdf ? '2' : '1'} onChange={(e) => setDraft({ ...draft, duaPdf: e.target.value === '2' })}>
-            <option value="1">Catatan saja (1 PDF)</option>
-            <option value="2">Catatan + jawaban (2 PDF, dihitung 1 pembelian)</option>
-          </select>
-          <label className="block">
-            <span className="block text-xs font-semibold text-stone-600 mb-1">
-              <Upload size={12} className="inline mr-1" />
-              {draft.pdf ? `Ganti PDF catatan (sekarang ${draft.pageCount} halaman)` : 'PDF catatan'}, maksimal 50 MB
-            </span>
-            <input type="file" accept="application/pdf" className="text-sm" onChange={(e) => setBerkas(e.target.files?.[0] || null)} />
-          </label>
-          {draft.duaPdf && (
-            <label className="block">
-              <span className="block text-xs font-semibold text-stone-600 mb-1">
-                <Upload size={12} className="inline mr-1" />
-                {draft.jawaban ? `Ganti PDF jawaban (sekarang ${draft.jawabanPageCount} halaman)` : 'PDF jawaban'}, maksimal 50 MB
-              </span>
-              <input type="file" accept="application/pdf" className="text-sm" onChange={(e) => setBerkasJawaban(e.target.files?.[0] || null)} />
-            </label>
-          )}
-          <select className={inputCls} aria-label="Status" value={draft.status} onChange={(e) => setDraft({ ...draft, status: e.target.value })}>
-            <option value="DRAFT">Draf - belum tampil di etalase</option>
-            <option value="PUBLISHED">Terbit</option>
-          </select>
-          <div className="flex items-center gap-3">
-            <button onClick={simpan} disabled={sibuk} className={tombolCls}>
-              {sibuk ? <Loader2 size={15} className="animate-spin" /> : <Save size={15} />} Simpan
+          {draf.length > 0 && (
+            <button type="button" disabled={sibuk} onClick={() => kerjakan(async () => { for (const n of draf) await pb.collection('olimp_notes').update(n.id, { status: 'PUBLISHED' }); })} className={tombolCls}>
+              Terbitkan semua ({draf.length})
             </button>
-            {sibuk && <span className="text-xs text-stone-500" role="status">Mengunggah dan memeriksa PDF. Jangan tutup halaman ini.</span>}
-          </div>
+          )}
         </div>
-      )}
-
-      <ul className="space-y-2">
-        {notes.map((n) => (
-          <li key={n.id} className={`${kartuCls} !py-3 flex flex-wrap items-center gap-3`}>
-            <span className="min-w-0 flex-1">
-              <span className="block font-semibold text-stone-800 truncate">{n.title}</span>
-              <span className="block text-[11px] text-stone-500">
-                {namaBidang(n.subject)} · {n.pdf ? isiCatatan(n) : 'PDF belum diunggah'} · {n.status === 'PUBLISHED' ? 'Terbit' : 'Draf'}
-              </span>
-            </span>
-            {n.pdf && <UnduhCatatan klien={pb} id={n.id} judul={n.title} jawaban={!!n.jawaban} />}
-            <button onClick={() => buka(n)} disabled={sibuk} className={tombolTipis}>Ubah</button>
-            <button onClick={() => hapus(n)} disabled={sibuk} aria-label={`Hapus ${n.title}`} className={tombolTipis}><Trash2 size={13} /></button>
-          </li>
-        ))}
-      </ul>
-
-      <div className={kartuCls}>
-        <h3 className="font-semibold text-stone-800">Buka akses tanpa pesanan</h3>
-        <p className="text-xs text-stone-500 mt-1 mb-3">
-          Untuk hadiah atau pembelian di luar web. Pesanan yang kamu terima sudah terbuka otomatis dan ikut tercatat di sini. Bank soal tidak ikut terbuka.
-        </p>
-        <div className="grid sm:grid-cols-[1fr_1fr_auto] gap-3">
-          <input className={inputCls} list="daftar-peserta-catatan" placeholder="Email akun Web Olimp pembeli" value={beri.email} onChange={(e) => setBeri({ ...beri, email: e.target.value })} />
-          <datalist id="daftar-peserta-catatan">
-            {peserta.map((p) => <option key={p.id} value={p.email}>{p.name}</option>)}
-          </datalist>
-          <select className={inputCls} aria-label="Yang dibeli" value={beri.barang} onChange={(e) => setBeri({ ...beri, barang: e.target.value })}>
-            <option value="">Yang dibeli…</option>
-            <option value={`lomba:${lomba.id}`}>Semua catatan {lomba.nama}</option>
-            {notes.map((n) => <option key={n.id} value={`note:${n.id}`}>{n.title}</option>)}
-          </select>
-          <button onClick={beriAkses} disabled={sibuk} className={tombolCls}>Buka akses</button>
-        </div>
-        <ul className="mt-4 divide-y divide-alba-200">
-          {akses.map((a) => {
-            const orang = peserta.find((p) => p.id === a.user);
-            const barang = a.note ? notes.find((n) => n.id === a.note)?.title : `Semua catatan ${a.subject ? namaBidang(a.subject) : lomba.nama}`;
-            const label = `${orang?.email || a.user} - ${barang || ''}`;
+        <ul className="mt-3 space-y-3">
+          {notes.map((n) => {
+            const isi = files.filter((f) => f.note === n.id);
             return (
-              <li key={a.id} className="py-2 flex items-center justify-between gap-3 text-sm text-stone-700">
-                <span className="min-w-0 truncate">{label}</span>
-                <button onClick={() => cabut(a, label)} className={tombolTipis}>Cabut</button>
+              <li key={n.id} className={kartuCls}>
+                <div className="flex flex-wrap items-center gap-2">
+                  <InputJudul nilai={n.title} label="Judul kelompok" onSimpan={(title) => ubahNote(n, { title })} className="!w-auto flex-1 basis-56 font-semibold" />
+                  <select aria-label={`Status ${n.title}`} disabled={sibuk} value={n.status} onChange={(e) => ubahNote(n, { status: e.target.value })} className={`${kecil} !w-36`}>
+                    <option value="DRAFT">Draf</option>
+                    <option value="PUBLISHED">Terbit</option>
+                  </select>
+                  <button type="button" disabled={sibuk} onClick={() => hapusKelompok(n)} className={tombolTipis}>Bubarkan</button>
+                </div>
+                <InputJudul nilai={n.description} label={`Keterangan ${n.title}`} wajib={false} placeholder="Keterangan untuk pembeli (opsional)" onSimpan={(description) => ubahNote(n, { description })} className="mt-2" />
+                {isi.length ? <ul className="mt-2 divide-y divide-alba-200">{isi.map((f) => baris(f))}</ul> : <p className="mt-3 text-sm text-stone-500">Belum ada PDF, jadi tidak tampil ke pembeli.</p>}
               </li>
             );
           })}
         </ul>
-      </div>
+      </section>
+
+      <AksesCatatan lomba={lomba} notes={notes} peserta={peserta} akses={akses} onUbah={muat} />
     </div>
   );
 }
