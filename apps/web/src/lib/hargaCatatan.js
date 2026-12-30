@@ -22,3 +22,15 @@ export function hitungHarga(harga, jumlah) {
   }
   return jumlah > 0 ? termurah[jumlah] : null;
 }
+
+// "Tambah 1 lagi..." saat paket berikutnya masih terjangkau pilihannya.
+export function saranTambah(harga, jumlah, tersedia) {
+  const kini = harga && hitungHarga(harga, jumlah);
+  const berikut = harga?.find((h) => h.min > jumlah);
+  if (!kini || !berikut || berikut.min > tersedia) return '';
+  const selisih = berikut.total - kini.total;
+  const tambah = berikut.min - jumlah;
+  const rp = (n) => `Rp${n.toLocaleString('id-ID')}`;
+  if (selisih <= 0) return `Tambah ${tambah} lagi tanpa bayar lebih: ${berikut.min} catatan ${rp(berikut.total)}`;
+  return `Tambah ${tambah} lagi cukup ${rp(selisih)}: ${berikut.min} catatan ${rp(berikut.total)}`;
+}

@@ -141,6 +141,8 @@ try {
   assert.ok(!JSON.stringify(publik).includes('BOT'), 'token bot bocor ke etalase');
   const uji = await minta('POST', '/api/olimp/catatan-sambungan', { token: admin });
   assert.match(uji.telegram, /terkirim/); assert.match(uji.drive, /siap/);
+  // Seperti server yang sudah tersetel sebelum ada tombol: webhook harus terpasang sendiri.
+  await minta('PATCH', `/api/collections/olimp_note_settings/records/${setelan.id}`, { token: root, body: { telegramWebhookUntuk: '' } });
   masuk.length = 0;
 
   // --- checkout ---
@@ -183,15 +185,21 @@ try {
   await tungguSampai(async () => (await baris()).telegramTerkirim);
   await cron();
   await new Promise((ok) => { setTimeout(ok, 500); });
+  const hook = JSON.parse(masuk.filter((m) => m.url === '/botBOT/setWebhook').pop().isi);
+  assert.match(hook.url, /\/api\/olimp\/catatan-telegram$/);
   const tg = masuk.filter((m) => m.url.startsWith('/botBOT/sendMessage'));
   assert.equal(tg.length, 1, 'notifikasi dobel');
   const isiTg = JSON.parse(tg[0].isi);
   assert.equal(isiTg.chat_id, '-100');
+  assert.deepEqual(isiTg.reply_markup.inline_keyboard[0].map((t) => t.callback_data), [`ctt:terima:${o1.id}`, `ctt:tolak:${o1.id}`]);
   for (const t of ['Budi &amp; Anak', 'FK Unair', '081234567890', 'budi@gmail.com', 'Lomba aorta', 'CTT-0001', '(paket 3 + 1)', 'drive.google.com/file/d/F1']) assert.ok(isiTg.text.includes(t), t);
   assert.ok(masuk.find((m) => m.url.startsWith('/upload') && m.isi.includes(gambar)), 'bukti rusak saat diunggah ke Drive');
 
   // --- terima, lalu unduh ---
   await minta('POST', `/api/olimp/catatan-pesanan/${o1.id}/proses`, { token: admin, body: { aksi: 'terima' } });
+  const suntingan = () => JSON.parse(masuk.filter((m) => m.url === '/botBOT/editMessageText').pop().isi);
+  assert.deepEqual(suntingan().reply_markup.inline_keyboard, [], 'tombol masih ada setelah diterima di dashboard');
+  assert.match(suntingan().text, /DITERIMA.*oleh Super/);
   await minta('POST', `/api/olimp/catatan-pesanan/${o1.id}/proses`, { token: admin, body: { aksi: 'terima' }, status: 400 });
   await minta('PATCH', `/api/collections/olimp_users/records/${budi.record.id}`, { token: budi.token, body: { name: 'Nama Palsu' } });
   const pdf = await minta('GET', `/api/olimp/catatan-unduh/${berkas[0][0]}`, { token: budi.token });
@@ -200,7 +208,7 @@ try {
   assert.match(jawaban.getSubject(), /Budi & Anak/);
   assert.deepEqual((await minta('GET', '/api/olimp/catatan-pesanan', { token: budi.token })).orders[0].items.map((x) => x.files.length), [3, 1, 1, 1]);
   assert.equal(hasil.getPageCount(), 3);
-  assert.match(hasil.getSubject(), /Budi & Anak - budi@gmail\.com - CTT-0001/);
+  assert.equal(hasil.getSubject(), 'Budi & Anak - budi@gmail.com - CTT-0001');
   if (process.env.SIMPAN_PDF) (await import('node:fs')).writeFileSync(process.env.SIMPAN_PDF, pdf);
 
   // --- pembeli kedua: nomor urut naik, tidak bisa membuka punya orang, ditolak ---
@@ -218,10 +226,49 @@ try {
   await minta('POST', `/api/olimp/catatan-pesanan/${o3.id}/proses`, { token: admin, body: { aksi: 'terima' } });
   await minta('GET', `/api/olimp/catatan-unduh/${berkas[0][0]}`, { token: ani.token });
 
+  // --- tombol Telegram ---
+  const tekan = async (isi, { rahasia = hook.secret_token, chat = -100 } = {}) => {
+    masuk.length = 0;
+    const r = await fetch(`${URL_PB}/api/olimp/catatan-telegram`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Telegram-Bot-Api-Secret-Token': rahasia }, body: JSON.stringify({ callback_query: { id: 'q', data: isi, from: { id: 7, first_name: 'Rina' }, message: { message_id: 1, chat: { id: chat } } } }) });
+    assert.equal(r.status, 200);
+    const j = masuk.find((m) => m.url.endsWith('/answerCallbackQuery'));
+    return j ? JSON.parse(j.isi).text : null;
+  };
+  const cici = await pesan({ catatan: catatan.slice(0, 2), email: 'cici@gmail.com', nama: 'Cici' });
+  const status = async (id) => (await minta('GET', `/api/collections/olimp_note_orders/records/${id}`, { token: admin })).status;
+  assert.equal(await tekan(`ctt:terima:${cici.id}`, { rahasia: 'salah' }), null);
+  assert.match(await tekan(`ctt:terima:${cici.id}`, { chat: -999 }), /tidak terdaftar/);
+  assert.equal(await status(cici.id), 'menunggu');
+  await tekan(`ctt:tolak:${cici.id}`);
+  assert.equal(await status(cici.id), 'menunggu', 'menolak harus memilih alasan dulu');
+  assert.match(await tekan(`ctt:terima:${cici.id}`), /diterima/);
+  assert.equal(await status(cici.id), 'diterima');
+  assert.match(await tekan(`ctt:alasan:${cici.id}:0`), /sudah diterima oleh Rina/);
+  const tCici = (await login('cici@gmail.com')).token;
+  await minta('GET', `/api/olimp/catatan-unduh/${berkas[1][0]}`, { token: tCici });
+  const dedi = await pesan({ catatan: [catatan[0]], email: 'dedi@gmail.com', nama: 'Dedi' });
+  await tekan(`ctt:alasan:${dedi.id}:1`);
+  assert.equal((await minta('GET', '/api/olimp/catatan-pesanan', { token: (await login('dedi@gmail.com')).token })).orders[0].alasan, 'Nominal transfer tidak sesuai');
+
+  // --- ubah pilihan pesanan ---
+  const ubah = (id, isi, opt = { token: admin }) => minta('POST', `/api/olimp/catatan-pesanan/${id}/ubah`, { ...opt, body: { catatan: isi } });
+  await ubah(cici.id, [catatan[2]], { token: tCici, status: 403 });
+  await ubah(cici.id, [catatanLain], { token: admin, status: 400 }); // lomba lain
+  await ubah(dedi.id, [catatan[1]], { token: admin, status: 400 }); // sudah ditolak
+  await ubah(cici.id, [catatan[0], catatan[2]]);
+  await minta('GET', `/api/olimp/catatan-unduh/${berkas[1][0]}`, { token: tCici, status: 403 });
+  await minta('GET', `/api/olimp/catatan-unduh/${berkas[2][0]}`, { token: tCici });
+  let isiCici = await minta('GET', `/api/collections/olimp_note_orders/records/${cici.id}`, { token: admin });
+  assert.deepEqual([isiCici.total, isiCici.totalAwal], [50000, 0]);
+  await ubah(cici.id, catatan.slice(0, 3));
+  isiCici = await minta('GET', `/api/collections/olimp_note_orders/records/${cici.id}`, { token: admin });
+  assert.deepEqual([isiCici.total, isiCici.totalAwal, isiCici.jumlah, isiCici.rincianHarga], [60000, 50000, 3, '3']);
+  assert.ok(!('telegramWebhookSecret' in (await minta('GET', '/api/collections/olimp_note_settings/records', { token: admin })).items[0]), 'rahasia webhook bocor');
+
   // --- lomba kedua: harga dan aksesnya sendiri ---
   await minta('GET', `/api/olimp/catatan-unduh/${kelompokLain.pdf[0]}`, { token: budi.token, status: 403 });
   const o4 = await pesan({ lomba: 'next', catatan: [catatanLain] }, { token: budi.token });
-  assert.deepEqual([o4.total, o4.lomba.slug, o4.nomor], [40000, 'next', 'CTT-0004']);
+  assert.deepEqual([o4.total, o4.lomba.slug, o4.nomor], [40000, 'next', 'CTT-0006']);
   // Akses satu lomba penuh tidak ikut membuka lomba lain.
   await minta('POST', '/api/collections/olimp_note_access/records', { token: admin, body: { user: ani.record.id, lomba: lomba.aorta } });
   await minta('GET', `/api/olimp/catatan-unduh/${berkas[3][0]}`, { token: ani.token });

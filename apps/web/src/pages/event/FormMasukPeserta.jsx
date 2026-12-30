@@ -63,6 +63,8 @@ export default function FormMasukPeserta({
             <input
               type="text"
               required
+              name="email"
+              autoComplete="username"
               autoCapitalize="none"
               autoCorrect="off"
               value={identity}
@@ -75,6 +77,8 @@ export default function FormMasukPeserta({
             <label className="mb-1.5 block text-[13px] font-semibold text-stone-700">Password</label>
             <input
               type="password"
+              name="password"
+              autoComplete="current-password"
               required
               value={password}
               onChange={(ev) => setPassword(ev.target.value)}

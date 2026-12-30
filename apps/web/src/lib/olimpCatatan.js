@@ -1,6 +1,6 @@
 // Catatan Web Olimp: panggilan ke server, unduhan, dan pembaca sampul PDF.
 
-export { hitungHarga } from '@/lib/hargaCatatan';
+export { hitungHarga, saranTambah } from '@/lib/hargaCatatan';
 export { rupiah } from '@/lib/les';
 
 // "Catatan 2" sebelum "Catatan 10".

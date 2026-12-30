@@ -3,6 +3,7 @@ import { motion } from 'framer-motion';
 import { Link } from 'react-router-dom';
 import { ArrowRight, Award, BookOpenCheck, CalendarClock, Globe2, LayoutList, MessageCircle, Sparkles, Target, Trophy, Users } from 'lucide-react';
 import LandingLayout, { WA_CP, fadeUp } from './LandingLayout';
+import PengumumanCatatan from './PengumumanCatatan';
 import pb from '@/lib/pocketbaseClient';
 import { OLYMPIADS } from '@/data/olympiads';
 
@@ -73,6 +74,8 @@ export default function OlympiadProgramPage() {
           </p>
         </motion.div>
       </section>
+
+      <PengumumanCatatan />
 
       {/* Web Olimp + pendaftarannya. Ditaruh DI ATAS tabel jadwal lomba:
           itu yang paling ingin ditindaklanjuti pengunjung, sedangkan tabelnya
