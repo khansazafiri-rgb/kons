@@ -22,7 +22,7 @@ export function OlimpLogo({ light = false }) {
       <span className={`w-8 h-8 rounded-lg flex items-center justify-center shadow-sm ${light ? 'bg-gold-400 text-maroon-900' : 'bg-maroon-600 text-gold-200'}`}>
         <Medal size={17} />
       </span>
-      <span className="text-base font-display font-semibold tracking-tight whitespace-nowrap">
+      <span className="text-base font-display font-semibold tracking-tight">
         <span className={light ? 'text-alba-50' : 'text-maroon-600'}>Web</span>{' '}
         <span className={light ? 'text-gold-200' : 'text-stone-800'}>Olimp</span>
       </span>
@@ -32,7 +32,6 @@ export function OlimpLogo({ light = false }) {
 
 const navItems = [
   { to: '/olimp', label: 'Paket Soal', end: true },
-  { to: '/olimp/catatan', label: 'Catatan' },
   { to: '/olimp/jadwal', label: 'Jadwal Lomba' },
   { to: '/olimp/peringkat', label: 'Peringkat' },
   { to: '/olimp/progres', label: 'Progres Saya' },
@@ -55,7 +54,7 @@ export default function OlimpShell({ children, wide = false }) {
   };
 
   const linkCls = ({ isActive }) =>
-    `relative px-2.5 py-1.5 rounded-full transition-colors whitespace-nowrap ${
+    `relative px-3 py-1.5 rounded-full transition-colors whitespace-nowrap ${
       isActive ? 'bg-maroon-600 text-alba-50 shadow-sm' : 'text-stone-600 hover:text-maroon-600 hover:bg-maroon-50'
     }`;
 
@@ -68,7 +67,7 @@ export default function OlimpShell({ children, wide = false }) {
             PCV biasa, tanpa harus mengganti seluruh palet. */}
         <div className="h-1 bg-gradient-to-r from-maroon-600 via-gold-400 to-maroon-600" />
         <div className="max-w-6xl mx-auto flex items-center justify-between px-6 py-3">
-          <div className="flex items-center gap-5">
+          <div className="flex items-center gap-8">
             <Link to="/olimp" aria-label="Beranda Web Olimp">
               <OlimpLogo />
             </Link>
@@ -102,7 +101,7 @@ export default function OlimpShell({ children, wide = false }) {
                 title="Kembali ke Dashboard Admin PCV"
                 className="hidden sm:inline-flex items-center gap-1.5 text-xs font-semibold rounded-full border border-alba-300 text-stone-600 px-3.5 py-2 hover:border-maroon-300 hover:text-maroon-600 hover:bg-maroon-50 transition-colors"
               >
-                <ArrowLeft size={13} /> <span className="sr-only">Dashboard PCV</span>
+                <ArrowLeft size={13} /> Dashboard PCV
               </Link>
             )}
             <button
@@ -112,12 +111,7 @@ export default function OlimpShell({ children, wide = false }) {
             >
               {dark ? <Sun size={14} /> : <Moon size={14} />}
             </button>
-            {!kind && (
-              <Link to="/olimp/masuk" className="text-xs font-semibold rounded-full bg-maroon-600 text-alba-50 px-4 py-2 hover:bg-maroon-700 transition-colors">
-                Masuk
-              </Link>
-            )}
-            {kind && <Link
+            <Link
               to={isAdmin ? '/profile' : '/olimp/akun'}
               className="flex items-center gap-2.5 rounded-full border border-alba-200 bg-alba-100/60 pl-1.5 pr-4 py-1.5 hover:border-maroon-200 hover:bg-maroon-50 transition-colors"
             >
@@ -130,15 +124,15 @@ export default function OlimpShell({ children, wide = false }) {
                   {isAdmin ? 'admin pcv' : 'peserta olimp'}
                 </span>
               </span>
-            </Link>}
-            {kind && <button
+            </Link>
+            <button
               onClick={keluar}
               title={isAdmin ? 'Kembali ke web PCV' : 'Keluar'}
               className="flex items-center gap-1.5 text-xs font-semibold rounded-full border border-alba-300 text-stone-600 px-3.5 py-2 hover:border-maroon-300 hover:text-maroon-600 hover:bg-maroon-50 transition-colors"
             >
               <LogOut size={13} />
-              <span className="hidden sm:inline whitespace-nowrap">{isAdmin ? 'Ke PCV' : 'Keluar'}</span>
-            </button>}
+              <span className="hidden sm:inline">{isAdmin ? 'Ke PCV' : 'Keluar'}</span>
+            </button>
           </div>
         </div>
         <nav className="md:hidden flex items-center gap-1 overflow-x-auto px-4 pb-2.5 text-xs font-semibold">
@@ -212,12 +206,9 @@ export function OlimpGate({ children }) {
               <Link to="/olimp/daftar" className={tombolKedua}>Daftar Program Olimp</Link>
             </>
           ) : (
-            <>
-              <Link to="/olimp/catatan" className={tombolUtama}>Buka Catatan</Link>
-              <Link to="/olympiad-program" className={tombolKedua}>
-                <ArrowLeft size={14} /> Halaman Program Olimpiade
-              </Link>
-            </>
+            <Link to="/olympiad-program" className={tombolKedua}>
+              <ArrowLeft size={14} /> Halaman Program Olimpiade
+            </Link>
           )
         }
       />

@@ -1,65 +1,60 @@
-// Catatan Web Olimp: panggilan ke server dan pemecah PDF jadi gambar.
+// Catatan Web Olimp: panggilan ke server, unduhan, dan pembaca sampul PDF.
+
+export { hitungTotal } from '@/lib/hargaCatatan';
+export { rupiah } from '@/lib/les';
 
 export const ambilKatalog = (klien) => klien.send('/api/olimp/catatan-katalog', { method: 'GET' });
+export const ambilPesanan = (klien) => klien.send('/api/olimp/catatan-pesanan', { method: 'GET' }).then((r) => r.orders);
+export const kirimPesanan = (klien, body) => klien.send('/api/olimp/catatan-pesan', { method: 'POST', body });
 
-export const ambilCatatan = (klien, id) => klien.send(`/api/olimp/catatan/${id}`, { method: 'GET' });
-
-// Gambar halaman tidak punya tautan publik - diambil dengan token login.
-export async function ambilHalaman(klien, id, signal) {
-  const res = await fetch(klien.buildURL(`/api/olimp/catatan-halaman/${id}`), {
-    headers: { Authorization: klien.authStore.token },
-    signal,
-  });
-  if (!res.ok) throw new Error('Halaman gagal dimuat.');
-  return res.blob();
-}
-
-const keBlob = (canvas) =>
-  new Promise((resolve, reject) => {
-    canvas.toBlob((b) => (b ? resolve(b) : reject(new Error('Gagal membuat gambar.'))), 'image/jpeg', 0.85);
-  });
-
-const kanvas = (lebar, tinggi) => {
-  const c = document.createElement('canvas');
-  c.width = Math.round(lebar);
-  c.height = Math.round(tinggi);
-  const ctx = c.getContext('2d');
-  // JPEG tidak punya transparansi: tanpa latar putih, halaman jadi hitam.
-  ctx.fillStyle = '#fff';
-  ctx.fillRect(0, 0, c.width, c.height);
-  return c;
+export const STATUS_PESANAN = {
+  menunggu: { teks: 'Menunggu konfirmasi', cls: 'bg-gold-100 border-gold-200 text-gold-600' },
+  diterima: { teks: 'Diterima', cls: 'bg-emerald-50 border-emerald-200 text-emerald-700' },
+  ditolak: { teks: 'Ditolak', cls: 'bg-red-50 border-red-200 text-red-700' },
 };
 
-// Pecah PDF menjadi satu gambar per halaman, di browser admin.
-// pdf.js dimuat hanya saat dibutuhkan supaya peserta tidak ikut mengunduhnya.
-export async function pecahPdf(file, onHalaman) {
+// PDF tidak punya tautan publik: diambil dengan token login, dan sudah
+// bertanda air dari server.
+export async function unduhCatatan(klien, id, judul) {
+  const res = await fetch(klien.buildURL(`/api/olimp/catatan-unduh/${id}`), {
+    headers: { Authorization: klien.authStore.token },
+  });
+  if (!res.ok) {
+    const isi = await res.json().catch(() => null);
+    throw new Error(isi?.message || 'PDF gagal diunduh. Coba lagi.');
+  }
+  const url = URL.createObjectURL(await res.blob());
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `${judul.replace(/[\\/:*?"<>|]+/g, ' ').trim() || 'catatan'}.pdf`;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 60000);
+}
+
+// Jumlah halaman dan gambar sampul dari halaman pertama, di browser admin.
+// pdf.js dimuat hanya saat dibutuhkan supaya pembeli tidak ikut mengunduhnya.
+export async function bacaPdf(file) {
   const pdfjs = await import('pdfjs-dist/legacy/build/pdf.mjs');
   // eslint-disable-next-line import/no-unresolved -- akhiran ?url milik Vite
   const worker = await import('pdfjs-dist/legacy/build/pdf.worker.min.mjs?url');
   pdfjs.GlobalWorkerOptions.workerSrc = worker.default;
 
   const tugas = pdfjs.getDocument({ data: new Uint8Array(await file.arrayBuffer()) });
-  const doc = await tugas.promise;
   try {
-    for (let i = 1; i <= doc.numPages; i += 1) {
-      const page = await doc.getPage(i);
-      const asli = page.getViewport({ scale: 1 });
-      // Sisi terpanjang 1600px: tajam di laptop, masih ringan di HP.
-      const viewport = page.getViewport({ scale: 1600 / Math.max(asli.width, asli.height) });
-      const c = kanvas(viewport.width, viewport.height);
-      await page.render({ canvasContext: c.getContext('2d'), viewport }).promise;
-      await onHalaman(await keBlob(c), i, doc.numPages);
-    }
+    const doc = await tugas.promise;
+    const page = await doc.getPage(1);
+    const viewport = page.getViewport({ scale: 480 / page.getViewport({ scale: 1 }).width });
+    const c = document.createElement('canvas');
+    c.width = Math.round(viewport.width);
+    c.height = Math.round(viewport.height);
+    await page.render({ canvasContext: c.getContext('2d'), viewport }).promise;
+    const sampul = await new Promise((resolve, reject) => {
+      c.toBlob((b) => (b ? resolve(b) : reject(new Error('Gagal membuat sampul.'))), 'image/jpeg', 0.85);
+    });
+    return { halaman: doc.numPages, sampul };
   } finally {
     await tugas.destroy();
   }
-}
-
-// Sampul kecil dari halaman pertama.
-export async function buatSampul(blob) {
-  const img = await createImageBitmap(blob);
-  const c = kanvas(480, (img.height / img.width) * 480);
-  c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
-  img.close();
-  return keBlob(c);
 }

@@ -47,30 +47,48 @@ dan hitungan sisa hari langganan di kanan atas.
 
 ---
 
-## Catatan (dijual satuan atau per bidang)
+## Catatan (PDF bertanda air)
 
-Dibaca di `/olimp/catatan`, di browser biasa (tidak perlu SEB). Latihan soal
-dari catatan belum ada.
+Halaman publik di luar Web Olimp, seperti Event & Lomba: menu, kerangka, dan form
+masuknya sendiri. Hanya akunnya (`olimp_users`) yang sama. Akun yang dibuat di sini
+berstatus `catatan`: tidak masuk antrean ACC dan ditolak di `/olimp/masuk`.
 
-Alur admin (Dashboard Olimp -> tab **Catatan**, super admin):
+Alur pembeli:
 
-1. **Catatan Baru**: judul, bidang, harga, lalu unggah PDF (PPT disimpan dulu
-   sebagai PDF). Browser admin memecahnya jadi gambar per halaman; PDF aslinya
-   tidak disimpan di server.
-2. Isi **Harga paket per bidang** kalau mau dijual paketan.
-3. Pembeli membuat akun (`/olimp/daftar?untuk=catatan`) dan membayar lewat admin.
-4. **Buka akses pembeli**: email + catatan atau paket bidang. Tidak perlu ACC
-   peserta, dan tidak membuka bank soal.
+1. `/catatan`: mencentang catatan; total mengikuti paket harga.
+2. `/catatan/beli`: data diri, rekening, bukti transfer. Pembeli baru
+   sekaligus dibuatkan akun `olimp_users` (status `catatan`).
+3. WhatsApp admin terbuka dengan pesan berisi nomor order dan link pesanan.
+4. Setelah admin menerima: unduh PDF dari `/catatan` atau halaman pesanan.
+
+Alur admin (Dashboard Olimp -> tab **Catatan**, super admin): **Pesanan** (bukti
+transfer, terima/tolak), **Katalog PDF** (unggah, terbit, buka akses tanpa
+pesanan), **Harga & pengaturan** (paket harga, rekening, WhatsApp, Telegram, Drive).
+
+Harga: tiap paket diisi harga totalnya. Jumlah di antara dua paket memakai harga
+per catatan dari paket di bawahnya (beli 2 = harga paket 1, beli 4 = harga paket 3),
+dibulatkan ke Rp100. Hitungannya ada di dua tempat dan diuji supaya sama:
+`pb_hooks/olimp-catatan-lib.js` (yang berlaku) dan `web/src/lib/hargaCatatan.js` (tampilan).
 
 | Berkas | Isi |
 |---|---|
-| `pb_migrations/1789200000_olimp_catatan.js` | `olimp_notes`, `olimp_note_pages`, `olimp_note_access`, harga paket per bidang |
-| `pb_hooks/olimp-catatan.pb.js` + `olimp-catatan-lib.js` | Etalase dan pengiriman halaman hanya ke yang berhak |
-| `web/src/pages/olimp/OlimpCatatan*.jsx` | Etalase dan pembaca (nama pembaca tercetak samar di tiap halaman) |
-| `web/src/pages/olimp/admin/CatatanOlimp.jsx` | Unggah, harga, akses |
+| `pb_migrations/1789200000_olimp_catatan.js`, `1789400000_olimp_catatan_pesanan.js` | `olimp_notes`, `olimp_note_access`, `olimp_note_orders`, `olimp_note_settings` |
+| `pb_hooks/olimp-catatan.pb.js` + `olimp-catatan-lib.js` | Etalase, checkout, terima/tolak, unduh, notifikasi |
+| `pocketbase/tools/cap-pdf.mjs` | Mencap nama dan email di setiap halaman (Node + pdf-lib) |
+| `web/src/pages/catatan/*.jsx` | Etalase, masuk, checkout, halaman pesanan |
+| `web/src/pages/olimp/admin/{CatatanOlimp,PesananCatatan,PengaturanCatatan}.jsx` | Dashboard |
+| `pocketbase/test/olimp-catatan.test.mjs` | Uji seluruh alur dengan Telegram/Google tiruan |
 
-Batasnya: tidak ada tombol unduh, tetapi tangkapan layar tidak bisa dicegah, dan
-pembeli yang paham teknis bisa menyimpan gambar halaman yang memang haknya.
+Telegram dan Drive memakai pengirim modul peminjaman (`rental-integrasi.js`) dan
+akun Google yang sama. Dikirim cron tiap menit; yang gagal dicoba lagi sampai 3 hari
+dan sebabnya tampil di kartu pesanan. Kalau Drive gagal lebih dari 3 menit, Telegram
+tetap dikirim dengan link dashboard.
+
+Server butuh `node` di PATH milik service PocketBase. Kalau tidak ada di sana, isi
+`PCV_NODE_BIN` di `pocketbase.env` dengan alamat lengkapnya.
+
+Batasnya: watermark adalah lapisan teks di atas PDF, jadi orang yang paham alat
+penyunting PDF bisa menghapusnya.
 
 ## Peta berkas
 

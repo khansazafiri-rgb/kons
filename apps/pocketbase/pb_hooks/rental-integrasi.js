@@ -26,6 +26,7 @@ const SH = require(`${__hooks}/rental-shared.js`);
 // Alamat layanan luar. Bisa dialihkan lewat variabel lingkungan HANYA untuk
 // uji lokal dengan server tiruan; di produksi variabel ini tidak diisi.
 const URL_TOKEN_GOOGLE = $os.getenv("PCV_UJI_GOOGLE_TOKEN") || "https://oauth2.googleapis.com/token";
+const URL_API_GOOGLE = $os.getenv("PCV_UJI_GOOGLE_API") || "https://www.googleapis.com";
 const URL_TELEGRAM = $os.getenv("PCV_UJI_TELEGRAM") || "https://api.telegram.org";
 
 // ---------------------------------------------------------------------------
@@ -411,7 +412,7 @@ function driveFolderBooking(s, kode) {
     " and trashed = false";
 
   const cari = google(s, {
-    url: "https://www.googleapis.com/drive/v3/files?supportsAllDrives=true&includeItemsFromAllDrives=true&fields=files(id)&q=" +
+    url: URL_API_GOOGLE + "/drive/v3/files?supportsAllDrives=true&includeItemsFromAllDrives=true&fields=files(id)&q=" +
       encodeURIComponent(q),
   });
   if (cari.ok && cari.json && cari.json.files && cari.json.files.length) {
@@ -419,7 +420,7 @@ function driveFolderBooking(s, kode) {
   }
 
   const buat = google(s, {
-    url: "https://www.googleapis.com/drive/v3/files?supportsAllDrives=true&fields=id",
+    url: URL_API_GOOGLE + "/drive/v3/files?supportsAllDrives=true&fields=id",
     method: "POST",
     body: JSON.stringify({ name: String(kode), mimeType: "application/vnd.google-apps.folder", parents: [induk] }),
   });
@@ -437,35 +438,34 @@ function driveUnggah(s, kode, namaBerkas, mime, isiBytes) {
   const batas = "pcvrental" + $security.randomString(16);
   const meta = JSON.stringify({ name: namaBerkas, parents: [folder.folderId] });
 
-  let isiTeks = "";
+  // $http.send mengirim string sebagai UTF-8: setiap byte >= 0x80 menjadi dua
+  // byte dan gambarnya rusak. Karena itu isinya dirangkai sebagai array byte,
+  // lalu dilewatkan berkas sementara untuk mendapat []byte asli Go (array JS
+  // biasa dikirim kosong).
+  let body;
+  const sementara = $os.tempDir() + "/drive-" + $security.randomString(20);
   try {
-    // $http.send menerima body berupa string. Byte biner diubah jadi
-    // binary-string per karakter; `toString` bawaan JSVM menafsirkannya
-    // sebagai UTF-8 dan akan merusak berkas JPEG.
-    const arr = isiBytes;
-    const potongan = [];
-    for (let i = 0; i < arr.length; i += 8192) {
-      let bagian = "";
-      const batasAkhir = Math.min(i + 8192, arr.length);
-      for (let j = i; j < batasAkhir; j++) bagian += String.fromCharCode(arr[j] & 0xff);
-      potongan.push(bagian);
-    }
-    isiTeks = potongan.join("");
+    const rangkai = [];
+    const tambah = (b) => { for (let i = 0; i < b.length; i++) rangkai.push(b[i]); };
+    tambah(toBytes(
+      "--" + batas + "\r\n" +
+      "Content-Type: application/json; charset=UTF-8\r\n\r\n" +
+      meta + "\r\n" +
+      "--" + batas + "\r\n" +
+      "Content-Type: " + (mime || "application/octet-stream") + "\r\n\r\n",
+    ));
+    tambah(isiBytes);
+    tambah(toBytes("\r\n--" + batas + "--"));
+    $os.writeFile(sementara, rangkai, 0o600);
+    body = $os.readFile(sementara);
   } catch (err) {
     return { ok: false, error: "Berkas tidak terbaca: " + err };
+  } finally {
+    try { $os.remove(sementara); } catch (_) { /* belum sempat dibuat */ }
   }
 
-  const body =
-    "--" + batas + "\r\n" +
-    "Content-Type: application/json; charset=UTF-8\r\n\r\n" +
-    meta + "\r\n" +
-    "--" + batas + "\r\n" +
-    "Content-Type: " + (mime || "application/octet-stream") + "\r\n\r\n" +
-    isiTeks + "\r\n" +
-    "--" + batas + "--";
-
   const res = google(s, {
-    url: "https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&supportsAllDrives=true&fields=id,webViewLink",
+    url: URL_API_GOOGLE + "/upload/drive/v3/files?uploadType=multipart&supportsAllDrives=true&fields=id,webViewLink",
     method: "POST",
     raw: true,
     headers: { "Content-Type": "multipart/related; boundary=" + batas },
@@ -674,6 +674,7 @@ function siarkan(s, teks, opsi) {
 
 module.exports = {
   TAB: TAB,
+  URL_API_GOOGLE: URL_API_GOOGLE,
   googleSiap: googleSiap,
   googleToken: googleToken,
   google: google,

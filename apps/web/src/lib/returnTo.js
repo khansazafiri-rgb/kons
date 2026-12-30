@@ -23,7 +23,7 @@ export const PARAM = 'return_to';
 // membuat /login?return_to=/signup, jadi login berhasil tapi mendarat di Sign
 // Up lagi). Alamat seperti itu juga bisa sudah tersimpan di riwayat atau
 // bookmark peramban, jadi dicek di SINI (saat dibaca), bukan hanya saat dibuat.
-const HALAMAN_MASUK = /^\/(login|signup|daftar-pengajar|daftar-admin|olimp\/masuk|olimp\/daftar|olimp\/keluar|peminjaman\/admin\/masuk)(?:[/?#]|$)|^\/acc\//i;
+const HALAMAN_MASUK = /^\/(login|signup|daftar-pengajar|daftar-admin|olimp\/masuk|olimp\/daftar|olimp\/keluar|catatan\/masuk|peminjaman\/admin\/masuk)(?:[/?#]|$)|^\/acc\//i;
 
 // Alamat internal yang sah: dimulai dengan satu garis miring, dan bukan
 // "//host" (yang oleh peramban dibaca sebagai alamat ke domain lain).

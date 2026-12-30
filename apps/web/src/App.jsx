@@ -47,12 +47,14 @@ const OlimpLogin = lazy(() => import('./pages/olimp/OlimpLogin'));
 const OlimpSignup = lazy(() => import('./pages/olimp/OlimpSignup'));
 const OlimpAkun = lazy(() => import('./pages/olimp/OlimpAkun'));
 const OlimpKeluar = lazy(() => import('./pages/olimp/OlimpKeluar'));
-const OlimpCatatan = lazy(() => import('./pages/olimp/OlimpCatatan'));
-const OlimpCatatanBaca = lazy(() => import('./pages/olimp/OlimpCatatanBaca'));
 
 // Event/Lomba - halaman publik lomba berkala. Ikut dimuat terpisah (lazy)
 // dengan alasan yang sama seperti Web Olimp: siswa yang cuma mau mengerjakan
 // latihan tidak perlu ikut mengunduh layar ujian lomba beserta timernya.
+const Catatan = lazy(() => import('./pages/catatan/Catatan'));
+const CatatanMasuk = lazy(() => import('./pages/catatan/CatatanMasuk'));
+const CatatanBeli = lazy(() => import('./pages/catatan/CatatanBeli'));
+const CatatanPesanan = lazy(() => import('./pages/catatan/CatatanPesanan'));
 const EventList = lazy(() => import('./pages/event/EventList'));
 const EventDetail = lazy(() => import('./pages/event/EventDetail'));
 const EventDaftar = lazy(() => import('./pages/event/EventDaftar'));
@@ -253,9 +255,7 @@ function App() {
              aplikasinya menutup diri. Tidak dijaga apa pun: pada saat itu
              sesinya memang sudah selesai. */}
          <Route path="/olimp/keluar" element={<OlimpFallback><OlimpKeluar /></OlimpFallback>} />
-         <Route path="/olimp/catatan" element={<OlimpFallback><OlimpCatatan /></OlimpFallback>} />
-        <Route path="/olimp/catatan/:noteId" element={<OlimpFallback><OlimpCatatanBaca /></OlimpFallback>} />
-        <Route path="/olimp/paket/:packageId" element={<OlimpFallback><OlimpBlueprint /></OlimpFallback>} />
+         <Route path="/olimp/paket/:packageId" element={<OlimpFallback><OlimpBlueprint /></OlimpFallback>} />
          <Route path="/olimp/kuis/:packageId" element={<OlimpFallback><OlimpQuiz /></OlimpFallback>} />
          <Route path="/olimp/hasil/:attemptId" element={<OlimpFallback><OlimpResult /></OlimpFallback>} />
          <Route path="/olimp/peringkat" element={<OlimpFallback><OlimpLeaderboard /></OlimpFallback>} />
@@ -274,6 +274,10 @@ function App() {
          {/* Pusat Ujian: tempat mendaratnya SEMUA berkas .seb lomba.
              Sengaja di akar dan sependek mungkin - kalau berkasnya bermasalah,
              alamat ini yang harus bisa diketik ulang peserta dari ingatan. */}
+         <Route path="/catatan" element={<OlimpFallback><Catatan /></OlimpFallback>} />
+         <Route path="/catatan/masuk" element={<OlimpFallback><CatatanMasuk /></OlimpFallback>} />
+         <Route path="/catatan/beli" element={<OlimpFallback><CatatanBeli /></OlimpFallback>} />
+         <Route path="/catatan/pesanan/:orderId" element={<OlimpFallback><CatatanPesanan /></OlimpFallback>} />
          <Route path="/ujian" element={<OlimpFallback><PusatUjian /></OlimpFallback>} />
          <Route path="/event" element={<OlimpFallback><EventList /></OlimpFallback>} />
          <Route path="/event/:slug" element={<OlimpFallback><EventDetail /></OlimpFallback>} />

@@ -29,12 +29,15 @@ const STATUS = {
   // Akun yang dibuat dari halaman daftar lomba (mode Google Form). Bisa login
   // untuk ikut lomba, tapi tidak membuka bank soal Web Olimp. Pendaftaran
   // lombanya dikonfirmasi di Event & Lomba -> Peserta, bukan di sini.
+  // Akun yang dibuat saat memesan di /catatan. Diurus di tab Catatan, bukan di sini.
+  catatan: { teks: 'Akun catatan', cls: 'bg-maroon-50 text-maroon-600 border-maroon-200' },
   lomba: { teks: 'Akun lomba', cls: 'bg-sky-50 text-sky-700 border-sky-200' },
 };
 const SARINGAN = [
   { key: 'pending', label: 'Menunggu ACC' },
   { key: 'active', label: 'Aktif' },
   { key: 'lomba', label: 'Akun lomba' },
+  { key: 'catatan', label: 'Akun catatan' },
   { key: '', label: 'Semua' },
 ];
 
@@ -54,8 +57,8 @@ export default function PesertaOlimp() {
 
   const muat = () => {
     // Terpisah dari muatan utama: daftar peserta tetap tampil walau ini gagal.
-    pb.collection('olimp_note_access').getFullList({ fields: 'user' })
-      .then((a) => setPembeliCatatan(new Set(a.map((x) => x.user))))
+    Promise.all(['olimp_note_access', 'olimp_note_orders'].map((c) => pb.collection(c).getFullList({ fields: 'user' })))
+      .then((a) => setPembeliCatatan(new Set(a.flat().map((x) => x.user))))
       .catch(() => {});
     Promise.all([
       pb.collection('olimp_users').getFullList({ sort: '-created' }),
@@ -235,7 +238,7 @@ export default function PesertaOlimp() {
                     <span className={`shrink-0 rounded-full border text-[10px] font-bold uppercase tracking-wider px-2.5 py-0.5 ${st.cls}`}>
                       {st.teks}
                     </span>
-                    {pembeliCatatan.has(u.id) && (
+                    {u.status !== 'catatan' && pembeliCatatan.has(u.id) && (
                       <span title="Aksesnya diatur di tab Catatan. Tidak perlu ACC kalau tidak berlangganan soal." className="shrink-0 rounded-full border border-maroon-200 bg-maroon-50 text-maroon-600 text-[10px] font-bold uppercase tracking-wider px-2.5 py-0.5">
                         Pembeli catatan
                       </span>
@@ -283,11 +286,11 @@ export default function PesertaOlimp() {
                     Nonaktifkan
                   </button>
                 )}
-                {u.status === 'lomba' && (
+                {(u.status === 'lomba' || u.status === 'catatan') && (
                   <button
                     onClick={() => acc(u)}
                     disabled={sibuk === u.id}
-                    title="Buka akses bank soal Web Olimp untuk akun lomba ini"
+                    title="Buka akses bank soal Web Olimp untuk akun ini"
                     className="shrink-0 rounded-lg border border-emerald-300 text-emerald-700 text-xs font-semibold px-3.5 py-2 hover:bg-emerald-50 disabled:opacity-50 transition-colors"
                   >
                     Aktifkan Web Olimp
