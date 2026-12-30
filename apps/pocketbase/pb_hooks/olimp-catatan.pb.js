@@ -2,7 +2,8 @@
 
 // CATATAN WEB OLIMP
 //
-//   GET  /api/olimp/catatan-katalog               etalase + harga (publik)
+//   GET  /api/olimp/catatan-lomba                 daftar lomba (publik)
+//   GET  /api/olimp/catatan-katalog?lomba=<slug>  etalase + harga satu lomba (publik)
 //   POST /api/olimp/catatan-pesan                 checkout (multipart), sekaligus membuat akun
 //   GET  /api/olimp/catatan-pesanan               pesanan milik akun ini
 //   POST /api/olimp/catatan-pesanan/{id}/proses   terima atau tolak (super admin)
@@ -10,10 +11,30 @@
 //   GET  /api/olimp/catatan-sambungan             status Telegram & Drive (super admin)
 //   POST /api/olimp/catatan-sambungan             kirim pesan tes (super admin)
 
+routerAdd("GET", "/api/olimp/catatan-lomba", (e) => {
+  const lib = require(`${__hooks}/olimp-catatan-lib.js`);
+  const s = lib.setelan(e.app);
+  const terbit = {};
+  e.app.findRecordsByFilter("olimp_notes", "status = 'PUBLISHED' && pdf != ''", "", 0, 0)
+    .forEach((n) => { terbit[n.getString("lomba")] = (terbit[n.getString("lomba")] || 0) + 1; });
+  return e.json(200, {
+    lomba: e.app.findRecordsByFilter("olimp_note_lomba", "status != 'DRAF'", "-created", 0, 0).map((l) => ({
+      slug: l.getString("slug"),
+      nama: l.getString("nama"),
+      deskripsi: l.getString("deskripsi"),
+      buka: lib.terbuka(s, l),
+      jumlah: terbit[l.id] || 0,
+      mulai: lib.daftarHarga(l).reduce((a, h) => (!a || h.total < a ? h.total : a), 0),
+    })),
+  });
+});
+
 routerAdd("GET", "/api/olimp/catatan-katalog", (e) => {
   const lib = require(`${__hooks}/olimp-catatan-lib.js`);
   const s = lib.setelan(e.app);
-  const notes = e.app.findRecordsByFilter("olimp_notes", "status = 'PUBLISHED' && pdf != ''", "title", 0, 0);
+  const lomba = lib.cariLomba(e.app, e.requestInfo().query.lomba, e.auth);
+  if (!lomba) return e.json(404, { message: "Catatan lomba ini tidak ditemukan." });
+  const notes = e.app.findRecordsByFilter("olimp_notes", "lomba = {:l} && status = 'PUBLISHED' && pdf != ''", "title", 0, 0, { l: lomba.id });
   const akses = lib.daftarAkses(e.app, e.auth);
   const semua = lib.adminPcv(e.auth);
   const menunggu = {};
@@ -33,16 +54,19 @@ routerAdd("GET", "/api/olimp/catatan-katalog", (e) => {
       title: n.getString("title"),
       description: n.getString("description"),
       pageCount: n.getInt("pageCount"),
+      jawaban: !!n.getString("jawaban"),
+      jawabanPageCount: n.getInt("jawabanPageCount"),
       cover: n.getString("cover"),
       owned: semua || lib.cocok(akses, n),
       menunggu: !!menunggu[n.id],
     });
   });
 
-  const harga = lib.daftarHarga(s);
   return e.json(200, {
-    buka: s.getBool("buka") && harga.length > 0,
-    harga: harga,
+    nama: lomba.getString("nama"),
+    deskripsi: lomba.getString("deskripsi"),
+    buka: lib.terbuka(s, lomba),
+    harga: lib.daftarHarga(lomba),
     rekening: { bank: s.getString("bank"), nomor: s.getString("nomorRekening"), atasNama: s.getString("atasNama") },
     bidang: bidang.map((b) => b.name),
     subjects: bidang.filter((b) => b.notes.length),
@@ -55,12 +79,12 @@ routerAdd("POST", "/api/olimp/catatan-pesan", (e) => {
   const salah = (pesan) => { throw new BadRequestError(pesan); };
   const teks = (v, n) => String(v || "").trim().slice(0, n);
 
-  const harga = lib.daftarHarga(s);
-  if (!s.getBool("buka") || !harga.length) salah("Pembelian catatan sedang ditutup. Hubungi admin PCV.");
   if (e.auth && !lib.pembeli(e.auth)) salah("Akun ini tidak bisa dipakai membeli catatan. Masuk dengan akun Web Olimp.");
 
   let p;
   try { p = JSON.parse(e.requestInfo().body.data); } catch (_) { salah("Data pesanan tidak terbaca."); }
+  const lomba = lib.cariLomba(e.app, p.lomba, e.auth);
+  if (!lomba || !lib.terbuka(s, lomba)) salah("Pembelian catatan lomba ini sedang ditutup. Hubungi admin PCV.");
 
   // Selalu dihitung di sini, bukan dipercaya dari browser.
   const akses = lib.daftarAkses(e.app, e.auth);
@@ -68,13 +92,13 @@ routerAdd("POST", "/api/olimp/catatan-pesan", (e) => {
   const notes = ids.map((id) => {
     let n;
     try { n = e.app.findRecordById("olimp_notes", id); } catch (_) { n = null; }
-    if (!n || n.getString("status") !== "PUBLISHED" || !n.getString("pdf")) salah("Ada catatan yang sudah tidak dijual. Muat ulang halaman ini.");
+    if (!n || n.getString("lomba") !== lomba.id || n.getString("status") !== "PUBLISHED" || !n.getString("pdf")) salah("Ada catatan yang sudah tidak dijual. Muat ulang halaman ini.");
     if (lib.cocok(akses, n)) salah("Kamu sudah punya catatan " + n.getString("title") + ".");
     return n;
   });
   if (!notes.length) salah("Pilih minimal satu catatan.");
-  const total = lib.hitungTotal(harga, notes.length);
-  if (!total) salah("Pembelian minimal " + harga[0].min + " catatan.");
+  const hitungan = lib.hitungHarga(lib.daftarHarga(lomba), notes.length);
+  if (!hitungan) salah("Tidak ada paket yang pas untuk " + notes.length + " catatan. Tambah atau kurangi pilihannya.");
 
   const nama = teks(p.nama, 120);
   const wa = teks(p.wa, 40);
@@ -125,6 +149,7 @@ routerAdd("POST", "/api/olimp/catatan-pesan", (e) => {
     order = new Record(tx.findCollectionByNameOrId("olimp_note_orders"));
     order.set("urutan", (akhir ? akhir.getInt("urutan") : 0) + 1);
     order.set("user", userId);
+    order.set("lomba", lomba.id);
     order.set("nama", nama);
     order.set("email", email);
     order.set("wa", wa);
@@ -132,7 +157,8 @@ routerAdd("POST", "/api/olimp/catatan-pesan", (e) => {
     order.set("bidang", bidang);
     order.set("items", notes.map((n) => ({ id: n.id, judul: n.getString("title") })));
     order.set("jumlah", notes.length);
-    order.set("total", total);
+    order.set("total", hitungan.total);
+    order.set("rincianHarga", hitungan.paket.join(" + "));
     order.set("bukti", bukti[0]);
     order.set("status", "menunggu");
     tx.save(order);
@@ -190,7 +216,7 @@ routerAdd("POST", "/api/olimp/catatan-pesanan/{id}/proses", (e) => {
   return e.json(200, { ok: true });
 });
 
-// ?uji=1 hanya memeriksa apakah PDF-nya bisa dicap (dipakai sebelum terbit).
+// ?bagian=jawaban untuk PDF kedua. ?uji=1 hanya memeriksa apakah PDF-nya bisa dicap (dipakai sebelum terbit).
 routerAdd("GET", "/api/olimp/catatan-unduh/{id}", (e) => {
   const lib = require(`${__hooks}/olimp-catatan-lib.js`);
   if (!e.auth) return e.json(401, { message: "Masuk dulu untuk mengunduh catatan." });
@@ -199,10 +225,12 @@ routerAdd("GET", "/api/olimp/catatan-unduh/{id}", (e) => {
     return e.json(404, { message: "Catatan tidak ditemukan." });
   }
   if (!lib.bolehUnduh(e.app, e.auth, note)) return e.json(403, { message: "Catatan ini belum terbuka untuk akunmu." });
-  if (!note.getString("pdf")) return e.json(404, { message: "PDF catatan ini belum diunggah admin." });
+  const query = e.requestInfo().query;
+  const field = query.bagian === "jawaban" ? "jawaban" : "pdf";
+  if (!note.getString(field)) return e.json(404, { message: "PDF ini belum diunggah admin." });
 
   let dir;
-  try { dir = lib.capPdf(e.app, note, lib.identitas(e.app, e.auth, note)); } catch (err) {
+  try { dir = lib.capPdf(e.app, note, field, lib.identitas(e.app, e.auth, note)); } catch (err) {
     console.log("olimp/catatan-unduh:", note.id, err);
     return e.json(500, {
       message: lib.adminPcv(e.auth)
@@ -211,7 +239,7 @@ routerAdd("GET", "/api/olimp/catatan-unduh/{id}", (e) => {
     });
   }
   try {
-    if (e.requestInfo().query.uji) return e.json(200, { ok: true });
+    if (query.uji) return e.json(200, { ok: true });
     e.response.header().set("Cache-Control", "private, no-store");
     return e.blob(200, "application/pdf", $os.readFile(dir + "/hasil.pdf"));
   } finally {

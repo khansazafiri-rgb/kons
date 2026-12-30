@@ -1,11 +1,24 @@
-// Harga bertingkat catatan, untuk tampilan. Yang berlaku tetap hitungan server
+// Harga paket catatan, untuk tampilan. Yang berlaku tetap hitungan server
 // (pocketbase/pb_hooks/olimp-catatan-lib.js) - ubah keduanya bersamaan.
 //
-// `harga` = [{min, total}] urut naik. Jumlah di antara dua paket memakai harga
-// per catatan dari paket di bawahnya.
-export function hitungTotal(harga, jumlah) {
-  const tingkat = harga.filter((h) => h.min <= jumlah).pop();
-  if (!tingkat) return 0;
-  if (tingkat.min === jumlah) return tingkat.total;
-  return Math.round((tingkat.total * jumlah) / tingkat.min / 100) * 100;
+// `harga` = [{min, total}]: paket berisi `min` catatan seharga `total`. Dicari
+// gabungan paket termurah yang isinya PAS `jumlah` (8 = 5 + 3), jadi pembeli
+// tidak perlu memecah pesanannya sendiri. Kalau sama murah, dipilih yang
+// paketnya paling sedikit. Mengembalikan {total, paket: [5, 3]}, atau null
+// kalau tidak ada gabungan yang pas.
+export function hitungHarga(harga, jumlah) {
+  const termurah = [{ total: 0, paket: [] }];
+  for (let n = 1; n <= jumlah; n += 1) {
+    termurah[n] = null;
+    harga.forEach((h) => {
+      const sisa = h.min <= n ? termurah[n - h.min] : null;
+      if (!sisa) return;
+      const total = sisa.total + h.total;
+      const kini = termurah[n];
+      if (!kini || total < kini.total || (total === kini.total && sisa.paket.length + 1 < kini.paket.length)) {
+        termurah[n] = { total, paket: sisa.paket.concat(h.min).sort((a, b) => b - a) };
+      }
+    });
+  }
+  return jumlah > 0 ? termurah[jumlah] : null;
 }

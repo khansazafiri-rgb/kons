@@ -1,15 +1,12 @@
 import React, { useEffect, useState } from 'react';
-import { Loader2, Plus, Save, Send, Trash2 } from 'lucide-react';
+import { Loader2, Save, Send } from 'lucide-react';
 import pb from '@/lib/pocketbaseClient';
 import { olimpLog } from '@/lib/olimp';
-import { hitungTotal, rupiah } from '@/lib/olimpCatatan';
+import { inputCls, kartuCls, tombolTipis } from '@/pages/olimp/admin/gayaCatatan';
 
-// HARGA & PENGATURAN CATATAN - harga bertingkat, rekening, WhatsApp, dan
-// sambungan Telegram/Google Drive.
+// PENGATURAN BERSAMA CATATAN - rekening, WhatsApp, dan sambungan Telegram/Google
+// Drive. Satu untuk semua lomba.
 
-const inputCls = 'w-full rounded-xl border border-alba-300 bg-alba-50 px-3.5 py-2.5 text-sm text-stone-800 focus:border-maroon-300 focus:outline-none';
-const kartuCls = 'rounded-2xl border border-alba-200 bg-alba-50 shadow-card p-5';
-const tombolTipis = 'inline-flex items-center gap-1.5 rounded-lg border border-alba-300 text-stone-600 text-xs font-semibold px-3 py-2 hover:border-maroon-300 hover:text-maroon-600 disabled:opacity-50 transition-colors';
 
 function Kolom({ label, bantu, children }) {
   return (
@@ -31,7 +28,7 @@ export default function PengaturanCatatan() {
   const cekSambungan = () => pb.send('/api/olimp/catatan-sambungan', { method: 'GET' }).then(setSambungan).catch(() => {});
   useEffect(() => {
     pb.collection('olimp_note_settings').getFullList()
-      .then(([r]) => setF({ ...r, harga: (r.harga || []).map((h) => ({ ...h })) }))
+      .then(([r]) => setF(r))
       .catch((e) => setPesan({ teks: 'Gagal memuat pengaturan: ' + (e?.message || ''), galat: true }));
     cekSambungan();
   }, []);
@@ -39,26 +36,19 @@ export default function PengaturanCatatan() {
   if (!f) return <p className="text-sm text-stone-500">{pesan.teks || 'Memuat…'}</p>;
 
   const set = (k) => (e) => { setPesan({ teks: '' }); setF({ ...f, [k]: e.target.value }); };
-  const setHarga = (i, k, v) => { setPesan({ teks: '' }); setF({ ...f, harga: f.harga.map((h, j) => (j === i ? { ...h, [k]: v.replace(/\D/g, '') } : h)) }); };
-  const harga = f.harga.map((h) => ({ min: Number(h.min), total: Number(h.total) })).filter((h) => h.min > 0 && h.total > 0).sort((a, b) => a.min - b.min);
-  const contoh = harga.length ? Array.from({ length: Math.min(12, harga[harga.length - 1].min + 1) }, (_, i) => i + 1) : [];
 
   const simpan = async () => {
     const galat = (teks) => { setPesan({ teks, galat: true }); return false; };
-    if (harga.length !== f.harga.length) return galat('Isi jumlah dan harga di setiap baris paket, atau hapus barisnya.');
-    if (new Set(harga.map((h) => h.min)).size !== harga.length) return galat('Ada dua paket dengan jumlah catatan yang sama.');
-    if (f.buka && !harga.length) return galat('Isi minimal satu paket harga sebelum membuka pembelian.');
-    if (f.buka && (!f.bank.trim() || !f.nomorRekening.trim() || !f.atasNama.trim() || !f.waAdmin.trim())) return galat('Isi rekening dan nomor WhatsApp admin sebelum membuka pembelian.');
     setSibuk('simpan');
     try {
       const r = await pb.collection('olimp_note_settings').update(f.id, {
-        buka: f.buka, harga, bank: f.bank.trim(), nomorRekening: f.nomorRekening.trim(), atasNama: f.atasNama.trim(),
+        bank: f.bank.trim(), nomorRekening: f.nomorRekening.trim(), atasNama: f.atasNama.trim(),
         waAdmin: f.waAdmin.trim(), templateWa: f.templateWa, telegramBotToken: f.telegramBotToken.trim(),
         telegramChatIds: f.telegramChatIds.trim(), driveFolderId: (f.driveFolderId.match(/folders\/([\w-]+)/)?.[1] || f.driveFolderId).trim(),
       });
-      setF({ ...r, harga: r.harga || [] });
+      setF(r);
       setPesan({ teks: 'Tersimpan.', galat: false });
-      olimpLog('note_settings', 'Ubah harga & pengaturan catatan');
+      olimpLog('note_settings', 'Ubah pengaturan catatan');
       await cekSambungan();
       return true;
     } catch (e) {
@@ -77,38 +67,13 @@ export default function PengaturanCatatan() {
 
   return (
     <div className="space-y-5">
-      <label className={`${kartuCls} flex items-center gap-3 cursor-pointer`}>
-        <input type="checkbox" className="w-5 h-5 accent-maroon-600" checked={f.buka} onChange={(e) => { setPesan({ teks: '' }); setF({ ...f, buka: e.target.checked }); }} />
-        <span className="text-sm font-semibold text-stone-800">Buka pembelian catatan</span>
-      </label>
-
-      <section className={kartuCls}>
-        <h3 className="font-semibold text-stone-800">Paket harga</h3>
-        <p className="text-xs text-stone-500 mt-1 mb-3">Isi harga total tiap paket. Jumlah di antaranya memakai harga per catatan dari paket di bawahnya, misalnya beli 4 ikut harga paket 3.</p>
-        <div className="space-y-2">
-          {f.harga.map((h, i) => (
-            // eslint-disable-next-line react/no-array-index-key -- baris tidak punya id
-            <div key={i} className="flex flex-wrap items-center gap-2 text-sm text-stone-600">
-              Beli <input aria-label="Jumlah catatan" inputMode="numeric" className={`${inputCls} !w-20`} value={h.min} onChange={(e) => setHarga(i, 'min', e.target.value)} />
-              catatan = Rp <input aria-label="Harga total" inputMode="numeric" className={`${inputCls} !w-36`} value={h.total ? Number(h.total).toLocaleString('id-ID') : ''} onChange={(e) => setHarga(i, 'total', e.target.value)} />
-              {h.min > 1 && h.total > 0 && <span className="text-xs text-stone-500">{rupiah(Math.round(h.total / h.min))} per catatan</span>}
-              <button type="button" aria-label={`Hapus paket ${h.min || ''}`} onClick={() => setF({ ...f, harga: f.harga.filter((_, j) => j !== i) })} className={`${tombolTipis} ml-auto`}><Trash2 size={13} /></button>
-            </div>
-          ))}
-        </div>
-        <button type="button" onClick={() => setF({ ...f, harga: [...f.harga, { min: '', total: '' }] })} className={`${tombolTipis} mt-3`}><Plus size={13} /> Tambah paket</button>
-        {contoh.length > 0 && (
-          <div className="mt-4 pt-3 border-t border-alba-200">
-            <p className="text-xs font-semibold text-stone-600 mb-2">Yang dibayar pembeli</p>
-            <ul className="flex flex-wrap gap-x-5 gap-y-1 text-xs text-stone-600">
-              {contoh.map((n) => <li key={n}>{n} catatan: <b>{hitungTotal(harga, n) ? rupiah(hitungTotal(harga, n)) : 'belum bisa'}</b></li>)}
-            </ul>
-          </div>
-        )}
-      </section>
+      <p className="text-sm text-stone-600">Berlaku untuk semua lomba. Harga dan buka-tutup pembelian diatur di tab Lomba & katalog.</p>
 
       <section className={`${kartuCls} grid sm:grid-cols-3 gap-3`}>
-        <h3 className="font-semibold text-stone-800 sm:col-span-3">Rekening</h3>
+        <div className="sm:col-span-3">
+          <h3 className="font-semibold text-stone-800">Rekening</h3>
+          <p className="text-xs text-stone-500 mt-1">Selama nomor rekening atau nomor WhatsApp kosong, pembelian di semua lomba tertutup.</p>
+        </div>
         <Kolom label="Bank"><input className={inputCls} value={f.bank} onChange={set('bank')} /></Kolom>
         <Kolom label="Nomor rekening"><input className={inputCls} value={f.nomorRekening} onChange={set('nomorRekening')} /></Kolom>
         <Kolom label="Atas nama"><input className={inputCls} value={f.atasNama} onChange={set('atasNama')} /></Kolom>
@@ -117,7 +82,7 @@ export default function PengaturanCatatan() {
       <section className={`${kartuCls} space-y-3`}>
         <h3 className="font-semibold text-stone-800">WhatsApp</h3>
         <Kolom label="Nomor admin yang menerima konfirmasi"><input className={inputCls} inputMode="tel" value={f.waAdmin} onChange={set('waAdmin')} /></Kolom>
-        <Kolom label="Isi pesan pembeli" bantu="Terisi otomatis: {nomor} {urutan} {nama} {jumlah} {catatan} {total} {link}. Kosongkan untuk memakai contoh di atas.">
+        <Kolom label="Isi pesan pembeli" bantu="Terisi otomatis: {lomba} {nomor} {urutan} {nama} {jumlah} {catatan} {total} {link}. Kosongkan untuk memakai contoh di atas.">
           <textarea className={inputCls} rows={7} value={f.templateWa} placeholder={sambungan?.templateBawaan} onChange={set('templateWa')} />
         </Kolom>
       </section>

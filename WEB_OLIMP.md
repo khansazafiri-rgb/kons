@@ -55,28 +55,34 @@ berstatus `catatan`: tidak masuk antrean ACC dan ditolak di `/olimp/masuk`.
 
 Alur pembeli:
 
-1. `/catatan`: mencentang catatan; total mengikuti paket harga.
-2. `/catatan/beli`: data diri, rekening, bukti transfer. Pembeli baru
+1. `/catatan`: memilih lomba, lalu `/catatan/:slug`: mencentang catatan; total mengikuti paket harga.
+2. `/catatan/:slug/beli`: data diri, rekening, bukti transfer. Pembeli baru
    sekaligus dibuatkan akun `olimp_users` (status `catatan`).
 3. WhatsApp admin terbuka dengan pesan berisi nomor order dan link pesanan.
-4. Setelah admin menerima: unduh PDF dari `/catatan` atau halaman pesanan.
+4. Setelah admin menerima: unduh PDF dari `/catatan/:slug` atau halaman pesanan.
 
 Alur admin (Dashboard Olimp -> tab **Catatan**, super admin): **Pesanan** (bukti
-transfer, terima/tolak), **Katalog PDF** (unggah, terbit, buka akses tanpa
-pesanan), **Harga & pengaturan** (paket harga, rekening, WhatsApp, Telegram, Drive).
+transfer, terima/tolak), **Lomba & katalog** (buat lomba, paket harga, unggah PDF,
+buka akses tanpa pesanan), **Pengaturan bersama** (rekening, WhatsApp, Telegram, Drive).
 
-Harga: tiap paket diisi harga totalnya. Jumlah di antara dua paket memakai harga
-per catatan dari paket di bawahnya (beli 2 = harga paket 1, beli 4 = harga paket 3),
-dibulatkan ke Rp100. Hitungannya ada di dua tempat dan diuji supaya sama:
+Catatan dipisah per lomba (`olimp_note_lomba`): nama, alamat, status, paket harga, dan
+isinya sendiri-sendiri. Satu pesanan hanya untuk satu lomba, dan paket harga tidak
+digabung antar-lomba. Nomor order (`CTT-0001`) tetap satu urutan untuk semua lomba.
+
+Satu catatan berisi satu PDF, atau dua (catatan + jawaban) kalau admin memilihnya.
+Dua PDF tetap dihitung satu pembelian.
+
+Harga: tiap paket diisi harga totalnya. Total pesanan = gabungan paket termurah
+yang isinya pas (8 = paket 5 + paket 3). Hitungannya ada di dua tempat dan harus sama:
 `pb_hooks/olimp-catatan-lib.js` (yang berlaku) dan `web/src/lib/hargaCatatan.js` (tampilan).
 
 | Berkas | Isi |
 |---|---|
-| `pb_migrations/1789200000_olimp_catatan.js`, `1789400000_olimp_catatan_pesanan.js` | `olimp_notes`, `olimp_note_access`, `olimp_note_orders`, `olimp_note_settings` |
+| `pb_migrations/1789200000_olimp_catatan.js`, `1789400000_olimp_catatan_pesanan.js`, `1789500000_olimp_catatan_jawaban.js`, `1789600000_olimp_catatan_lomba.js` | `olimp_note_lomba`, `olimp_notes`, `olimp_note_access`, `olimp_note_orders`, `olimp_note_settings` |
 | `pb_hooks/olimp-catatan.pb.js` + `olimp-catatan-lib.js` | Etalase, checkout, terima/tolak, unduh, notifikasi |
 | `pocketbase/tools/cap-pdf.mjs` | Mencap nama dan email di setiap halaman (Node + pdf-lib) |
 | `web/src/pages/catatan/*.jsx` | Etalase, masuk, checkout, halaman pesanan |
-| `web/src/pages/olimp/admin/{CatatanOlimp,PesananCatatan,PengaturanCatatan}.jsx` | Dashboard |
+| `web/src/pages/olimp/admin/{CatatanOlimp,PesananCatatan,LombaCatatan,KatalogCatatan,PaketHarga,PengaturanCatatan}.jsx` | Dashboard |
 | `pocketbase/test/olimp-catatan.test.mjs` | Uji seluruh alur dengan Telegram/Google tiruan |
 
 Telegram dan Drive memakai pengirim modul peminjaman (`rental-integrasi.js`) dan

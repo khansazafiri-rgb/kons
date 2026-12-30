@@ -1,9 +1,10 @@
 // Catatan Web Olimp: panggilan ke server, unduhan, dan pembaca sampul PDF.
 
-export { hitungTotal } from '@/lib/hargaCatatan';
+export { hitungHarga } from '@/lib/hargaCatatan';
 export { rupiah } from '@/lib/les';
 
-export const ambilKatalog = (klien) => klien.send('/api/olimp/catatan-katalog', { method: 'GET' });
+export const ambilLomba = (klien) => klien.send('/api/olimp/catatan-lomba', { method: 'GET' }).then((r) => r.lomba);
+export const ambilKatalog = (klien, slug) => klien.send('/api/olimp/catatan-katalog', { method: 'GET', query: { lomba: slug } });
 export const ambilPesanan = (klien) => klien.send('/api/olimp/catatan-pesanan', { method: 'GET' }).then((r) => r.orders);
 export const kirimPesanan = (klien, body) => klien.send('/api/olimp/catatan-pesan', { method: 'POST', body });
 
@@ -15,8 +16,9 @@ export const STATUS_PESANAN = {
 
 // PDF tidak punya tautan publik: diambil dengan token login, dan sudah
 // bertanda air dari server.
-export async function unduhCatatan(klien, id, judul) {
-  const res = await fetch(klien.buildURL(`/api/olimp/catatan-unduh/${id}`), {
+// bagian: 'catatan' atau 'jawaban'.
+export async function unduhCatatan(klien, id, judul, bagian = 'catatan') {
+  const res = await fetch(klien.buildURL(`/api/olimp/catatan-unduh/${id}?bagian=${bagian}`), {
     headers: { Authorization: klien.authStore.token },
   });
   if (!res.ok) {
@@ -26,7 +28,8 @@ export async function unduhCatatan(klien, id, judul) {
   const url = URL.createObjectURL(await res.blob());
   const a = document.createElement('a');
   a.href = url;
-  a.download = `${judul.replace(/[\\/:*?"<>|]+/g, ' ').trim() || 'catatan'}.pdf`;
+  const nama = bagian === 'jawaban' ? `${judul} - Jawaban` : judul;
+  a.download = `${nama.replace(/[\\/:*?"<>|]+/g, ' ').trim() || 'catatan'}.pdf`;
   document.body.appendChild(a);
   a.click();
   a.remove();
