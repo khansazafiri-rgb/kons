@@ -40,7 +40,7 @@ function cocok(akses, note) {
 
 function bolehUnduh(app, auth, note) {
   if (adminPcv(auth)) return true;
-  if (note.getString("status") !== "PUBLISHED") return false;
+  if (!note || note.getString("status") !== "PUBLISHED") return false;
   return cocok(daftarAkses(app, auth), note);
 }
 
@@ -71,6 +71,17 @@ function terbuka(s, lomba) {
 function cariLomba(app, slug, auth) {
   const l = app.findRecordsByFilter("olimp_note_lomba", "slug = {:s}", "", 1, 0, { s: String(slug || "") })[0];
   return l && (l.getString("status") !== "DRAF" || adminPcv(auth)) ? l : null;
+}
+
+// PDF di dalam satu catatan (kelompok). Aman untuk publik: tanpa nama berkas PDF-nya.
+function isiKelompok(app, noteId) {
+  return app.findRecordsByFilter("olimp_note_files", "note = {:n}", "judul", 0, 0, { n: noteId }).map((f) => ({
+    id: f.id,
+    collectionId: f.collection().id,
+    judul: f.getString("judul"),
+    pageCount: f.getInt("pageCount"),
+    cover: f.getString("cover"),
+  }));
 }
 
 function lombaPesanan(app, order) {
@@ -138,9 +149,7 @@ function untukPembeli(app, s, order) {
     status: order.getString("status"),
     alasan: order.getString("alasan"),
     items: json(order, "items", []).map((i) => {
-      let jawaban = false;
-      try { jawaban = !!app.findRecordById("olimp_notes", i.id).getString("jawaban"); } catch (_) { /* sudah dihapus */ }
-      return { id: i.id, judul: i.judul, jawaban: jawaban };
+      return { id: i.id, judul: i.judul, files: isiKelompok(app, i.id) };
     }),
     rincianHarga: order.getString("rincianHarga"),
     total: order.getFloat("total"),
@@ -169,15 +178,14 @@ function identitas(app, auth, note) {
 
 // Mencap PDF lewat tools/cap-pdf.mjs. Mengembalikan folder sementara;
 // pemanggil wajib menghapusnya.
-// `field`: "pdf" (catatan) atau "jawaban".
-function capPdf(app, note, field, siapa) {
+function capPdf(app, berkas, siapa) {
   const dir = $os.tempDir() + "/catatan-" + $security.randomString(20);
   $os.mkdirAll(dir, 0o700);
   try {
     const fsys = app.newFilesystem();
     let pembaca;
     try {
-      pembaca = fsys.getReader(note.baseFilesPath() + "/" + note.getString(field));
+      pembaca = fsys.getReader(berkas.baseFilesPath() + "/" + berkas.getString("pdf"));
       $os.writeFile(dir + "/asli.pdf", toBytes(pembaca, 60 * 1024 * 1024), 0o600);
     } finally {
       if (pembaca) pembaca.close();
@@ -322,6 +330,6 @@ function kirimPemberitahuan(app) {
 }
 
 module.exports = {
-  superAdmin, adminPcv, pembeli, daftarAkses, cocok, bolehUnduh, json, setelan, daftarHarga, terbuka, cariLomba, hitungHarga,
+  superAdmin, adminPcv, pembeli, daftarAkses, cocok, bolehUnduh, json, setelan, daftarHarga, terbuka, cariLomba, hitungHarga, isiKelompok,
   nomor, untukPembeli, identitas, capPdf, sambungan, siap, kirimPemberitahuan, TEMPLATE_WA,
 };

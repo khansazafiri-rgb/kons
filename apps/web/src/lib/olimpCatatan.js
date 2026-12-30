@@ -3,9 +3,14 @@
 export { hitungHarga } from '@/lib/hargaCatatan';
 export { rupiah } from '@/lib/les';
 
+// "Catatan 2" sebelum "Catatan 10".
+export const urutJudul = (daftar, kolom) => [...daftar].sort((a, b) => a[kolom].localeCompare(b[kolom], 'id', { numeric: true }));
+const rapi = (catatan) => ({ ...catatan, files: urutJudul(catatan.files, 'judul') });
+
 export const ambilLomba = (klien) => klien.send('/api/olimp/catatan-lomba', { method: 'GET' }).then((r) => r.lomba);
-export const ambilKatalog = (klien, slug) => klien.send('/api/olimp/catatan-katalog', { method: 'GET', query: { lomba: slug } });
-export const ambilPesanan = (klien) => klien.send('/api/olimp/catatan-pesanan', { method: 'GET' }).then((r) => r.orders);
+export const ambilKatalog = (klien, slug) => klien.send('/api/olimp/catatan-katalog', { method: 'GET', query: { lomba: slug } })
+  .then((d) => ({ ...d, catatan: urutJudul(d.catatan, 'title').map(rapi) }));
+export const ambilPesanan = (klien) => klien.send('/api/olimp/catatan-pesanan', { method: 'GET' }).then((r) => r.orders.map((o) => ({ ...o, items: o.items.map(rapi) })));
 export const kirimPesanan = (klien, body) => klien.send('/api/olimp/catatan-pesan', { method: 'POST', body });
 
 export const STATUS_PESANAN = {
@@ -16,9 +21,8 @@ export const STATUS_PESANAN = {
 
 // PDF tidak punya tautan publik: diambil dengan token login, dan sudah
 // bertanda air dari server.
-// bagian: 'catatan' atau 'jawaban'.
-export async function unduhCatatan(klien, id, judul, bagian = 'catatan') {
-  const res = await fetch(klien.buildURL(`/api/olimp/catatan-unduh/${id}?bagian=${bagian}`), {
+export async function unduhCatatan(klien, id, judul) {
+  const res = await fetch(klien.buildURL(`/api/olimp/catatan-unduh/${id}`), {
     headers: { Authorization: klien.authStore.token },
   });
   if (!res.ok) {
@@ -28,8 +32,7 @@ export async function unduhCatatan(klien, id, judul, bagian = 'catatan') {
   const url = URL.createObjectURL(await res.blob());
   const a = document.createElement('a');
   a.href = url;
-  const nama = bagian === 'jawaban' ? `${judul} - Jawaban` : judul;
-  a.download = `${nama.replace(/[\\/:*?"<>|]+/g, ' ').trim() || 'catatan'}.pdf`;
+  a.download = `${judul.replace(/[\\/:*?"<>|]+/g, ' ').trim() || 'catatan'}.pdf`;
   document.body.appendChild(a);
   a.click();
   a.remove();

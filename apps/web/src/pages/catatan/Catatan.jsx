@@ -14,7 +14,9 @@ import usePilihanCatatan from '@/lib/usePilihanCatatan';
 // dicentang lalu dibayar di /catatan/:slug/beli; yang sudah diterima admin bisa
 // langsung diunduh dari sini.
 
-export const isiCatatan = (n) => (n.jawaban ? `2 PDF: catatan ${n.pageCount} hlm + jawaban ${n.jawabanPageCount} hlm` : `PDF, ${n.pageCount} halaman`);
+export const isiCatatan = (n) => (n.files.length > 1
+  ? `${n.files.length} PDF: ${n.files.map((f) => f.judul).join(', ')}`
+  : `PDF, ${n.files[0].pageCount} halaman`);
 
 // Paket yang sedang dipakai menghitung total diberi garis tepi.
 export function TabelHarga({ harga, dipakai = [] }) {
@@ -32,9 +34,8 @@ export function TabelHarga({ harga, dipakai = [] }) {
 }
 
 function Kartu({ note, sesi, bisaBeli, dipilih, onPilih }) {
-  const sampul = note.cover
-    ? sesi.pbFor.files.getURL({ id: note.id, collectionId: note.collectionId }, note.cover, { thumb: '480x0' })
-    : '';
+  const depan = note.files.find((f) => f.cover);
+  const sampul = depan ? sesi.pbFor.files.getURL(depan, depan.cover, { thumb: '480x0' }) : '';
   return (
     <article className={`rounded-2xl border bg-alba-50 shadow-card overflow-hidden flex flex-col ${dipilih ? 'border-maroon-500' : 'border-alba-200'}`}>
       <div className="aspect-[4/3] bg-alba-100 flex items-center justify-center overflow-hidden">
@@ -47,7 +48,7 @@ function Kartu({ note, sesi, bisaBeli, dipilih, onPilih }) {
         {note.description && <p className="mt-1.5 text-[13px] text-stone-600 leading-relaxed line-clamp-3">{note.description}</p>}
         <p className="mt-2 text-xs text-stone-500">{isiCatatan(note)}</p>
         <div className="mt-auto pt-4">
-          {note.owned && <UnduhCatatan klien={sesi.pbFor} id={note.id} judul={note.title} jawaban={note.jawaban} />}
+          {note.owned && <UnduhCatatan klien={sesi.pbFor} judul={note.title} files={note.files} />}
           {!note.owned && note.menunggu && (
             <p className="flex items-center justify-center gap-2 rounded-lg bg-gold-100 text-gold-600 text-sm font-semibold px-4 py-2.5"><Clock size={14} /> Menunggu konfirmasi</p>
           )}
@@ -90,7 +91,7 @@ export default function Catatan() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [slug, sesi.user?.id]);
 
-  const semua = data?.subjects.flatMap((b) => b.notes) || [];
+  const semua = data?.catatan || [];
   const pilihan = dicentang.filter((id) => semua.some((n) => n.id === id && !n.owned && !n.menunggu));
   const hitungan = data ? hitungHarga(data.harga, pilihan.length) : null;
 
@@ -111,20 +112,15 @@ export default function Catatan() {
 
       {error && <p role="alert" className="rounded-xl border border-red-200 bg-red-50 text-red-700 text-sm px-4 py-3">{error}</p>}
       {!data && !error && <p className="text-sm text-stone-500">Memuat…</p>}
-      {data && data.subjects.length === 0 && <p className="text-sm text-stone-500">Belum ada catatan yang diterbitkan.</p>}
+      {data && data.catatan.length === 0 && <p className="text-sm text-stone-500">Belum ada catatan yang diterbitkan.</p>}
 
       <DaftarPesanan orders={pesanan} />
 
-      {data?.subjects.map((b) => (
-        <section key={b.id} className="mb-10">
-          <h2 className="font-display text-xl font-semibold text-stone-800 mb-4">{b.name}</h2>
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            {b.notes.map((n) => (
-              <Kartu key={n.id} note={n} sesi={sesi} bisaBeli={data.buka} dipilih={pilihan.includes(n.id)} onPilih={() => toggle(n.id)} />
-            ))}
-          </div>
-        </section>
-      ))}
+      <div className="mb-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        {semua.map((n) => (
+          <Kartu key={n.id} note={n} sesi={sesi} bisaBeli={data.buka} dipilih={pilihan.includes(n.id)} onPilih={() => toggle(n.id)} />
+        ))}
+      </div>
 
       {data?.buka && pilihan.length > 0 && (
         <div className="sticky bottom-4 z-10 rounded-xl border border-maroon-200 bg-alba-100 shadow-lg px-5 py-3.5 flex items-center justify-between gap-4">
