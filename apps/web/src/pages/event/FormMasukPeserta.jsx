@@ -7,9 +7,12 @@ import { masukPeserta } from '@/lib/eventLomba';
 // Satu kotak isian untuk semua jenis akun peserta (akun PCV, akun Web Olimp,
 // dan akun yang dibuat di halaman lomba). Peserta tidak diminta memilih jenis
 // akunnya - yang mana yang dipakai ditebak sendiri oleh masukPeserta(). Dipakai
-// di Pusat Ujian (juga di dalam SEB, tempat peserta tidak punya cara lain) dan
-// di halaman hasil.
-export default function FormMasukPeserta({ onMasuk, catatanBerkas, catatanBawah }) {
+// di Pusat Ujian (juga di dalam SEB, tempat peserta tidak punya cara lain),
+// di halaman hasil, dan di halaman catatan (dengan `masuk` miliknya sendiri).
+export default function FormMasukPeserta({
+  onMasuk, catatanBerkas, catatanBawah, masuk = masukPeserta,
+  keterangan = 'Pakai email dan password yang kamu gunakan saat mendaftar lomba.',
+}) {
   const [identity, setIdentity] = useState('');
   const [password, setPassword] = useState('');
   const [sibuk, setSibuk] = useState(false);
@@ -20,7 +23,7 @@ export default function FormMasukPeserta({ onMasuk, catatanBerkas, catatanBawah 
     setError('');
     setSibuk(true);
     try {
-      await masukPeserta(identity, password);
+      await masuk(identity, password);
       await onMasuk();
     } catch (err) {
       setError(err?.message || 'Gagal masuk.');
@@ -41,7 +44,7 @@ export default function FormMasukPeserta({ onMasuk, catatanBerkas, catatanBawah 
           <div>
             <h2 className="font-display text-lg font-semibold text-stone-800">Masuk dulu</h2>
             <p className="text-[12px] text-stone-500">
-              Pakai email dan password yang kamu gunakan saat mendaftar lomba.
+              {keterangan}
             </p>
           </div>
         </div>

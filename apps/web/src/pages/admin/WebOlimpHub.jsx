@@ -142,6 +142,7 @@ export default function WebOlimpHub() {
           {[
             ['/olimp/daftar', 'Pendaftaran peserta baru (akun Olimp, bukan akun PCV)'],
             ['/olimp/masuk', 'Halaman masuk peserta Olimp'],
+            ['/catatan', 'Penjualan catatan olimpiade - di luar Web Olimp, akunnya sama'],
             ['/olimp', 'Beranda Web Olimp - daftar paket soal untuk peserta'],
             ['/olimp/paket/:id', 'Halaman blueprint sebelum kuis dimulai'],
             ['/olimp/kuis/:id', 'Layar kuis dengan tombol Cek Jawaban'],

@@ -23,6 +23,7 @@ const OlimpAuthContext = createContext(null);
 
 export const STATUS_PESAN = {
   pending: 'Pendaftaranmu sudah masuk dan sedang menunggu konfirmasi admin. Kamu akan dihubungi lewat WhatsApp begitu akunnya dibuka.',
+  catatan: 'Akun ini untuk catatan olimpiade, bukan bank soal. Unduh catatanmu di halaman Catatan Olimpiade (menu web PCV).',
   rejected: 'Pendaftaran akun ini tidak disetujui. Hubungi admin PCV kalau menurutmu ini keliru.',
   expired: 'Masa berlaku paketmu sudah berakhir. Hubungi admin untuk memperpanjang.',
 };

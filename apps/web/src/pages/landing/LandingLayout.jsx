@@ -17,6 +17,7 @@ export const NAV_ITEMS = [
   // sengaja disembunyikan: lomba justru perlu ditemukan calon peserta, karena
   // pendaftarannya memang dibuka untuk umum.
   { to: '/event', label: 'Event & Lomba' },
+  { to: '/catatan', label: 'Catatan Olimpiade' },
   // Web peminjaman ruang & alat medis. Langsung ke etalasenya; kalau saklar
   // peminjaman sedang mati, /peminjaman sendiri yang menampilkan pesan tutup.
   { to: '/peminjaman', label: 'Peminjaman' },

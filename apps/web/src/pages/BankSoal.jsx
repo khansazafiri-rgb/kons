@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState, useRef } from 'react';
 import { Library, Lock } from 'lucide-react';
 import Header, { bumpStreak, fetchEnrolledSubjectIds } from '@/components/Header';
+import { ambilBatas, boleh as bolehBuka } from '@/lib/les';
 import pb from '@/lib/pocketbaseClient';
 import useUrlState from '@/lib/useUrlState';
 import { filterLatihan, filterTampilSoal, gabung } from '@/lib/chapterScope';
@@ -53,9 +54,11 @@ export default function BankSoal() {
       mkSebelumnya.current = subjectId;
     }
     if (!subjectId) return setChapters([]);
-    pb.collection('chapters')
-      .getFullList({ sort: 'order', filter: gabung(pb.filter('subject = {:s}', { s: subjectId }), filterTampilSoal(), filterLatihan()) })
-      .then(setChapters)
+    Promise.all([
+      pb.collection('chapters').getFullList({ sort: 'order', filter: gabung(pb.filter('subject = {:s}', { s: subjectId }), filterTampilSoal(), filterLatihan()) }),
+      ambilBatas(user, role),
+    ])
+      .then(([list, batas]) => setChapters(list.filter((c) => bolehBuka(batas, subjectId, c.id, 'latihan'))))
       .catch(() => setChapters([]));
   }, [subjectId]);
 

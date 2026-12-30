@@ -47,6 +47,55 @@ dan hitungan sisa hari langganan di kanan atas.
 
 ---
 
+## Catatan (PDF bertanda air)
+
+Halaman publik di luar Web Olimp, seperti Event & Lomba: menu, kerangka, dan form
+masuknya sendiri. Hanya akunnya (`olimp_users`) yang sama. Akun yang dibuat di sini
+berstatus `catatan`: tidak masuk antrean ACC dan ditolak di `/olimp/masuk`.
+
+Alur pembeli:
+
+1. `/catatan`: memilih lomba, lalu `/catatan/:slug`: mencentang catatan; total mengikuti paket harga.
+2. `/catatan/:slug/beli`: data diri, rekening, bukti transfer. Pembeli baru
+   sekaligus dibuatkan akun `olimp_users` (status `catatan`).
+3. WhatsApp admin terbuka dengan pesan berisi nomor order dan link pesanan.
+4. Setelah admin menerima: unduh PDF dari `/catatan/:slug` atau halaman pesanan.
+
+Alur admin (Dashboard Olimp -> tab **Catatan**, super admin): **Pesanan** (bukti
+transfer, terima/tolak), **Lomba & katalog** (buat lomba, paket harga, unggah PDF,
+buka akses tanpa pesanan), **Pengaturan bersama** (rekening, WhatsApp, Telegram, Drive).
+
+Catatan dipisah per lomba (`olimp_note_lomba`): nama, alamat, status, paket harga, dan
+isinya sendiri-sendiri. Satu pesanan hanya untuk satu lomba, dan paket harga tidak
+digabung antar-lomba. Nomor order (`CTT-0001`) tetap satu urutan untuk semua lomba.
+
+Satu catatan berisi satu PDF, atau dua (catatan + jawaban) kalau admin memilihnya.
+Dua PDF tetap dihitung satu pembelian.
+
+Harga: tiap paket diisi harga totalnya. Total pesanan = gabungan paket termurah
+yang isinya pas (8 = paket 5 + paket 3). Hitungannya ada di dua tempat dan harus sama:
+`pb_hooks/olimp-catatan-lib.js` (yang berlaku) dan `web/src/lib/hargaCatatan.js` (tampilan).
+
+| Berkas | Isi |
+|---|---|
+| `pb_migrations/1789200000_olimp_catatan.js`, `1789400000_olimp_catatan_pesanan.js`, `1789500000_olimp_catatan_jawaban.js`, `1789600000_olimp_catatan_lomba.js` | `olimp_note_lomba`, `olimp_notes`, `olimp_note_access`, `olimp_note_orders`, `olimp_note_settings` |
+| `pb_hooks/olimp-catatan.pb.js` + `olimp-catatan-lib.js` | Etalase, checkout, terima/tolak, unduh, notifikasi |
+| `pocketbase/tools/cap-pdf.mjs` | Mencap nama dan email di setiap halaman (Node + pdf-lib) |
+| `web/src/pages/catatan/*.jsx` | Etalase, masuk, checkout, halaman pesanan |
+| `web/src/pages/olimp/admin/{CatatanOlimp,PesananCatatan,LombaCatatan,KatalogCatatan,PaketHarga,PengaturanCatatan}.jsx` | Dashboard |
+| `pocketbase/test/olimp-catatan.test.mjs` | Uji seluruh alur dengan Telegram/Google tiruan |
+
+Telegram dan Drive memakai pengirim modul peminjaman (`rental-integrasi.js`) dan
+akun Google yang sama. Dikirim cron tiap menit; yang gagal dicoba lagi sampai 3 hari
+dan sebabnya tampil di kartu pesanan. Kalau Drive gagal lebih dari 3 menit, Telegram
+tetap dikirim dengan link dashboard.
+
+Server butuh `node` di PATH milik service PocketBase. Kalau tidak ada di sana, isi
+`PCV_NODE_BIN` di `pocketbase.env` dengan alamat lengkapnya.
+
+Batasnya: watermark adalah lapisan teks di atas PDF, jadi orang yang paham alat
+penyunting PDF bisa menghapusnya.
+
 ## Peta berkas
 
 ### Basis data (PocketBase)

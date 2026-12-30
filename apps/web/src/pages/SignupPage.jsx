@@ -1,11 +1,12 @@
 import React, { useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, Navigate } from 'react-router-dom';
 import { ArrowLeft, CheckCircle2, Eye, EyeOff, GraduationCap, IdCard, Info, KeyRound, Mail, Phone, School, UserRound } from 'lucide-react';
 import { Logo } from '@/components/Header';
 import pb from '@/lib/pocketbaseClient';
 import { resolveSignupTexts } from '@/lib/signupContent';
 import { FK_INDONESIA, FK_LAINNYA } from '@/data/fakultasKedokteran';
 import { bacaReturnTo, tautanMasuk } from '@/lib/returnTo';
+import { ambilConfigLes } from '@/lib/les';
 
 // Halaman pendaftaran siswa (Sign Up).
 // Alur: pendaftar mengisi form -> akun dibuat dengan role student, status
@@ -19,6 +20,12 @@ export default function SignupPage() {
   // Alamat yang tadi dituju sebelum diminta mendaftar - diteruskan ke tautan
   // login di halaman ini supaya rantainya tidak putus di tengah.
   const kembali = bacaReturnTo();
+  // Kalau pendaftaran les sudah dibuka, daftar akun lewat formulir itu. Yang
+  // datang dari halaman lain (mis. pendaftaran lomba) tetap di sini.
+  const [keLes, setKeLes] = useState(false);
+  useEffect(() => {
+    if (!kembali) ambilConfigLes().then((c) => setKeLes(!!c.buka)).catch(() => {});
+  }, [kembali]);
   const [settings, setSettings] = useState(null); // record signup_settings
   const [settingsLoaded, setSettingsLoaded] = useState(false);
   const [form, setForm] = useState({
@@ -114,6 +121,8 @@ export default function SignupPage() {
       setLoading(false);
     }
   };
+
+  if (keLes) return <Navigate to="/daftar" replace />;
 
   const open = !settings || settings.open;
   const inputCls =

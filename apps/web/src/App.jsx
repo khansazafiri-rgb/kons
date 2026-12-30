@@ -13,6 +13,7 @@ import OlympiadProgramPage from './pages/landing/OlympiadProgramPage';
 import TeamPage from './pages/landing/TeamPage';
 import StudentWebPage from './pages/landing/StudentWebPage';
 import LoginPage from './pages/LoginPage';
+import DaftarLes from '@/pages/daftar/DaftarLes';
 import SignupPage from './pages/SignupPage';
 import StaffSignupPage from '@/pages/StaffSignupPage';
 import ApprovalPage from './pages/ApprovalPage';
@@ -50,6 +51,11 @@ const OlimpKeluar = lazy(() => import('./pages/olimp/OlimpKeluar'));
 // Event/Lomba - halaman publik lomba berkala. Ikut dimuat terpisah (lazy)
 // dengan alasan yang sama seperti Web Olimp: siswa yang cuma mau mengerjakan
 // latihan tidak perlu ikut mengunduh layar ujian lomba beserta timernya.
+const CatatanDaftar = lazy(() => import('./pages/catatan/CatatanDaftar'));
+const Catatan = lazy(() => import('./pages/catatan/Catatan'));
+const CatatanMasuk = lazy(() => import('./pages/catatan/CatatanMasuk'));
+const CatatanBeli = lazy(() => import('./pages/catatan/CatatanBeli'));
+const CatatanPesanan = lazy(() => import('./pages/catatan/CatatanPesanan'));
 const EventList = lazy(() => import('./pages/event/EventList'));
 const EventDetail = lazy(() => import('./pages/event/EventDetail'));
 const EventDaftar = lazy(() => import('./pages/event/EventDaftar'));
@@ -195,6 +201,7 @@ function App() {
          <Route path="/student-web" element={<StudentWebPage />} />
          <Route path="/login" element={<LoginPage />} />
          <Route path="/signup" element={<SignupPage />} />
+         <Route path="/daftar" element={<DaftarLes />} />
         {/* Pendaftaran pengajar & admin: dua halaman terpisah, dan keduanya
             hanya bisa dibuka lewat link undangan dari dashboard admin. */}
         <Route path="/daftar-pengajar" element={<StaffSignupPage role="teacher" />} />
@@ -268,6 +275,11 @@ function App() {
          {/* Pusat Ujian: tempat mendaratnya SEMUA berkas .seb lomba.
              Sengaja di akar dan sependek mungkin - kalau berkasnya bermasalah,
              alamat ini yang harus bisa diketik ulang peserta dari ingatan. */}
+         <Route path="/catatan" element={<OlimpFallback><CatatanDaftar /></OlimpFallback>} />
+         <Route path="/catatan/masuk" element={<OlimpFallback><CatatanMasuk /></OlimpFallback>} />
+         <Route path="/catatan/:slug" element={<OlimpFallback><Catatan /></OlimpFallback>} />
+         <Route path="/catatan/:slug/beli" element={<OlimpFallback><CatatanBeli /></OlimpFallback>} />
+         <Route path="/catatan/pesanan/:orderId" element={<OlimpFallback><CatatanPesanan /></OlimpFallback>} />
          <Route path="/ujian" element={<OlimpFallback><PusatUjian /></OlimpFallback>} />
          <Route path="/event" element={<OlimpFallback><EventList /></OlimpFallback>} />
          <Route path="/event/:slug" element={<OlimpFallback><EventDetail /></OlimpFallback>} />
