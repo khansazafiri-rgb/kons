@@ -1,14 +1,18 @@
 import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Eye, Loader2, Plus, Save, Trash2, Upload, X } from 'lucide-react';
+import { Loader2, Plus, Save, Trash2, Upload, X } from 'lucide-react';
 import pb from '@/lib/pocketbaseClient';
 import { olimpLog } from '@/lib/olimp';
-import { buatSampul, pecahPdf } from '@/lib/olimpCatatan';
+import { bacaPdf } from '@/lib/olimpCatatan';
+import UnduhCatatan from '@/components/olimp/UnduhCatatan';
+import useUrlState from '@/lib/useUrlState';
+import PesananCatatan from '@/pages/olimp/admin/PesananCatatan';
+import PengaturanCatatan from '@/pages/olimp/admin/PengaturanCatatan';
 
-// CATATAN - unggah PDF, atur harga, dan buka akses pembeli.
+// CATATAN - pesanan masuk, katalog PDF, dan pengaturan penjualan.
 //
-// PDF dipecah jadi gambar per halaman DI BROWSER INI sebelum diunggah, jadi
-// berkas PDF-nya tidak pernah ada di server.
+// PDF asli disimpan terlindung di server. Yang diterima pembeli selalu salinan
+// yang sudah diberi nama dan emailnya.
 
 const inputCls = 'w-full rounded-xl border border-alba-300 bg-alba-50 px-3.5 py-2.5 text-sm text-stone-800 focus:border-maroon-300 focus:outline-none';
 const kartuCls = 'rounded-2xl border border-alba-200 bg-alba-50 shadow-card p-5';
@@ -20,14 +24,13 @@ const pesanGalat = (e) => {
   return rinci || e?.message || 'Terjadi kesalahan.';
 };
 
-export default function CatatanOlimp() {
+function KatalogCatatan() {
   const [notes, setNotes] = useState([]);
   const [subjects, setSubjects] = useState([]);
   const [peserta, setPeserta] = useState([]);
   const [akses, setAkses] = useState([]);
   const [draft, setDraft] = useState(null);
   const [berkas, setBerkas] = useState(null);
-  const [kemajuan, setKemajuan] = useState('');
   const [sibuk, setSibuk] = useState(false);
   const [error, setError] = useState('');
   const [beri, setBeri] = useState({ email: '', barang: '' });
@@ -45,72 +48,51 @@ export default function CatatanOlimp() {
   useEffect(muat, []);
 
   const namaBidang = (id) => subjects.find((s) => s.id === id)?.name || 'Tanpa bidang';
-  const buka = (n) => { setError(''); setBerkas(null); setDraft(n ? { ...n } : { title: '', subject: '', description: '', priceLabel: '', status: 'DRAFT' }); };
-
-  // Halaman baru diunggah dulu, baru yang lama dihapus - kalau unggahan putus
-  // di tengah jalan, isi catatan yang lama tetap utuh.
-  const unggahHalaman = async (noteId) => {
-    const lama = await pb.collection('olimp_note_pages').getFullList({ filter: `note = "${noteId}"`, fields: 'id', requestKey: null });
-    const baru = [];
-    let sampul = null;
-    try {
-      await pecahPdf(berkas, async (blob, i, total) => {
-        setKemajuan(`Mengunggah halaman ${i} dari ${total}…`);
-        const isi = new FormData();
-        isi.append('note', noteId);
-        isi.append('page', String(i));
-        isi.append('image', blob, `halaman-${i}.jpg`);
-        const rec = await pb.collection('olimp_note_pages').create(isi, { requestKey: null });
-        baru.push(rec.id);
-        if (i === 1) sampul = await buatSampul(blob);
-      });
-    } catch (e) {
-      await Promise.allSettled(baru.map((id) => pb.collection('olimp_note_pages').delete(id, { requestKey: null })));
-      throw e;
-    }
-    setKemajuan('Merapikan halaman lama…');
-    for (const p of lama) await pb.collection('olimp_note_pages').delete(p.id, { requestKey: null });
-    const isi = new FormData();
-    isi.append('pageCount', String(baru.length));
-    if (sampul) isi.append('cover', sampul, 'sampul.jpg');
-    await pb.collection('olimp_notes').update(noteId, isi);
-  };
+  const buka = (n) => { setError(''); setBerkas(null); setDraft(n ? { ...n } : { title: '', subject: '', description: '', status: 'DRAFT' }); };
 
   const simpan = async () => {
     if (!draft.title.trim() || !draft.subject) { setError('Judul dan bidang wajib diisi.'); return; }
-    if (draft.status === 'PUBLISHED' && !draft.pageCount && !berkas) { setError('Unggah PDF-nya dulu sebelum diterbitkan.'); return; }
+    if (draft.status === 'PUBLISHED' && !draft.pdf && !berkas) { setError('Unggah PDF-nya dulu sebelum diterbitkan.'); return; }
     setSibuk(true);
     setError('');
     const isi = {
       title: draft.title.trim(),
       subject: draft.subject,
       description: draft.description || '',
-      priceLabel: draft.priceLabel || '',
     };
     try {
-      // Catatan baru disimpan sebagai draf dulu: baru terbit setelah semua
-      // halamannya berhasil naik.
+      // Catatan baru disimpan sebagai draf dulu: baru terbit setelah PDF-nya
+      // naik dan terbukti bisa diberi watermark.
       let id = draft.id;
       if (id) await pb.collection('olimp_notes').update(id, isi);
       else {
         id = (await pb.collection('olimp_notes').create({ ...isi, status: 'DRAFT' })).id;
         setDraft((d) => ({ ...d, id }));
       }
-      if (berkas) await unggahHalaman(id);
+      if (berkas) {
+        const { halaman, sampul } = await bacaPdf(berkas);
+        const unggah = new FormData();
+        unggah.append('pdf', berkas);
+        unggah.append('pageCount', String(halaman));
+        unggah.append('cover', sampul, 'sampul.jpg');
+        const rec = await pb.collection('olimp_notes').update(id, unggah);
+        setBerkas(null);
+        setDraft((d) => ({ ...d, pdf: rec.pdf, pageCount: rec.pageCount }));
+      }
+      if (draft.status === 'PUBLISHED') await pb.send(`/api/olimp/catatan-unduh/${id}?uji=1`, { method: 'GET' });
       await pb.collection('olimp_notes').update(id, { status: draft.status });
       olimpLog('note_save', `Simpan catatan ${isi.title}`);
       setDraft(null);
     } catch (e) {
       setError('Gagal menyimpan: ' + pesanGalat(e));
     } finally {
-      setKemajuan('');
       setSibuk(false);
       muat();
     }
   };
 
   const hapus = async (n) => {
-    if (!window.confirm(`Hapus catatan "${n.title}" beserta semua halamannya? Pembeli tidak bisa membukanya lagi.`)) return;
+    if (!window.confirm(`Hapus catatan "${n.title}" beserta PDF-nya? Pembeli tidak bisa mengunduhnya lagi.`)) return;
     try {
       await pb.collection('olimp_notes').delete(n.id);
       olimpLog('note_delete', `Hapus catatan ${n.title}`, 'warning');
@@ -120,19 +102,9 @@ export default function CatatanOlimp() {
     }
   };
 
-  const simpanHargaPaket = async (s, harga) => {
-    if (harga === (s.notesBundlePrice || '')) return;
-    try {
-      await pb.collection('olimp_subjects').update(s.id, { notesBundlePrice: harga });
-      muat();
-    } catch (e) {
-      setError('Gagal menyimpan harga: ' + pesanGalat(e));
-    }
-  };
-
   const beriAkses = async () => {
     const orang = peserta.find((p) => (p.email || '').toLowerCase() === beri.email.trim().toLowerCase());
-    if (!orang) { setError('Email itu belum terdaftar di Web Olimp. Minta pembeli membuat akun dulu.'); return; }
+    if (!orang) { setError('Email itu belum terdaftar di Web Olimp. Akunnya dibuat otomatis saat pembeli memesan.'); return; }
     if (!beri.barang) { setError('Pilih catatan atau paket yang dibeli.'); return; }
     const [jenis, id] = beri.barang.split(':');
     if (akses.some((a) => a.user === orang.id && a[jenis] === id)) { setError('Akses itu sudah diberikan.'); return; }
@@ -165,8 +137,7 @@ export default function CatatanOlimp() {
     <div className="space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h2 className="font-display text-2xl font-semibold text-stone-800">Catatan</h2>
-          <p className="text-sm text-stone-500 mt-0.5">
+          <p className="text-sm text-stone-500">
             {notes.length} catatan · <Link to="/olimp/catatan" className="underline">lihat etalasenya</Link>
           </p>
         </div>
@@ -182,18 +153,17 @@ export default function CatatanOlimp() {
             <button onClick={() => setDraft(null)} disabled={sibuk} aria-label="Tutup" className={tombolTipis}><X size={14} /></button>
           </div>
           <input className={inputCls} placeholder="Judul" value={draft.title} onChange={(e) => setDraft({ ...draft, title: e.target.value })} />
-          <div className="grid sm:grid-cols-2 gap-3">
+          <div>
             <select className={inputCls} aria-label="Bidang" value={draft.subject} onChange={(e) => setDraft({ ...draft, subject: e.target.value })}>
               <option value="">Pilih bidang…</option>
               {subjects.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
             </select>
-            <input className={inputCls} placeholder="Harga satuan, mis. Rp25.000" value={draft.priceLabel || ''} onChange={(e) => setDraft({ ...draft, priceLabel: e.target.value })} />
           </div>
           <textarea className={inputCls} rows={3} placeholder="Deskripsi singkat (opsional)" value={draft.description || ''} onChange={(e) => setDraft({ ...draft, description: e.target.value })} />
           <label className="block">
             <span className="block text-xs font-semibold text-stone-600 mb-1">
               <Upload size={12} className="inline mr-1" />
-              {draft.pageCount ? `Ganti isi (sekarang ${draft.pageCount} halaman)` : 'File PDF'} - dari PowerPoint, simpan dulu sebagai PDF
+              {draft.pdf ? `Ganti PDF (sekarang ${draft.pageCount} halaman)` : 'File PDF'}, maksimal 50 MB
             </span>
             <input type="file" accept="application/pdf" className="text-sm" onChange={(e) => setBerkas(e.target.files?.[0] || null)} />
           </label>
@@ -205,7 +175,7 @@ export default function CatatanOlimp() {
             <button onClick={simpan} disabled={sibuk} className={tombolCls}>
               {sibuk ? <Loader2 size={15} className="animate-spin" /> : <Save size={15} />} Simpan
             </button>
-            {kemajuan && <span className="text-xs text-stone-500" role="status">{kemajuan} Jangan tutup halaman ini.</span>}
+            {sibuk && <span className="text-xs text-stone-500" role="status">Mengunggah dan memeriksa PDF. Jangan tutup halaman ini.</span>}
           </div>
         </div>
       )}
@@ -216,10 +186,10 @@ export default function CatatanOlimp() {
             <span className="min-w-0 flex-1">
               <span className="block font-semibold text-stone-800 truncate">{n.title}</span>
               <span className="block text-[11px] text-stone-500">
-                {namaBidang(n.subject)} · {n.pageCount || 0} halaman · {n.priceLabel || 'harga belum diisi'} · {n.status === 'PUBLISHED' ? 'Terbit' : 'Draf'}
+                {namaBidang(n.subject)} · {n.pdf ? `${n.pageCount} halaman` : 'PDF belum diunggah'} · {n.status === 'PUBLISHED' ? 'Terbit' : 'Draf'}
               </span>
             </span>
-            <Link to={`/olimp/catatan/${n.id}`} className={tombolTipis}><Eye size={13} /> Pratinjau</Link>
+            {n.pdf && <UnduhCatatan klien={pb} id={n.id} judul={n.title} />}
             <button onClick={() => buka(n)} disabled={sibuk} className={tombolTipis}>Ubah</button>
             <button onClick={() => hapus(n)} disabled={sibuk} aria-label={`Hapus ${n.title}`} className={tombolTipis}><Trash2 size={13} /></button>
           </li>
@@ -227,24 +197,9 @@ export default function CatatanOlimp() {
       </ul>
 
       <div className={kartuCls}>
-        <h3 className="font-semibold text-stone-800">Harga paket per bidang</h3>
+        <h3 className="font-semibold text-stone-800">Buka akses tanpa pesanan</h3>
         <p className="text-xs text-stone-500 mt-1 mb-3">
-          Pembeli paket mendapat semua catatan bidang itu, termasuk yang ditambahkan belakangan. Kosongkan kalau tidak dijual paketan.
-        </p>
-        <div className="grid sm:grid-cols-2 gap-3">
-          {subjects.map((s) => (
-            <label key={s.id} className="block">
-              <span className="block text-xs font-semibold text-stone-600 mb-1">{s.name}</span>
-              <input className={inputCls} defaultValue={s.notesBundlePrice || ''} placeholder="mis. Rp100.000" onBlur={(e) => simpanHargaPaket(s, e.target.value.trim())} />
-            </label>
-          ))}
-        </div>
-      </div>
-
-      <div className={kartuCls}>
-        <h3 className="font-semibold text-stone-800">Buka akses pembeli</h3>
-        <p className="text-xs text-stone-500 mt-1 mb-3">
-          Setelah pembayarannya kamu cek. Ini hanya membuka catatan, tidak membuka bank soal - tidak perlu ACC peserta.
+          Untuk hadiah atau pembelian di luar web. Pesanan yang kamu terima sudah terbuka otomatis dan ikut tercatat di sini. Bank soal tidak ikut terbuka.
         </p>
         <div className="grid sm:grid-cols-[1fr_1fr_auto] gap-3">
           <input className={inputCls} list="daftar-peserta-catatan" placeholder="Email akun Web Olimp pembeli" value={beri.email} onChange={(e) => setBeri({ ...beri, email: e.target.value })} />
@@ -253,7 +208,7 @@ export default function CatatanOlimp() {
           </datalist>
           <select className={inputCls} aria-label="Yang dibeli" value={beri.barang} onChange={(e) => setBeri({ ...beri, barang: e.target.value })}>
             <option value="">Yang dibeli…</option>
-            <optgroup label="Paket sebidang">
+            <optgroup label="Satu bidang">
               {subjects.map((s) => <option key={s.id} value={`subject:${s.id}`}>Semua catatan {s.name}</option>)}
             </optgroup>
             <optgroup label="Satuan">
@@ -276,6 +231,27 @@ export default function CatatanOlimp() {
           })}
         </ul>
       </div>
+    </div>
+  );
+}
+
+const BAGIAN = [['pesanan', 'Pesanan'], ['katalog', 'Katalog PDF'], ['pengaturan', 'Harga & pengaturan']];
+
+export default function CatatanOlimp() {
+  const [bagian, setBagian] = useUrlState('bagian', 'pesanan');
+  return (
+    <div>
+      <h2 className="font-display text-2xl font-semibold text-stone-800">Catatan</h2>
+      <div className="mt-3 mb-5 flex flex-wrap gap-x-5 border-b border-alba-200">
+        {BAGIAN.map(([k, l]) => (
+          <button key={k} type="button" aria-pressed={bagian === k} onClick={() => setBagian(k)} className={`-mb-px border-b-2 py-2.5 text-sm font-semibold ${bagian === k ? 'border-maroon-600 text-maroon-600' : 'border-transparent text-stone-500 hover:text-maroon-600'}`}>
+            {l}
+          </button>
+        ))}
+      </div>
+      {bagian === 'pesanan' && <PesananCatatan />}
+      {bagian === 'katalog' && <KatalogCatatan />}
+      {bagian === 'pengaturan' && <PengaturanCatatan />}
     </div>
   );
 }

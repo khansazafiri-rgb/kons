@@ -48,7 +48,8 @@ const OlimpSignup = lazy(() => import('./pages/olimp/OlimpSignup'));
 const OlimpAkun = lazy(() => import('./pages/olimp/OlimpAkun'));
 const OlimpKeluar = lazy(() => import('./pages/olimp/OlimpKeluar'));
 const OlimpCatatan = lazy(() => import('./pages/olimp/OlimpCatatan'));
-const OlimpCatatanBaca = lazy(() => import('./pages/olimp/OlimpCatatanBaca'));
+const OlimpCatatanBeli = lazy(() => import('./pages/olimp/OlimpCatatanBeli'));
+const OlimpCatatanPesanan = lazy(() => import('./pages/olimp/OlimpCatatanPesanan'));
 
 // Event/Lomba - halaman publik lomba berkala. Ikut dimuat terpisah (lazy)
 // dengan alasan yang sama seperti Web Olimp: siswa yang cuma mau mengerjakan
@@ -254,8 +255,9 @@ function App() {
              sesinya memang sudah selesai. */}
          <Route path="/olimp/keluar" element={<OlimpFallback><OlimpKeluar /></OlimpFallback>} />
          <Route path="/olimp/catatan" element={<OlimpFallback><OlimpCatatan /></OlimpFallback>} />
-        <Route path="/olimp/catatan/:noteId" element={<OlimpFallback><OlimpCatatanBaca /></OlimpFallback>} />
-        <Route path="/olimp/paket/:packageId" element={<OlimpFallback><OlimpBlueprint /></OlimpFallback>} />
+         <Route path="/olimp/catatan/beli" element={<OlimpFallback><OlimpCatatanBeli /></OlimpFallback>} />
+         <Route path="/olimp/catatan/pesanan/:orderId" element={<OlimpFallback><OlimpCatatanPesanan /></OlimpFallback>} />
+         <Route path="/olimp/paket/:packageId" element={<OlimpFallback><OlimpBlueprint /></OlimpFallback>} />
          <Route path="/olimp/kuis/:packageId" element={<OlimpFallback><OlimpQuiz /></OlimpFallback>} />
          <Route path="/olimp/hasil/:attemptId" element={<OlimpFallback><OlimpResult /></OlimpFallback>} />
          <Route path="/olimp/peringkat" element={<OlimpFallback><OlimpLeaderboard /></OlimpFallback>} />

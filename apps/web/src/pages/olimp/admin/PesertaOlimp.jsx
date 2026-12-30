@@ -54,8 +54,8 @@ export default function PesertaOlimp() {
 
   const muat = () => {
     // Terpisah dari muatan utama: daftar peserta tetap tampil walau ini gagal.
-    pb.collection('olimp_note_access').getFullList({ fields: 'user' })
-      .then((a) => setPembeliCatatan(new Set(a.map((x) => x.user))))
+    Promise.all(['olimp_note_access', 'olimp_note_orders'].map((c) => pb.collection(c).getFullList({ fields: 'user' })))
+      .then((a) => setPembeliCatatan(new Set(a.flat().map((x) => x.user))))
       .catch(() => {});
     Promise.all([
       pb.collection('olimp_users').getFullList({ sort: '-created' }),

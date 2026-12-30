@@ -2,6 +2,7 @@ import React, { createContext, useContext, useEffect, useMemo, useState } from '
 import pbo from '@/lib/olimpClient';
 import pb from '@/lib/pocketbaseClient';
 import { useAuth } from '@/context/AuthContext';
+import { ambilPesanan } from '@/lib/olimpCatatan';
 
 // SIAPA YANG SEDANG MEMBUKA WEB OLIMP
 //
@@ -78,13 +79,14 @@ export function OlimpAuthProvider({ children }) {
     // `lomba` = akun peserta lomba (dibuat dari halaman daftar lomba mode
     // Google Form). Boleh masuk supaya bisa mendaftar & mengerjakan lomba;
     // bank soal Web Olimp tetap tertutup oleh gerbang di lib/olimp.js.
-    // Pembeli catatan boleh masuk walau langganan soalnya belum/tidak aktif.
+    // Pembeli catatan (akses atau pesanan) boleh masuk walau langganan soalnya
+    // belum/tidak aktif: mereka perlu melihat status pesanan dan mengunduh.
     // Bank soal tetap tertutup oleh gerbang di lib/olimp.js.
     const punyaCatatan = status !== 'active' && status !== 'lomba' && status !== 'rejected'
-      && await pbo.collection('olimp_note_access')
-        .getList(1, 1, { filter: `user = "${rec.id}"` })
-        .then((r) => r.totalItems > 0)
-        .catch(() => false);
+      && (await Promise.all([
+        pbo.collection('olimp_note_access').getList(1, 1, { filter: `user = "${rec.id}"` }).then((r) => r.totalItems > 0).catch(() => false),
+        ambilPesanan(pbo).then((o) => o.length > 0).catch(() => false),
+      ])).some(Boolean);
     if (status !== 'active' && status !== 'lomba' && !punyaCatatan) {
       pbo.authStore.clear();
       throw new Error(STATUS_PESAN[status] || 'Akun ini belum aktif. Hubungi admin PCV.');

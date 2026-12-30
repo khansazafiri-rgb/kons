@@ -27,7 +27,7 @@ import CatatanOlimp from '@/pages/olimp/admin/CatatanOlimp';
 const TABS = [
   { key: 'Paket Soal', desc: 'Rancang paket, blueprint, dan terbitkan' },
   { key: 'Edit Soal', desc: 'Mata kuliah → topik → soal' },
-  { key: 'Catatan', desc: 'Unggah PDF, harga, dan akses pembeli' },
+  { key: 'Catatan', desc: 'Pesanan, PDF, harga promo, dan akses' },
   { key: 'Mata Kuliah', desc: 'Cabang olimpiade & kode soal' },
   { key: 'Paket Langganan', desc: 'Yang dipilih peserta saat mendaftar' },
   { key: 'Peserta', desc: 'Hak akses, langganan, reset device' },
