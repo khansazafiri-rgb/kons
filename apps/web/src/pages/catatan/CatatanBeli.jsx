@@ -53,13 +53,13 @@ export default function CatatanBeli() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [slug]);
 
-  const dijual = (data?.subjects || []).map((b) => ({ ...b, notes: b.notes.filter((n) => !n.owned && !n.menunggu) })).filter((b) => b.notes.length);
-  const pilihan = dicentang.filter((id) => dijual.some((b) => b.notes.some((n) => n.id === id)));
+  const dijual = (data?.catatan || []).filter((n) => !n.owned && !n.menunggu);
+  const pilihan = dicentang.filter((id) => dijual.some((n) => n.id === id));
   const jumlah = pilihan.length;
   const hitungan = data ? hitungHarga(data.harga, jumlah) : null;
   const total = hitungan?.total || 0;
   const berikut = data?.harga.find((h) => h.min > jumlah);
-  const sisaJual = dijual.reduce((a, b) => a + b.notes.length, 0);
+  const sisaJual = dijual.length;
 
   const kirim = async (e) => {
     e.preventDefault();
@@ -114,20 +114,17 @@ export default function CatatanBeli() {
             <section className={kartuCls}>
               <h2 className="font-display text-lg font-semibold text-stone-800 mb-3">Catatan yang dibeli</h2>
               <TabelHarga harga={data.harga} dipakai={hitungan?.paket} />
-              {dijual.map((b) => (
-                <fieldset key={b.id} className="mt-4">
-                  <legend className="text-xs font-semibold text-stone-500 mb-1">{b.name}</legend>
-                  {b.notes.map((n) => (
-                    <label key={n.id} className="flex items-center gap-3 py-2 text-sm text-stone-800 cursor-pointer">
-                      <input type="checkbox" className="w-4 h-4 accent-maroon-600" checked={pilihan.includes(n.id)} onChange={() => toggle(n.id)} />
-                      <span className="flex-1">
-                        {n.title}
-                        <span className="block text-xs text-stone-500">{isiCatatan(n)}</span>
-                      </span>
-                    </label>
-                  ))}
-                </fieldset>
-              ))}
+              <div className="mt-4">
+                {dijual.map((n) => (
+                  <label key={n.id} className="flex items-center gap-3 py-2 text-sm text-stone-800 cursor-pointer">
+                    <input type="checkbox" className="w-4 h-4 accent-maroon-600" checked={pilihan.includes(n.id)} onChange={() => toggle(n.id)} />
+                    <span className="min-w-0 flex-1">
+                      {n.title}
+                      <span className="block text-xs text-stone-500">{isiCatatan(n)}</span>
+                    </span>
+                  </label>
+                ))}
+              </div>
               <div className="mt-4 pt-4 border-t border-alba-200 flex items-end justify-between gap-4" aria-live="polite">
                 <span className="text-sm text-stone-600">
                   {jumlah} catatan

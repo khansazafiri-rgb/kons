@@ -2,33 +2,35 @@ import React, { useState } from 'react';
 import { Download, Loader2 } from 'lucide-react';
 import { unduhCatatan } from '@/lib/olimpCatatan';
 
-// Tombol unduh satu catatan: satu tombol, atau dua kalau ada PDF jawabannya.
-// Menyiapkan watermark bisa makan beberapa detik, jadi tombolnya memberi tahu
-// sedang apa.
-export default function UnduhCatatan({ klien, id, judul, jawaban = false, className = '' }) {
+// Tombol unduh satu catatan: satu tombol per PDF di dalamnya. Kalau isinya cuma
+// satu, berkasnya memakai judul catatan. Menyiapkan watermark bisa makan
+// beberapa detik, jadi tombolnya memberi tahu sedang apa.
+export default function UnduhCatatan({ klien, judul, files, className = '' }) {
   const [sibuk, setSibuk] = useState('');
   const [error, setError] = useState('');
+  const banyak = files.length > 1;
 
-  const unduh = async (bagian) => {
-    setSibuk(bagian);
+  const unduh = async (f) => {
+    setSibuk(f.id);
     setError('');
-    try { await unduhCatatan(klien, id, judul, bagian); } catch (e) { setError(e?.message || 'PDF gagal diunduh.'); }
+    try { await unduhCatatan(klien, f.id, banyak ? f.judul : judul); } catch (e) { setError(e?.message || 'PDF gagal diunduh.'); }
     setSibuk('');
   };
 
   return (
     <div className={className}>
-      <div className="flex flex-wrap gap-2">
-        {(jawaban ? [['catatan', 'Catatan'], ['jawaban', 'Jawaban']] : [['catatan', 'Unduh PDF']]).map(([bagian, label]) => (
+      <div className="space-y-2">
+        {files.map((f) => (
           <button
-            key={bagian}
+            key={f.id}
             type="button"
-            onClick={() => unduh(bagian)}
+            onClick={() => unduh(f)}
             disabled={!!sibuk}
-            aria-label={jawaban ? `Unduh ${bagian} ${judul}` : `Unduh PDF ${judul}`}
-            className="flex-1 inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-lg bg-maroon-600 text-alba-50 text-sm font-semibold px-4 py-2.5 hover:bg-maroon-700 disabled:opacity-60 transition-colors"
+            aria-label={`Unduh ${banyak ? f.judul : judul}`}
+            className={`w-full inline-flex items-center gap-2 rounded-lg bg-maroon-600 text-alba-50 text-sm font-semibold px-4 py-2.5 hover:bg-maroon-700 disabled:opacity-60 transition-colors ${banyak ? 'text-left' : 'justify-center whitespace-nowrap'}`}
           >
-            {sibuk === bagian ? <Loader2 size={15} className="animate-spin" /> : <Download size={15} />} {sibuk === bagian ? 'Menyiapkan…' : label}
+            {sibuk === f.id ? <Loader2 size={15} className="shrink-0 animate-spin" /> : <Download size={15} className="shrink-0" />}
+            <span className="min-w-0 break-words">{sibuk === f.id ? 'Menyiapkan…' : banyak ? f.judul : 'Unduh PDF'}</span>
           </button>
         ))}
       </div>

@@ -106,9 +106,10 @@ export default function LombaCatatan() {
     setError('');
     try {
       const { totalItems: catatan } = await pb.collection('olimp_notes').getList(1, 1, { filter: `lomba = "${l.id}"` });
+      const { totalItems: berkas } = await pb.collection('olimp_note_files').getList(1, 1, { filter: `lomba = "${l.id}"` });
       const { totalItems: pesanan } = await pb.collection('olimp_note_orders').getList(1, 1, { filter: `lomba = "${l.id}"` });
-      if (catatan || pesanan) {
-        setError(`${l.nama} masih punya ${catatan} catatan dan ${pesanan} pesanan, jadi tidak bisa dihapus. Ubah statusnya jadi Ditutup atau Draf saja.`);
+      if (catatan || berkas || pesanan) {
+        setError(`${l.nama} masih punya ${catatan} kelompok, ${berkas} PDF, dan ${pesanan} pesanan, jadi tidak bisa dihapus. Ubah statusnya jadi Ditutup atau Draf saja.`);
         return;
       }
       await pb.collection('olimp_note_lomba').delete(l.id);
@@ -148,7 +149,7 @@ export default function LombaCatatan() {
         <button type="button" onClick={() => setBaru(true)} className={tombolCls}><Plus size={15} /> Lomba Baru</button>
       )}
       {!lomba && !error && <p className="text-sm text-stone-500">Memuat…</p>}
-      {lomba && !lomba.length && !baru && <p className="text-sm text-stone-500">Belum ada lomba. Buat dulu, lalu unggah catatannya di dalamnya.</p>}
+      {lomba && !lomba.length && !baru && <p className="text-sm text-stone-500">Belum ada lomba. Buat dulu, lalu unggah PDF-nya di dalamnya.</p>}
       <ul className="space-y-2">
         {lomba?.map((l) => (
           <li key={l.id}>
