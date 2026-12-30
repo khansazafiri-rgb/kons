@@ -1,8 +1,9 @@
 import React, { useEffect, useState } from 'react';
 import { Link, Navigate, useParams } from 'react-router-dom';
 import { ArrowLeft, MessageCircle, RefreshCw } from 'lucide-react';
-import OlimpShell from '@/components/olimp/OlimpShell';
-import UnduhCatatan from '@/components/olimp/UnduhCatatan';
+import FormMasukPeserta from '@/pages/event/FormMasukPeserta';
+import CatatanLayout, { masukCatatan } from '@/pages/catatan/CatatanLayout';
+import UnduhCatatan from '@/pages/catatan/UnduhCatatan';
 import { useOlimpAuth } from '@/context/OlimpAuthContext';
 import { STATUS_PESANAN, ambilPesanan, rupiah } from '@/lib/olimpCatatan';
 
@@ -11,7 +12,7 @@ import { STATUS_PESANAN, ambilPesanan, rupiah } from '@/lib/olimpCatatan';
 // Link inilah yang ikut di pesan WhatsApp. Dibuka pembeli: status dan tombol
 // unduh. Dibuka admin: langsung ke pesanan yang sama di dashboard.
 
-export default function OlimpCatatanPesanan() {
+export default function CatatanPesanan() {
   const { orderId } = useParams();
   const sesi = useOlimpAuth();
   const [orders, setOrders] = useState(null);
@@ -27,13 +28,19 @@ export default function OlimpCatatanPesanan() {
   }, [sesi.kind, sesi.user?.id]);
 
   const o = orders?.find((x) => x.id === orderId);
-  if (!sesi.kind) return <Navigate to={`/olimp/masuk?return_to=${encodeURIComponent(`/olimp/catatan/pesanan/${orderId}`)}`} replace />;
+  if (!sesi.kind) {
+    return (
+      <CatatanLayout tanpaAkun>
+        <FormMasukPeserta masuk={masukCatatan} onMasuk={() => {}} keterangan="Pakai email dan password saat kamu memesan catatan ini." />
+      </CatatanLayout>
+    );
+  }
   if (sesi.kind === 'admin' || (orders && !o && sesi.adminPcv)) return <Navigate to={`/olimp/admin?tab=Catatan&pesanan=${orderId}`} replace />;
 
   return (
-    <OlimpShell>
-      <div className="max-w-xl mx-auto">
-        <Link to="/olimp/catatan" className="inline-flex items-center gap-1.5 text-xs font-semibold text-stone-500 hover:text-maroon-600 mb-4">
+    <CatatanLayout lebar="max-w-xl">
+      <div>
+        <Link to="/catatan" className="inline-flex items-center gap-1.5 text-xs font-semibold text-stone-500 hover:text-maroon-600 mb-4">
           <ArrowLeft size={13} /> Semua catatan
         </Link>
         {error && <p role="alert" className="mb-4 rounded-xl border border-red-200 bg-red-50 text-red-700 text-sm px-4 py-3">{error}</p>}
@@ -60,7 +67,7 @@ export default function OlimpCatatanPesanan() {
                 <p>{o.alasan ? <>Alasan dari admin: <b>{o.alasan}</b></> : 'Pembayaranmu belum bisa dikonfirmasi.'}</p>
                 <p className="mt-3 flex flex-wrap gap-x-4 gap-y-1 font-semibold text-maroon-600">
                   <a className="underline" href={o.wa} target="_blank" rel="noopener noreferrer">Tanya admin</a>
-                  <Link className="underline" to={`/olimp/catatan/beli?pilih=${o.items.map((i) => i.id).join(',')}`}>Pesan lagi</Link>
+                  <Link className="underline" to={`/catatan/beli?pilih=${o.items.map((i) => i.id).join(',')}`}>Pesan lagi</Link>
                 </p>
               </div>
             )}
@@ -77,6 +84,6 @@ export default function OlimpCatatanPesanan() {
           </div>
         )}
       </div>
-    </OlimpShell>
+    </CatatanLayout>
   );
 }

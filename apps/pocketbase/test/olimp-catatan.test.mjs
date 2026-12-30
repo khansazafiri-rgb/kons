@@ -119,12 +119,12 @@ try {
   assert.equal(o1.total, 80000);
   assert.equal(o1.nomor, 'CTT-0001');
   const wa = new URL(o1.wa).searchParams.get('text');
-  assert.ok(wa.includes('CTT-0001') && wa.includes('order ke-1') && wa.includes('Rp80.000') && wa.includes(`/olimp/catatan/pesanan/${o1.id}`), wa);
+  assert.ok(wa.includes('CTT-0001') && wa.includes('order ke-1') && wa.includes('Rp80.000') && wa.includes(`/catatan/pesanan/${o1.id}`), wa);
   await pesan({ catatan: [catatan[0]] }, { status: 400 }); // email sudah punya akun
 
   const login = (e) => minta('POST', '/api/collections/olimp_users/auth-with-password', { body: { identity: e, password: 'rahasia123' } });
   const budi = await login('budi@gmail.com');
-  assert.equal(budi.record.status, 'pending');
+  assert.equal(budi.record.status, 'catatan');
   await pesan({ catatan: [catatan[0]] }, { token: budi.token, status: 400 }); // masih menunggu
 
   // --- sebelum diterima: tertutup ---

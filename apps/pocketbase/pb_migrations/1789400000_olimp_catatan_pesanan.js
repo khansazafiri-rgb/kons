@@ -63,6 +63,16 @@ migrate(
       app.save(awal);
     }
 
+    // Akun yang dibuat saat memesan catatan: bukan pendaftar bank soal, jadi
+    // tidak boleh muncul di antrean "menunggu ACC" (sama seperti "lomba").
+    const akun = app.findCollectionByNameOrId("olimp_users");
+    const status = akun.fields.getByName("status");
+    const nilai = JSON.parse(JSON.stringify(status.values));
+    if (nilai.indexOf("catatan") === -1) {
+      status.values = nilai.concat(["catatan"]);
+      app.save(akun);
+    }
+
     if (!has("olimp_note_orders")) {
       const olimpUsers = app.findCollectionByNameOrId("olimp_users");
       app.save(new Collection({

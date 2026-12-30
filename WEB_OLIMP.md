@@ -49,13 +49,17 @@ dan hitungan sisa hari langganan di kanan atas.
 
 ## Catatan (PDF bertanda air)
 
-Alur pembeli, di browser biasa (tidak perlu SEB):
+Halaman publik di luar Web Olimp, seperti Event & Lomba: menu, kerangka, dan form
+masuknya sendiri. Hanya akunnya (`olimp_users`) yang sama. Akun yang dibuat di sini
+berstatus `catatan`: tidak masuk antrean ACC dan ditolak di `/olimp/masuk`.
 
-1. `/olimp/catatan`: mencentang catatan; total mengikuti paket harga.
-2. `/olimp/catatan/beli`: data diri, rekening, bukti transfer. Pembeli baru
-   sekaligus dibuatkan akun `olimp_users` (status `pending`, jadi bank soal tetap tertutup).
+Alur pembeli:
+
+1. `/catatan`: mencentang catatan; total mengikuti paket harga.
+2. `/catatan/beli`: data diri, rekening, bukti transfer. Pembeli baru
+   sekaligus dibuatkan akun `olimp_users` (status `catatan`).
 3. WhatsApp admin terbuka dengan pesan berisi nomor order dan link pesanan.
-4. Setelah admin menerima: unduh PDF dari `/olimp/catatan` atau halaman pesanan.
+4. Setelah admin menerima: unduh PDF dari `/catatan` atau halaman pesanan.
 
 Alur admin (Dashboard Olimp -> tab **Catatan**, super admin): **Pesanan** (bukti
 transfer, terima/tolak), **Katalog PDF** (unggah, terbit, buka akses tanpa
@@ -71,7 +75,7 @@ dibulatkan ke Rp100. Hitungannya ada di dua tempat dan diuji supaya sama:
 | `pb_migrations/1789200000_olimp_catatan.js`, `1789400000_olimp_catatan_pesanan.js` | `olimp_notes`, `olimp_note_access`, `olimp_note_orders`, `olimp_note_settings` |
 | `pb_hooks/olimp-catatan.pb.js` + `olimp-catatan-lib.js` | Etalase, checkout, terima/tolak, unduh, notifikasi |
 | `pocketbase/tools/cap-pdf.mjs` | Mencap nama dan email di setiap halaman (Node + pdf-lib) |
-| `web/src/pages/olimp/OlimpCatatan*.jsx` | Etalase, checkout, halaman pesanan |
+| `web/src/pages/catatan/*.jsx` | Etalase, masuk, checkout, halaman pesanan |
 | `web/src/pages/olimp/admin/{CatatanOlimp,PesananCatatan,PengaturanCatatan}.jsx` | Dashboard |
 | `pocketbase/test/olimp-catatan.test.mjs` | Uji seluruh alur dengan Telegram/Google tiruan |
 

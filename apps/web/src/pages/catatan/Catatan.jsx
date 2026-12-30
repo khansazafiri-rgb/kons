@@ -1,8 +1,8 @@
 import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowRight, BookOpen, Check, Clock, Plus } from 'lucide-react';
-import OlimpShell from '@/components/olimp/OlimpShell';
-import UnduhCatatan from '@/components/olimp/UnduhCatatan';
+import CatatanLayout from '@/pages/catatan/CatatanLayout';
+import UnduhCatatan from '@/pages/catatan/UnduhCatatan';
 import { useOlimpAuth } from '@/context/OlimpAuthContext';
 import { STATUS_PESANAN, ambilKatalog, ambilPesanan, hitungTotal, rupiah } from '@/lib/olimpCatatan';
 import usePilihanCatatan from '@/lib/usePilihanCatatan';
@@ -10,7 +10,7 @@ import usePilihanCatatan from '@/lib/usePilihanCatatan';
 // ETALASE CATATAN
 //
 // Siapa saja boleh melihat judul, sampul, dan harga. Yang belum dipunya bisa
-// dicentang lalu dibayar di /olimp/catatan/beli; yang sudah diterima admin bisa
+// dicentang lalu dibayar di /catatan/beli; yang sudah diterima admin bisa
 // langsung diunduh dari sini.
 
 export function TabelHarga({ harga, aktif = 0 }) {
@@ -67,7 +67,7 @@ function Kartu({ note, sesi, bisaBeli, dipilih, onPilih }) {
   );
 }
 
-export default function OlimpCatatan() {
+export default function Catatan() {
   const sesi = useOlimpAuth();
   const [data, setData] = useState(null);
   const [pesanan, setPesanan] = useState([]);
@@ -91,7 +91,7 @@ export default function OlimpCatatan() {
   const total = data ? hitungTotal(data.harga, pilihan.length) : 0;
 
   return (
-    <OlimpShell>
+    <CatatanLayout>
       <header className="mb-8">
         <h1 className="font-display text-3xl font-semibold text-stone-800">Catatan olimpiade</h1>
         <p className="mt-2 text-sm text-stone-600 max-w-2xl leading-relaxed">
@@ -99,11 +99,6 @@ export default function OlimpCatatan() {
         </p>
         {data && data.harga.length > 0 && <div className="mt-5"><TabelHarga harga={data.harga} aktif={pilihan.length} /></div>}
         {data && !data.buka && <p className="mt-4 text-sm text-stone-600">Pembelian sedang ditutup.</p>}
-        {!sesi.kind && (
-          <p className="mt-4 text-sm text-stone-600">
-            Sudah pernah beli? <Link to="/olimp/masuk?return_to=%2Folimp%2Fcatatan" className="font-semibold text-maroon-600 underline">Masuk</Link> untuk mengunduh.
-          </p>
-        )}
       </header>
 
       {error && <p role="alert" className="rounded-xl border border-red-200 bg-red-50 text-red-700 text-sm px-4 py-3">{error}</p>}
@@ -116,7 +111,7 @@ export default function OlimpCatatan() {
           <ul className="rounded-2xl border border-alba-200 divide-y divide-alba-200">
             {pesanan.map((o) => (
               <li key={o.id}>
-                <Link to={`/olimp/catatan/pesanan/${o.id}`} className="flex flex-wrap items-center gap-x-4 gap-y-1 px-4 py-3 text-sm hover:bg-maroon-50/50">
+                <Link to={`/catatan/pesanan/${o.id}`} className="flex flex-wrap items-center gap-x-4 gap-y-1 px-4 py-3 text-sm hover:bg-maroon-50/50">
                   <b className="text-stone-800">{o.nomor}</b>
                   <span className="text-stone-600">{o.items.length} catatan, {rupiah(o.total)}</span>
                   <span className={`ml-auto rounded-full border text-xs font-semibold px-2.5 py-0.5 ${STATUS_PESANAN[o.status].cls}`}>{STATUS_PESANAN[o.status].teks}</span>
@@ -144,11 +139,11 @@ export default function OlimpCatatan() {
             {pilihan.length} catatan
             <b className="block text-lg text-stone-800">{total ? rupiah(total) : `Minimal ${data.harga[0].min} catatan`}</b>
           </p>
-          <Link to={`/olimp/catatan/beli?pilih=${pilihan.join(',')}`} className="inline-flex items-center gap-2 rounded-xl bg-maroon-600 text-alba-50 text-sm font-semibold px-6 py-3 hover:bg-maroon-700 transition-colors">
+          <Link to={`/catatan/beli?pilih=${pilihan.join(',')}`} className="inline-flex items-center gap-2 rounded-xl bg-maroon-600 text-alba-50 text-sm font-semibold px-6 py-3 hover:bg-maroon-700 transition-colors">
             Lanjut bayar <ArrowRight size={15} />
           </Link>
         </div>
       )}
-    </OlimpShell>
+    </CatatanLayout>
   );
 }

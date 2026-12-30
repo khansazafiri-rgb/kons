@@ -110,7 +110,7 @@ routerAdd("POST", "/api/olimp/catatan-pesan", (e) => {
       u.set("name", nama);
       u.set("whatsapp", wa);
       u.set("asalKampus", kampus);
-      u.set("status", "pending"); // bank soal tetap tertutup
+      u.set("status", "catatan"); // di luar antrean ACC, dan bank soal tetap tertutup
       tx.save(u);
       userId = u.id;
     } else {

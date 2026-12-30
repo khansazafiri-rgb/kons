@@ -2,11 +2,12 @@ import React, { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { ArrowLeft, Copy, Loader2, Upload } from 'lucide-react';
 import { toast } from 'sonner';
-import OlimpShell from '@/components/olimp/OlimpShell';
+import CatatanLayout from '@/pages/catatan/CatatanLayout';
 import { useOlimpAuth } from '@/context/OlimpAuthContext';
 import { ambilKatalog, hitungTotal, kirimPesanan, rupiah } from '@/lib/olimpCatatan';
+import { tautanMasuk } from '@/lib/returnTo';
 import usePilihanCatatan from '@/lib/usePilihanCatatan';
-import { TabelHarga } from '@/pages/olimp/OlimpCatatan';
+import { TabelHarga } from '@/pages/catatan/Catatan';
 
 // CHECKOUT CATATAN
 //
@@ -27,7 +28,7 @@ function Isian({ label, lebar = false, children }) {
   );
 }
 
-export default function OlimpCatatanBeli() {
+export default function CatatanBeli() {
   const sesi = useOlimpAuth();
   const navigate = useNavigate();
   const peserta = sesi.kind === 'peserta' ? sesi.user : null;
@@ -78,7 +79,7 @@ export default function OlimpCatatanBeli() {
       // Pesanannya sudah masuk. Gagal masuk otomatis tidak boleh terlihat
       // seperti pesanan gagal: halaman pesanan akan meminta login.
       if (!peserta) await sesi.pbFor.collection('olimp_users').authWithPassword(f.email.trim().toLowerCase(), f.password).catch(() => {});
-      navigate(`/olimp/catatan/pesanan/${order.id}`, { replace: true });
+      navigate(`/catatan/pesanan/${order.id}`, { replace: true });
       setTimeout(() => window.location.assign(order.wa), 1500);
     } catch (err) {
       setError(err?.response?.message || err?.message || 'Pesanan gagal dikirim. Coba lagi.');
@@ -96,9 +97,9 @@ export default function OlimpCatatanBeli() {
       : data && !sisaJual ? 'Semua catatan yang dijual sudah kamu punya atau sedang menunggu konfirmasi.' : '';
 
   return (
-    <OlimpShell>
-      <div className="max-w-2xl mx-auto">
-        <Link to={`/olimp/catatan${jumlah ? `?pilih=${pilihan.join(',')}` : ''}`} className="inline-flex items-center gap-1.5 text-xs font-semibold text-stone-500 hover:text-maroon-600 mb-4">
+    <CatatanLayout lebar="max-w-2xl" tanpaAkun>
+      <div>
+        <Link to={`/catatan${jumlah ? `?pilih=${pilihan.join(',')}` : ''}`} className="inline-flex items-center gap-1.5 text-xs font-semibold text-stone-500 hover:text-maroon-600 mb-4">
           <ArrowLeft size={13} /> Semua catatan
         </Link>
         <h1 className="font-display text-3xl font-semibold text-stone-800 mb-6">Beli catatan</h1>
@@ -140,7 +141,7 @@ export default function OlimpCatatanBeli() {
               <p className="mt-1 mb-4 text-xs text-stone-500">
                 {peserta
                   ? <>Memakai akun <b>{peserta.email}</b>. Nama dan email ini dicetak di PDF-mu.</>
-                  : <>Nama dan email dicetak di PDF-mu. Email dan password dipakai masuk untuk mengunduh. Sudah punya akun? <Link className="font-semibold text-maroon-600 underline" to={`/olimp/masuk?return_to=${encodeURIComponent(`/olimp/catatan/beli?pilih=${pilihan.join(',')}`)}`}>Masuk</Link></>}
+                  : <>Nama dan email dicetak di PDF-mu. Email dan password dipakai masuk untuk mengunduh. Sudah punya akun? <Link className="font-semibold text-maroon-600 underline" to={tautanMasuk('/catatan/masuk', `/catatan/beli?pilih=${pilihan.join(',')}`)}>Masuk</Link></>}
               </p>
               <div className="grid sm:grid-cols-2 gap-4">
                 <Isian label="Nama lengkap" lebar><input required maxLength={120} className={inputCls} value={f.nama} onChange={isi('nama')} autoComplete="name" /></Isian>
@@ -189,6 +190,6 @@ export default function OlimpCatatanBeli() {
         )}
         {error && !data && <p role="alert" className="rounded-xl border border-red-200 bg-red-50 text-red-700 text-sm px-4 py-3">{error}</p>}
       </div>
-    </OlimpShell>
+    </CatatanLayout>
   );
 }

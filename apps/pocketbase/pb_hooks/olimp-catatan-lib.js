@@ -88,7 +88,7 @@ function linkWa(app, s, order) {
     jumlah: String(order.getInt("jumlah")),
     catatan: json(order, "items", []).map((i) => "- " + i.judul).join("\n"),
     total: rupiah(order.getFloat("total")),
-    link: appUrl(app) + "/olimp/catatan/pesanan/" + order.id,
+    link: appUrl(app) + "/catatan/pesanan/" + order.id,
   };
   const teks = (s.getString("templateWa") || TEMPLATE_WA).replace(/\{(\w+)\}/g, (utuh, k) => (k in isi ? isi[k] : utuh));
   return "https://wa.me/" + s.getString("waAdmin").replace(/\D/g, "").replace(/^0/, "62") + "?text=" + encodeURIComponent(teks);

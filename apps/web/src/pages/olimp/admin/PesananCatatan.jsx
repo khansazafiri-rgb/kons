@@ -12,7 +12,7 @@ const tombolTipis = 'inline-flex items-center gap-1.5 rounded-lg border border-a
 const nomor = (o) => `CTT-${String(o.urutan).padStart(4, '0')}`;
 const waPembeli = (o) => {
   const teks = o.status === 'diterima'
-    ? `Halo ${o.nama}, pembayaran ${nomor(o)} sudah kami terima. Catatannya bisa diunduh di sini: ${window.location.origin}/olimp/catatan/pesanan/${o.id}`
+    ? `Halo ${o.nama}, pembayaran ${nomor(o)} sudah kami terima. Catatannya bisa diunduh di sini: ${window.location.origin}/catatan/pesanan/${o.id}`
     : o.status === 'ditolak'
       ? `Halo ${o.nama}, pembayaran ${nomor(o)} belum bisa kami konfirmasi.${o.alasan ? ` Alasannya: ${o.alasan}` : ''}`
       : `Halo ${o.nama}, soal pesanan catatan ${nomor(o)}:`;

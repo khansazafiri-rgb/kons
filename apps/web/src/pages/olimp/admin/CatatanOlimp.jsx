@@ -4,7 +4,7 @@ import { Loader2, Plus, Save, Trash2, Upload, X } from 'lucide-react';
 import pb from '@/lib/pocketbaseClient';
 import { olimpLog } from '@/lib/olimp';
 import { bacaPdf } from '@/lib/olimpCatatan';
-import UnduhCatatan from '@/components/olimp/UnduhCatatan';
+import UnduhCatatan from '@/pages/catatan/UnduhCatatan';
 import useUrlState from '@/lib/useUrlState';
 import PesananCatatan from '@/pages/olimp/admin/PesananCatatan';
 import PengaturanCatatan from '@/pages/olimp/admin/PengaturanCatatan';
@@ -138,7 +138,7 @@ function KatalogCatatan() {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <p className="text-sm text-stone-500">
-            {notes.length} catatan · <Link to="/olimp/catatan" className="underline">lihat etalasenya</Link>
+            {notes.length} catatan · <Link to="/catatan" className="underline">lihat etalasenya</Link>
           </p>
         </div>
         <button onClick={() => buka(null)} className={tombolCls}><Plus size={15} /> Catatan Baru</button>
