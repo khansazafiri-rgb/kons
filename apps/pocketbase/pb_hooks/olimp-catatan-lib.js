@@ -251,11 +251,15 @@ function unggahBukti(app, IN, s, order) {
   }
 }
 
+// Isi pesan mengikuti keadaan pesanan saat ini, jadi dipakai juga untuk
+// memperbarui pesan lama setelah pesanannya diproses atau diubah.
 function pesanTelegram(app, IN, order) {
   const e = IN.esc;
   const dashboard = appUrl(app) + "/olimp/admin?tab=Catatan&pesanan=" + order.id;
   const drive = order.getString("driveUrl");
-  return [
+  const status = order.getString("status");
+  const awal = order.getFloat("totalAwal");
+  const baris = [
     "<b>Pesanan catatan: " + e(lombaPesanan(app, order).nama) + "</b>",
     "Nomor: <code>" + nomor(order) + "</code> (order ke-" + order.getInt("urutan") + ")",
     "",
@@ -272,10 +276,202 @@ function pesanTelegram(app, IN, order) {
       "",
       "Total: <b>" + rupiah(order.getFloat("total")) + "</b>" +
         (order.getString("rincianHarga") ? " (paket " + e(order.getString("rincianHarga")) + ")" : ""),
-      "Bukti transfer: " + (drive ? '<a href="' + e(drive) + '">buka di Google Drive</a>' : "lihat di dashboard"),
-      '<a href="' + e(dashboard) + '">Periksa dan konfirmasi di dashboard</a>',
     ],
-  ).join("\n");
+  );
+  if (awal && awal !== order.getFloat("total")) baris.push("Total sebelum pilihannya diubah admin: " + rupiah(awal));
+  baris.push(
+    "Bukti transfer: " + (drive ? '<a href="' + e(drive) + '">buka di Google Drive</a>' : "lihat di dashboard"),
+    '<a href="' + e(dashboard) + '">Buka di dashboard</a> (bisa ubah pilihan catatannya)',
+  );
+  if (status !== "menunggu") {
+    const alasan = order.getString("alasan");
+    const kabar = status === "diterima"
+      ? "Halo " + order.getString("nama") + ", pembayaran " + nomor(order) + " sudah kami terima. Masuk dengan " + order.getString("email") +
+        " untuk mengunduh catatannya: " + appUrl(app) + "/catatan/pesanan/" + order.id
+      : "Halo " + order.getString("nama") + ", pembayaran " + nomor(order) + " belum bisa kami konfirmasi." + (alasan ? " Alasannya: " + alasan : "");
+    baris.push(
+      "",
+      (status === "diterima" ? "✅ <b>DITERIMA</b>" : "❌ <b>DITOLAK</b>") + " oleh " + e(order.getString("diprosesOleh") || "admin") +
+        (alasan ? "\nAlasan: " + e(alasan) : ""),
+      '<a href="' + e("https://wa.me/" + order.getString("wa").replace(/\D/g, "").replace(/^0/, "62") + "?text=" + encodeURIComponent(kabar)) + '">Kabari pembeli lewat WhatsApp</a>',
+    );
+  }
+  return baris.join("\n");
+}
+
+const ALASAN_TOLAK = ["Bukti transfer tidak terbaca", "Nominal transfer tidak sesuai", "Transfer belum masuk ke rekening"];
+
+function tombolPesanan(order) {
+  return [[
+    { text: "✅ Terima", callback_data: "ctt:terima:" + order.id },
+    { text: "❌ Tolak", callback_data: "ctt:tolak:" + order.id },
+  ]];
+}
+
+// Tombol hanya berguna kalau Telegram tahu ke mana mengirim tekanannya. Dipasang
+// sendiri begitu token botnya baru atau berganti, supaya admin tidak perlu
+// langkah tambahan. Bot yang sama dengan Peminjaman memakai webhook milik modul
+// itu (rental-telegram.pb.js), jadi di sini tidak boleh ditimpa.
+function pasangWebhook(app, IN, s, ulang) {
+  const set = setelan(app);
+  const rental = require(`${__hooks}/rental-shared.js`).setelan(app);
+  const token = set.getString("telegramBotToken");
+  if (!token || (rental && token === rental.getString("telegramBotToken"))) {
+    return rental && IN.telegramSiap(rental) && rental.getString("telegramWebhookSecret")
+      ? { ok: true }
+      : { ok: false, error: "webhook bot Peminjaman belum dipasang. Pasang di Peminjaman, menu Pengaturan, atau isi token bot sendiri." };
+  }
+  const url = appUrl(app) + "/api/olimp/catatan-telegram";
+  const tanda = $security.sha256(token + "|" + url);
+  if (!ulang && set.getString("telegramWebhookUntuk") === tanda) return { ok: true };
+  if (!/^https:/.test(url) && !$os.getenv("PCV_UJI_TELEGRAM")) return { ok: false, error: "alamat aplikasi belum HTTPS." };
+  const rahasia = set.getString("telegramWebhookSecret") || $security.randomString(48);
+  if (!set.getString("telegramWebhookSecret")) { set.set("telegramWebhookSecret", rahasia); app.save(set); }
+  const r = IN.telegram(s, "setWebhook", { url: url, secret_token: rahasia, allowed_updates: ["callback_query"] });
+  if (!r.ok) return r;
+  const kini = setelan(app);
+  kini.set("telegramWebhookUntuk", tanda);
+  app.save(kini);
+  return { ok: true };
+}
+
+// Menyamakan pesan di Telegram dengan keadaan pesanan. Tombolnya hilang begitu
+// pesanan diproses, dari mana pun diprosesnya.
+function perbaruiTelegram(app, order) {
+  const IN = require(`${__hooks}/rental-integrasi.js`);
+  const s = sambungan(app);
+  const tujuan = json(order, "telegramPesan", []);
+  if (!tujuan.length || !IN.telegramSiap(s)) return;
+  const isi = {
+    text: pesanTelegram(app, IN, order), parse_mode: "HTML", disable_web_page_preview: true,
+    reply_markup: { inline_keyboard: order.getString("status") === "menunggu" && pasangWebhook(app, IN, s).ok ? tombolPesanan(order) : [] },
+  };
+  tujuan.forEach((t) => IN.telegram(s, "editMessageText", Object.assign({ chat_id: t.chat, message_id: t.id }, isi)));
+}
+
+// Terima atau tolak. Dipakai dashboard dan Telegram. Mengembalikan pesan galat,
+// atau "" kalau berhasil. Semua diperiksa dulu sebelum ada yang ditulis.
+function prosesPesanan(app, id, status, alasan, oleh) {
+  let galat = "";
+  let order;
+  app.runInTransaction((tx) => {
+    try { order = tx.findRecordById("olimp_note_orders", id); } catch (_) { galat = "Pesanan tidak ditemukan."; return; }
+    if (order.getString("status") !== "menunggu") {
+      galat = "Pesanan ini sudah " + order.getString("status") + " oleh " + (order.getString("diprosesOleh") || "admin") + ".";
+      return;
+    }
+    if (status === "diterima") {
+      galat = bukaAkses(tx, order);
+      if (galat) return;
+    }
+    order.set("status", status);
+    order.set("alasan", status === "ditolak" ? String(alasan || "").trim().slice(0, 500) : "");
+    order.set("diprosesOleh", String(oleh).slice(0, 120));
+    tx.save(order);
+  });
+  if (!galat) perbaruiTelegram(app, order);
+  return galat;
+}
+
+function bukaAkses(tx, order) {
+  const userId = order.getString("user");
+  try { tx.findRecordById("olimp_users", userId); } catch (_) { return "Akun pembeli ini sudah tidak ada."; }
+  const items = json(order, "items", []);
+  for (let i = 0; i < items.length; i += 1) {
+    try { tx.findRecordById("olimp_notes", items[i].id); } catch (_) {
+      return "Catatan " + items[i].judul + " sudah dihapus. Ubah dulu pilihan catatannya di dashboard.";
+    }
+  }
+  const punya = tx.findRecordsByFilter("olimp_note_access", "user = {:u}", "", 0, 0, { u: userId });
+  items.forEach((i) => {
+    if (punya.some((a) => a.getString("note") === i.id)) return;
+    const a = new Record(tx.findCollectionByNameOrId("olimp_note_access"));
+    a.set("user", userId);
+    a.set("note", i.id);
+    tx.save(a);
+  });
+  return "";
+}
+
+// Mengganti catatan di dalam pesanan (pembeli salah pilih). Kalau pesanannya
+// sudah diterima, aksesnya ikut disesuaikan. Jumlah yang sama tidak mengubah total.
+function ubahPesanan(app, id, ids) {
+  let galat = "";
+  let order;
+  app.runInTransaction((tx) => {
+    try { order = tx.findRecordById("olimp_note_orders", id); } catch (_) { galat = "Pesanan tidak ditemukan."; return; }
+    if (order.getString("status") === "ditolak") { galat = "Pesanan ini sudah ditolak."; return; }
+    const lama = json(order, "items", []);
+    const items = [];
+    ids.filter((x, i, a) => a.indexOf(x) === i).slice(0, 200).forEach((x) => {
+      try {
+        const n = tx.findRecordById("olimp_notes", x);
+        if (n.getString("lomba") === order.getString("lomba")) items.push({ id: n.id, judul: n.getString("title") });
+      } catch (_) { /* sudah dihapus */ }
+    });
+    if (!items.length) { galat = "Pilih minimal satu catatan."; return; }
+    if (items.length !== order.getInt("jumlah")) {
+      let harga = [];
+      try { harga = daftarHarga(tx.findRecordById("olimp_note_lomba", order.getString("lomba"))); } catch (_) { /* tidak ada */ }
+      const h = hitungHarga(harga, items.length);
+      if (!h) { galat = "Tidak ada paket harga yang pas untuk " + items.length + " catatan."; return; }
+      if (!order.getFloat("totalAwal")) order.set("totalAwal", order.getFloat("total"));
+      order.set("total", h.total);
+      order.set("rincianHarga", h.paket.join(" + "));
+      order.set("jumlah", items.length);
+    }
+    order.set("items", items);
+    if (order.getString("status") === "diterima") {
+      galat = bukaAkses(tx, order);
+      if (galat) return;
+      const lain = {};
+      tx.findRecordsByFilter("olimp_note_orders", "user = {:u} && status = 'diterima' && id != {:id}", "", 0, 0, { u: order.getString("user"), id: order.id })
+        .forEach((o) => json(o, "items", []).forEach((i) => { lain[i.id] = true; }));
+      lama.filter((i) => !lain[i.id] && !items.some((x) => x.id === i.id)).forEach((i) => {
+        tx.findRecordsByFilter("olimp_note_access", "user = {:u} && note = {:n}", "", 0, 0, { u: order.getString("user"), n: i.id })
+          .forEach((a) => tx.delete(a));
+      });
+    }
+    tx.save(order);
+  });
+  if (!galat) perbaruiTelegram(app, order);
+  return galat;
+}
+
+// Tekanan tombol di Telegram. Pemanggil sudah memastikan permintaannya dari
+// Telegram; di sini diperiksa bahwa tombolnya ditekan di grup admin catatan.
+function tombolTelegram(app, cq) {
+  const IN = require(`${__hooks}/rental-integrasi.js`);
+  const s = sambungan(app);
+  const pesan = cq.message || {};
+  const chat = String((pesan.chat || {}).id || "");
+  const jawab = (teks, tegas) => IN.telegram(s, "answerCallbackQuery", { callback_query_id: cq.id, text: String(teks).slice(0, 190), show_alert: !!tegas });
+  if (!IN.chatDiizinkan(s, chat)) return jawab("Grup ini tidak terdaftar sebagai admin catatan.", true);
+
+  const [, aksi, id, pilihan] = String(cq.data || "").split(":");
+  let order;
+  try { order = app.findRecordById("olimp_note_orders", String(id)); } catch (_) { return jawab("Pesanannya sudah tidak ada.", true); }
+  if (order.getString("status") !== "menunggu") {
+    perbaruiTelegram(app, order);
+    return jawab("Pesanan ini sudah " + order.getString("status") + " oleh " + (order.getString("diprosesOleh") || "admin") + ".", true);
+  }
+  const tombol = (isi) => IN.telegram(s, "editMessageReplyMarkup", { chat_id: chat, message_id: pesan.message_id, reply_markup: { inline_keyboard: isi } });
+  if (aksi === "tolak") {
+    tombol(ALASAN_TOLAK.map((a, i) => [{ text: "❌ " + a, callback_data: "ctt:alasan:" + order.id + ":" + i }])
+      .concat([[{ text: "Tidak jadi", callback_data: "ctt:urung:" + order.id }]]));
+    return jawab("Pilih alasannya. Pembeli akan melihatnya.");
+  }
+  if (aksi === "urung") {
+    tombol(tombolPesanan(order));
+    return jawab("Tidak jadi ditolak.");
+  }
+  const alasan = aksi === "alasan" ? ALASAN_TOLAK[Number(pilihan)] : "";
+  if (aksi !== "terima" && !alasan) return jawab("Tombol ini tidak dikenal.");
+  const orang = cq.from || {};
+  const oleh = (((orang.first_name || "") + " " + (orang.last_name || "")).trim() || "admin") + " (Telegram)";
+  const galat = prosesPesanan(app, order.id, aksi === "terima" ? "diterima" : "ditolak", alasan, oleh);
+  if (galat) return jawab(galat, true);
+  return jawab(nomor(order) + (aksi === "terima" ? " diterima. Pembeli sudah bisa mengunduh." : " ditolak."));
 }
 
 // Dipanggil cron tiap menit. Pesanan tidak menunggu Google/Telegram: yang gagal
@@ -307,22 +503,37 @@ function kirimPemberitahuan(app) {
       // Tunggu link Drive sebentar; kalau tetap gagal, pesannya tetap dikirim.
       const tunggu = ada.drive && !order.getString("driveUrl") && menit < 3;
       if (ada.telegram && !order.getBool("telegramTerkirim") && !tunggu) {
-        const isi = pesanTelegram(app, IN, order);
-        const gagal = IN.daftarId(s, "telegramAllowedChatIds")
-          .map((c) => IN.telegram(s, "sendMessage", { chat_id: c, text: isi, parse_mode: "HTML", disable_web_page_preview: true }))
-          .filter((r) => !r.ok);
+        // Dibaca ulang: bisa saja sudah diproses di dashboard selagi mengunggah ke Drive.
+        const kini = app.findRecordById("olimp_note_orders", order.id);
+        kini.set("driveUrl", order.getString("driveUrl"));
+        order = kini;
+        const menunggu = order.getString("status") === "menunggu";
+        const hook = menunggu ? pasangWebhook(app, IN, s) : { ok: true };
+        if (!hook.ok) galat.push("Tombol Telegram: " + hook.error);
+        const isi = {
+          text: pesanTelegram(app, IN, order), parse_mode: "HTML", disable_web_page_preview: true,
+          reply_markup: { inline_keyboard: menunggu && hook.ok ? tombolPesanan(order) : [] },
+        };
+        const hasil = IN.daftarId(s, "telegramAllowedChatIds")
+          .map((c) => Object.assign({ chat: c }, IN.telegram(s, "sendMessage", Object.assign({ chat_id: c }, isi))));
+        const gagal = hasil.filter((r) => !r.ok);
+        ubah.telegramPesan = hasil.filter((r) => r.ok).map((r) => ({ chat: r.chat, id: r.hasil.message_id }));
         // Satu chat berhasil = terkirim, supaya chat itu tidak menerima ulang.
         if (gagal.length < IN.daftarId(s, "telegramAllowedChatIds").length) ubah.telegramTerkirim = true;
         if (gagal.length) galat.push("Telegram: " + gagal[0].error);
       }
 
       // Dibaca ulang: admin bisa saja memproses pesanan ini selama pengiriman.
+      let akhir;
       app.runInTransaction((tx) => {
         const kini = tx.findRecordById("olimp_note_orders", order.id);
         Object.keys(ubah).forEach((k) => kini.set(k, ubah[k]));
         kini.set("galatSambungan", galat.join(" · ").slice(0, 1000));
         tx.save(kini);
+        akhir = kini;
       });
+      // Diproses tepat saat pesannya sedang dikirim: hapus tombolnya.
+      if (ubah.telegramPesan && akhir.getString("status") !== order.getString("status")) perbaruiTelegram(app, akhir);
     });
   } finally {
     app.store().remove(kunci);
@@ -332,4 +543,5 @@ function kirimPemberitahuan(app) {
 module.exports = {
   superAdmin, adminPcv, pembeli, daftarAkses, cocok, bolehUnduh, json, setelan, daftarHarga, terbuka, cariLomba, hitungHarga, isiKelompok,
   nomor, untukPembeli, identitas, capPdf, sambungan, siap, kirimPemberitahuan, TEMPLATE_WA,
+  prosesPesanan, ubahPesanan, tombolTelegram, pasangWebhook,
 };

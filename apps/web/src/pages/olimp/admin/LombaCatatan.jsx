@@ -5,6 +5,7 @@ import pb from '@/lib/pocketbaseClient';
 import { olimpLog } from '@/lib/olimp';
 import useUrlState from '@/lib/useUrlState';
 import KatalogCatatan from '@/pages/olimp/admin/KatalogCatatan';
+import PengumumanLomba from '@/pages/olimp/admin/PengumumanLomba';
 import PaketHarga, { rapikanHarga } from '@/pages/olimp/admin/PaketHarga';
 import { inputCls, kartuCls, pesanGalat, tombolCls, tombolTipis } from '@/pages/olimp/admin/gayaCatatan';
 
@@ -29,6 +30,7 @@ function FormLomba({ awal, onTersimpan, onBatal }) {
     if (DIPAKAI.includes(slug)) { galat(`Alamat "${slug}" sudah dipakai halaman lain. Ganti alamatnya.`); return; }
     if (harga.length !== f.harga.length) { galat('Isi jumlah dan harga di setiap baris paket, atau hapus barisnya.'); return; }
     if (new Set(harga.map((h) => h.min)).size !== harga.length) { galat('Ada dua paket dengan jumlah catatan yang sama.'); return; }
+    if (f.poster instanceof File && f.poster.size > 8 * 1024 * 1024) { galat('Posternya terlalu besar. Maksimal 8 MB.'); return; }
     if (f.status === 'BUKA' && harga[0]?.min !== 1) { galat('Isi paket untuk 1 catatan sebelum dijual, supaya semua jumlah bisa dihitung.'); return; }
     setSibuk(true);
     try {
@@ -36,7 +38,8 @@ function FormLomba({ awal, onTersimpan, onBatal }) {
         const [s] = await pb.collection('olimp_note_settings').getFullList();
         if (!s?.nomorRekening || !s?.waAdmin) { galat('Isi rekening dan nomor WhatsApp di tab Pengaturan bersama sebelum dijual.'); return; }
       }
-      const isi = { nama: f.nama.trim(), slug, deskripsi: f.deskripsi.trim(), status: f.status, harga };
+      const isi = { nama: f.nama.trim(), slug, deskripsi: f.deskripsi.trim(), status: f.status, harga, promo: !!f.promo, caption: (f.caption || '').trim() };
+      if (f.poster instanceof File || (!f.poster && f.id)) isi.poster = f.poster || null;
       const rec = f.id
         ? await pb.collection('olimp_note_lomba').update(f.id, isi)
         : await pb.collection('olimp_note_lomba').create(isi);
@@ -79,6 +82,7 @@ function FormLomba({ awal, onTersimpan, onBatal }) {
         </label>
       </section>
       <PaketHarga harga={f.harga} onUbah={(harga) => ubah({ harga })} />
+      <PengumumanLomba f={f} onUbah={ubah} />
       <div className="flex flex-wrap items-center gap-3">
         <button type="button" onClick={simpan} disabled={sibuk} className={tombolCls}>
           {sibuk ? <Loader2 size={15} className="animate-spin" /> : <Save size={15} />} Simpan lomba

@@ -2,12 +2,13 @@ import React, { useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { ArrowLeft, Copy, Loader2, Upload } from 'lucide-react';
 import { toast } from 'sonner';
-import CatatanLayout from '@/pages/catatan/CatatanLayout';
+import CatatanLayout, { AjakanMasuk } from '@/pages/catatan/CatatanLayout';
 import { useOlimpAuth } from '@/context/OlimpAuthContext';
-import { ambilKatalog, hitungHarga, kirimPesanan, rupiah } from '@/lib/olimpCatatan';
+import { ambilKatalog, hitungHarga, kirimPesanan, rupiah, saranTambah } from '@/lib/olimpCatatan';
+import simpanPassword from '@/lib/simpanPassword';
 import { tautanMasuk } from '@/lib/returnTo';
 import usePilihanCatatan from '@/lib/usePilihanCatatan';
-import { TabelHarga, isiCatatan } from '@/pages/catatan/Catatan';
+import { isiCatatan } from '@/pages/catatan/Catatan';
 
 // CHECKOUT CATATAN
 //
@@ -58,8 +59,9 @@ export default function CatatanBeli() {
   const jumlah = pilihan.length;
   const hitungan = data ? hitungHarga(data.harga, jumlah) : null;
   const total = hitungan?.total || 0;
-  const berikut = data?.harga.find((h) => h.min > jumlah);
   const sisaJual = dijual.length;
+  const saran = saranTambah(data?.harga, jumlah, sisaJual);
+  const hemat = (data?.harga.find((h) => h.min === 1)?.total || 0) * jumlah - total;
 
   const kirim = async (e) => {
     e.preventDefault();
@@ -80,9 +82,13 @@ export default function CatatanBeli() {
       const order = await kirimPesanan(sesi.pbFor, badan);
       // Pesanannya sudah masuk. Gagal masuk otomatis tidak boleh terlihat
       // seperti pesanan gagal: halaman pesanan akan meminta login.
-      if (!peserta) await sesi.pbFor.collection('olimp_users').authWithPassword(f.email.trim().toLowerCase(), f.password).catch(() => {});
-      navigate(`/catatan/pesanan/${order.id}`, { replace: true });
-      setTimeout(() => window.location.assign(order.wa), 1500);
+      if (!peserta) {
+        const email = f.email.trim().toLowerCase();
+        await sesi.pbFor.collection('olimp_users').authWithPassword(email, f.password).catch(() => {});
+        simpanPassword(email, f.password);
+      }
+      navigate(`/catatan/pesanan/${order.id}`, { replace: true, state: { akunBaru: !peserta } });
+      setTimeout(() => window.location.assign(order.wa), peserta ? 1500 : 6000); // beri waktu menekan "Simpan password"
     } catch (err) {
       setError(err?.response?.message || err?.message || 'Pesanan gagal dikirim. Coba lagi.');
       setSibuk(false);
@@ -109,12 +115,16 @@ export default function CatatanBeli() {
         {!data && !error && <p className="text-sm text-stone-500">Memuat…</p>}
         {tertutup && <p className={`${kartuCls} text-sm text-stone-700`}>{tertutup}</p>}
 
+        {data && !tertutup && !peserta && (
+          <AjakanMasuk judul="Sudah punya akun?" ke={tautanMasuk('/catatan/masuk', `/catatan/${slug}/beli?pilih=${pilihan.join(',')}`)}>
+            Masuk dulu supaya catatannya masuk ke akunmu. Belum punya? Isi saja formulir di bawah, akunnya dibuat sekalian.
+          </AjakanMasuk>
+        )}
         {data && !tertutup && (
           <form onSubmit={kirim} className="space-y-5">
             <section className={kartuCls}>
               <h2 className="font-display text-lg font-semibold text-stone-800 mb-3">Catatan yang dibeli</h2>
-              <TabelHarga harga={data.harga} dipakai={hitungan?.paket} />
-              <div className="mt-4">
+              <div>
                 {dijual.map((n) => (
                   <label key={n.id} className="flex items-center gap-3 py-2 text-sm text-stone-800 cursor-pointer">
                     <input type="checkbox" className="w-4 h-4 accent-maroon-600" checked={pilihan.includes(n.id)} onChange={() => toggle(n.id)} />
@@ -129,9 +139,8 @@ export default function CatatanBeli() {
                 <span className="text-sm text-stone-600">
                   {jumlah} catatan
                   {hitungan?.paket.length > 1 && <span className="block text-xs text-stone-500 mt-0.5">Harga termurah: paket {hitungan.paket.join(' + ')}</span>}
-                  {berikut && jumlah > 0 && berikut.min <= sisaJual && (
-                    <span className="block text-xs text-maroon-600 mt-0.5">Tambah {berikut.min - jumlah} lagi: {berikut.min} catatan jadi {rupiah(berikut.total)}</span>
-                  )}
+                  {total > 0 && hemat > 0 && <span className="block text-xs font-semibold text-emerald-700 mt-0.5">Hemat {rupiah(hemat)} dari harga satuan</span>}
+                  {saran && <span className="block text-xs text-maroon-600 mt-0.5">{saran}</span>}
                 </span>
                 <b className="text-2xl text-stone-800 tabular-nums">{rupiah(total)}</b>
               </div>
@@ -139,28 +148,32 @@ export default function CatatanBeli() {
 
             <section className={kartuCls}>
               <h2 className="font-display text-lg font-semibold text-stone-800">Data diri</h2>
-              <p className="mt-1 mb-4 text-xs text-stone-500">
-                {peserta
-                  ? <>Memakai akun <b>{peserta.email}</b>. Nama dan email ini dicetak di PDF-mu.</>
-                  : <>Nama dan email dicetak di PDF-mu. Email dan password dipakai masuk untuk mengunduh. Sudah punya akun? <Link className="font-semibold text-maroon-600 underline" to={tautanMasuk('/catatan/masuk', `/catatan/${slug}/beli?pilih=${pilihan.join(',')}`)}>Masuk</Link></>}
+              <p className="mt-1 mb-4 text-sm text-stone-600">
+                {peserta ? <>Memakai akun <b className="break-all">{peserta.email}</b>. Email ini dicetak di PDF-mu.</> : 'Email dicetak di PDF-mu.'}
               </p>
               <div className="grid sm:grid-cols-2 gap-4">
                 <Isian label="Nama lengkap" lebar><input required maxLength={120} className={inputCls} value={f.nama} onChange={isi('nama')} autoComplete="name" /></Isian>
                 <Isian label="Asal universitas"><input required maxLength={160} className={inputCls} value={f.kampus} onChange={isi('kampus')} placeholder="mis. Universitas Airlangga" /></Isian>
                 <Isian label="Nomor WhatsApp"><input required inputMode="tel" className={inputCls} value={f.wa} onChange={isi('wa')} autoComplete="tel" placeholder="08…" /></Isian>
                 <Isian label="Bidang lomba yang ditekuni" lebar>
-                  <input required maxLength={160} list="bidang-lomba" className={inputCls} value={f.bidang} onChange={isi('bidang')} placeholder="Pilih atau ketik sendiri" />
-                  <datalist id="bidang-lomba">{data.bidang.map((b) => <option key={b} value={b} />)}</datalist>
+                  <input required maxLength={160} className={inputCls} value={f.bidang} onChange={isi('bidang')} placeholder="mis. Kardiovaskular" />
                 </Isian>
-                {!peserta && (
-                  <>
-                    <Isian label="Email (Gmail)" lebar><input required type="email" className={inputCls} value={f.email} onChange={isi('email')} autoComplete="email" /></Isian>
-                    <Isian label="Password (minimal 8 karakter)"><input required type="password" className={inputCls} value={f.password} onChange={isi('password')} autoComplete="new-password" /></Isian>
-                    <Isian label="Ulangi password"><input required type="password" className={inputCls} value={f.password2} onChange={isi('password2')} autoComplete="new-password" /></Isian>
-                  </>
-                )}
               </div>
             </section>
+
+            {!peserta && (
+              <section className={kartuCls}>
+                <h2 className="font-display text-lg font-semibold text-stone-800">Buat akun untuk mengunduh</h2>
+                <p className="mt-1 mb-4 text-sm text-stone-700">
+                  Catatan <b>hanya bisa diunduh setelah masuk</b> dengan email dan password ini. Simpan dan jangan sampai lupa.
+                </p>
+                <div className="grid sm:grid-cols-2 gap-4">
+                  <Isian label="Email (Gmail)" lebar><input required type="email" name="email" className={inputCls} value={f.email} onChange={isi('email')} autoComplete="username" /></Isian>
+                  <Isian label="Password (minimal 8 karakter)"><input required type="password" name="password" className={inputCls} value={f.password} onChange={isi('password')} autoComplete="new-password" /></Isian>
+                  <Isian label="Ulangi password"><input required type="password" name="password2" className={inputCls} value={f.password2} onChange={isi('password2')} autoComplete="new-password" /></Isian>
+                </div>
+              </section>
+            )}
 
             <section className={kartuCls}>
               <h2 className="font-display text-lg font-semibold text-stone-800">Pembayaran</h2>

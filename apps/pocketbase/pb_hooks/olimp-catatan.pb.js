@@ -7,6 +7,8 @@
 //   POST /api/olimp/catatan-pesan                 checkout (multipart), sekaligus membuat akun
 //   GET  /api/olimp/catatan-pesanan               pesanan milik akun ini
 //   POST /api/olimp/catatan-pesanan/{id}/proses   terima atau tolak (super admin)
+//   POST /api/olimp/catatan-pesanan/{id}/ubah     ganti catatan di dalamnya (super admin)
+//   POST /api/olimp/catatan-telegram              tombol Terima/Tolak dari Telegram
 //   GET  /api/olimp/catatan-unduh/{id}            satu PDF bertanda air, hanya yang berhak
 //   GET  /api/olimp/catatan-sambungan             status Telegram & Drive (super admin)
 //   POST /api/olimp/catatan-sambungan             kirim pesan tes (super admin)
@@ -25,6 +27,9 @@ routerAdd("GET", "/api/olimp/catatan-lomba", (e) => {
       deskripsi: l.getString("deskripsi"),
       buka: lib.terbuka(s, l),
       jumlah: terbit[l.id] || 0,
+      promo: l.getBool("promo"),
+      caption: l.getString("caption"),
+      poster: l.getString("poster") ? { id: l.id, collectionId: l.collection().id, nama: l.getString("poster") } : null,
       mulai: lib.daftarHarga(l).reduce((a, h) => (!a || h.total < a ? h.total : a), 0),
     })),
   });
@@ -59,8 +64,6 @@ routerAdd("GET", "/api/olimp/catatan-katalog", (e) => {
     buka: lib.terbuka(s, lomba),
     harga: lib.daftarHarga(lomba),
     rekening: { bank: s.getString("bank"), nomor: s.getString("nomorRekening"), atasNama: s.getString("atasNama") },
-    // Saran isian "bidang lomba yang ditekuni" di checkout.
-    bidang: e.app.findRecordsByFilter("olimp_subjects", "id != ''", "order,name", 0, 0).map((b) => b.getString("name")),
     catatan: catatan,
   });
 });
@@ -176,35 +179,29 @@ routerAdd("POST", "/api/olimp/catatan-pesanan/{id}/proses", (e) => {
   const status = { terima: "diterima", tolak: "ditolak" }[String(body.aksi)];
   if (!status) return e.json(400, { message: "Aksi tidak dikenal." });
 
-  e.app.runInTransaction((tx) => {
-    let order;
-    try { order = tx.findRecordById("olimp_note_orders", e.request.pathValue("id")); } catch (_) {
-      throw new NotFoundError("Pesanan tidak ditemukan.");
-    }
-    if (order.getString("status") !== "menunggu") throw new BadRequestError("Pesanan ini sudah diproses.");
-    if (status === "diterima") {
-      let user;
-      try { user = tx.findRecordById("olimp_users", order.getString("user")); } catch (_) {
-        throw new BadRequestError("Akun pembeli ini sudah tidak ada.");
-      }
-      const punya = tx.findRecordsByFilter("olimp_note_access", "user = {:u}", "", 0, 0, { u: user.id });
-      lib.json(order, "items", []).forEach((i) => {
-        let note;
-        try { note = tx.findRecordById("olimp_notes", i.id); } catch (_) {
-          throw new BadRequestError("Catatan " + i.judul + " sudah dihapus, jadi pesanan ini tidak bisa dibuka aksesnya.");
-        }
-        if (punya.some((a) => a.getString("note") === note.id)) return;
-        const a = new Record(tx.findCollectionByNameOrId("olimp_note_access"));
-        a.set("user", user.id);
-        a.set("note", note.id);
-        tx.save(a);
-      });
-    }
-    order.set("status", status);
-    order.set("alasan", status === "ditolak" ? String(body.alasan || "").trim().slice(0, 500) : "");
-    order.set("diprosesOleh", e.auth.getString("name") || e.auth.email());
-    tx.save(order);
-  });
+  const galat = lib.prosesPesanan(e.app, e.request.pathValue("id"), status, body.alasan, e.auth.getString("name") || e.auth.email());
+  if (galat) return e.json(400, { message: galat });
+  return e.json(200, { ok: true });
+});
+
+routerAdd("POST", "/api/olimp/catatan-pesanan/{id}/ubah", (e) => {
+  const lib = require(`${__hooks}/olimp-catatan-lib.js`);
+  if (!lib.superAdmin(e.auth)) return e.json(403, { message: "Khusus super admin." });
+  const ids = (e.requestInfo().body || {}).catatan;
+  const galat = lib.ubahPesanan(e.app, e.request.pathValue("id"), (Array.isArray(ids) ? ids : []).map(String));
+  if (galat) return e.json(400, { message: galat });
+  return e.json(200, { ok: true });
+});
+
+// Tombol Terima/Tolak. Selalu dijawab 200: Telegram mengulang yang selain itu.
+routerAdd("POST", "/api/olimp/catatan-telegram", (e) => {
+  const lib = require(`${__hooks}/olimp-catatan-lib.js`);
+  const rahasia = lib.setelan(e.app).getString("telegramWebhookSecret");
+  const dikirim = e.request.header.get("X-Telegram-Bot-Api-Secret-Token") || "";
+  const cq = (e.requestInfo().body || {}).callback_query;
+  if (cq && rahasia && $security.equal(rahasia, dikirim)) {
+    try { lib.tombolTelegram(e.app, cq); } catch (err) { console.log("olimp/catatan-telegram:", err); }
+  }
   return e.json(200, { ok: true });
 });
 
@@ -258,6 +255,8 @@ routerAdd("POST", "/api/olimp/catatan-sambungan", (e) => {
       .map((c) => ({ c: c, r: IN.telegram(s, "sendMessage", { chat_id: c, text: "Tes dari Web Olimp: pesanan catatan akan masuk ke sini." }) }))
       .filter((x) => !x.r.ok);
     telegram = gagal.length ? gagal.map((x) => "Chat " + x.c + ": " + x.r.error).join(" · ") : "Pesan tes terkirim.";
+    const hook = lib.pasangWebhook(e.app, IN, s, true);
+    telegram += hook.ok ? " Tombol Terima/Tolak aktif." : " Tombol Terima/Tolak belum aktif: " + hook.error;
   }
   let drive = "Belum diisi.";
   if (siap.drive) {

@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Link, Navigate, useParams } from 'react-router-dom';
+import { Link, Navigate, useLocation, useParams } from 'react-router-dom';
 import { ArrowLeft, MessageCircle, RefreshCw } from 'lucide-react';
 import FormMasukPeserta from '@/pages/event/FormMasukPeserta';
 import CatatanLayout, { masukCatatan } from '@/pages/catatan/CatatanLayout';
@@ -14,6 +14,7 @@ import { STATUS_PESANAN, ambilPesanan, rupiah } from '@/lib/olimpCatatan';
 
 export default function CatatanPesanan() {
   const { orderId } = useParams();
+  const akunBaru = !!useLocation().state?.akunBaru;
   const sesi = useOlimpAuth();
   const [orders, setOrders] = useState(null);
   const [error, setError] = useState('');
@@ -56,6 +57,10 @@ export default function CatatanPesanan() {
             <p className="mt-1 text-sm text-stone-600">{o.lomba.nama}</p>
             {o.status === 'menunggu' && (
               <>
+                <div className="mt-4 rounded-xl border border-gold-200 bg-gold-50 px-4 py-3 text-sm text-stone-700 leading-relaxed">
+                  <b className="block text-stone-800">Jangan lupa password akunmu</b>
+                  Catatan hanya bisa diunduh setelah masuk dengan <b className="break-all">{sesi.user.email}</b> dan password{akunBaru ? ' yang baru kamu buat. Kalau browser menawarkan, pilih Simpan password. WhatsApp admin terbuka sebentar lagi.' : ' akun ini.'}
+                </div>
                 <p className="mt-3 text-sm text-stone-600 leading-relaxed">Pesanan dan bukti transfermu sudah masuk. Konfirmasi ke admin lewat WhatsApp, lalu PDF-nya bisa diunduh di halaman ini setelah diterima.</p>
                 <div className="mt-4 flex flex-wrap gap-2">
                   <a href={o.wa} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-2 rounded-xl bg-emerald-700 text-white text-sm font-semibold px-5 py-3 hover:bg-emerald-800 transition-colors"><MessageCircle size={16} /> Konfirmasi lewat WhatsApp</a>
