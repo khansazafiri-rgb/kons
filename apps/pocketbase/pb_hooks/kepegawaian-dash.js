@@ -60,11 +60,10 @@ function data(e) {
   const alias = I.semua(app, "kpg_alias", "", "tulis").map((r) => ({ tulis: r.getString("tulis"), nama: r.getString("nama") }));
   const rentang = J.rentang_(now), awal = rentang[5].dari, akhir = rentang[4].sampai, sem = rentang[3];
   const editBerkas = {};
-  let semuaJob = [];
   I.semua(app, "kpg_sumber").forEach((r) => {
     editBerkas[r.getString("idSumber")] = Date.parse(r.getString("diedit")) || 0;
-    if (r.getBool("pakai")) semuaJob = semuaJob.concat(I.json(r, "jobs", []));
   });
+  const semuaJob = require(`${__hooks}/kelas-inti.js`).semuaJob(app);
   // job tanpa tanggal hanya dihitung bila file jadwalnya masih dipakai semester ini
   const jobs = semuaJob.filter((j) => (j.mulai ? j.mulai >= awal && j.mulai < akhir : (editBerkas[j.idSumber] || 0) >= sem.dari - 45 * J.HARI));
   const peta = J.petakanJob_(jobs, J.buatPencocok_(tentor, alias));

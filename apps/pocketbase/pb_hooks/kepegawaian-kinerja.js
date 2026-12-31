@@ -12,21 +12,32 @@ function bulanTerakhir(hariIni) {
   return hasil;
 }
 
-/** Jadwal mendatang yang cocok dengan nama tentor ini (Calendar kelas & berkas privat). */
-function jadwalMendatang(app, kunci) {
-  const D = require(`${__hooks}/kepegawaian-dash.js`);
+/** Jadwal atas nama tentor ini dari semua sumber (kalender kelas, sheet privat, menu Kelas). */
+function jadwalSaya(app, st, kunci) {
+  const D = require(`${__hooks}/kepegawaian-dash.js`), K = require(`${__hooks}/kelas-inti.js`);
   const tentor = D.tentorTampil(app);
   const saya = tentor.filter((t) => t.kunci === kunci)[0];
-  if (!saya) return [];
+  if (!saya) return { mendatang: [], belumAbsen: [] };
   const alias = I.semua(app, "kpg_alias", "", "tulis").map((r) => ({ tulis: r.getString("tulis"), nama: r.getString("nama") }));
-  const now = Date.now();
-  let jobs = [];
-  I.semua(app, "kpg_sumber").forEach((r) => {
-    if (r.getBool("pakai")) jobs = jobs.concat(I.json(r, "jobs", []).filter((j) => j.selesai > now));
+  const now = Date.now(), zoom = K.setelanKelas(st).zoom;
+  const jobs = K.semuaJob(app).filter((j) => j.selesai > now - 7 * J.HARI);
+  const milik = (J.petakanJob_(jobs, J.buatPencocok_(tentor, alias)).per[saya.nama] || []).sort((a, b) => a.mulai - b.mulai);
+  const isi = (j) => {
+    const loc = j.loc || K.bacaLokasi(j.lokasi);
+    return { mulai: j.mulai, selesai: j.selesai, kelas: j.kelas, topik: j.topik, jenis: j.jenis, lokasi: j.lokasi, loc, km: j.km || "",
+      zoom: loc === "online" ? zoom : "" };
+  };
+  // Per tanggal: sesi yang lewat dikurangi absen yang sudah masuk (yang ditolak tidak dihitung).
+  const hari = (ms) => J.teksWaktu_(ms).slice(0, 10), sudah = {};
+  I.semua(app, "kpg_absen", "tentor = {:t} && klaim = {:k} && status != {:s} && tanggal >= {:d}", "",
+    { t: kunci, k: A.KLAIM_SESI, s: A.S_TOLAK, d: hari(now - 7 * J.HARI) })
+    .forEach((r) => { sudah[r.getString("tanggal")] = (sudah[r.getString("tanggal")] || 0) + 1; });
+  const belumAbsen = milik.filter((j) => j.selesai <= now).filter((j) => {
+    if (!sudah[hari(j.mulai)]) return true;
+    sudah[hari(j.mulai)]--;
+    return false;
   });
-  const milik = J.petakanJob_(jobs, J.buatPencocok_(tentor, alias)).per[saya.nama] || [];
-  return milik.sort((a, b) => a.mulai - b.mulai).slice(0, 10)
-    .map((j) => ({ mulai: j.mulai, selesai: j.selesai, kelas: j.kelas, topik: j.topik, jenis: j.jenis, lokasi: j.lokasi }));
+  return { mendatang: milik.filter((j) => j.selesai > now).slice(0, 10).map(isi), belumAbsen: belumAbsen.map(isi) };
 }
 
 function kinerja(e) {
@@ -68,6 +79,7 @@ function kinerja(e) {
     if (x.valid === A.YA && r >= 1 && r <= 5) { jumlahRating += r; nRating++; }
   });
 
+  const jadwal = jadwalSaya(app, st, kunci);
   return e.json(200, {
     profil: { nama: h.tentor.getString("nama"),
       mengajarSejak: h.tentor.getString("mengajarSejak"),
@@ -75,7 +87,7 @@ function kinerja(e) {
     ringkas, total, bulan,
     jenis: Object.keys(jenis).map((nama) => ({ nama, sesi: jenis[nama] })).sort((a, b) => b.sesi - a.sesi),
     rating: { rata: nRating ? Math.round((jumlahRating / nRating) * 100) / 100 : null, n: nRating },
-    jadwal: jadwalMendatang(app, kunci),
+    jadwal: jadwal.mendatang, belumAbsen: jadwal.belumAbsen,
   });
 }
 

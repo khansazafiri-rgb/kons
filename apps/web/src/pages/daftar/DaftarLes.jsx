@@ -130,7 +130,7 @@ export default function DaftarLes() {
   const [gagalMuat, setGagalMuat] = useState(false);
   const [step, setStep] = useState(0);
   const [f, setF] = useState({
-    kampus: '', program: '', jumlahOrang: 1, mode: 'online', tempat: 'kantor', alamat: '', semester: '', paket: [], pilih: {},
+    kampus: '', program: '', jumlahOrang: 1, mode: 'online', tempat: 'kantor', alamat: '', zona: '', semester: '', paket: [], pilih: {},
     nama: '', loginId: '', email: '', wa: '', password: '', password2: '', semesterSekarang: '', angkatan: '',
     tahuDari: '', tahuLain: '', grup: '', tentor: '', mekanisme: '', harapan: '', pemilik: '', bankAsal: '', setuju: false,
   });
@@ -189,6 +189,7 @@ export default function DaftarLes() {
     if (!/^20\d\d$/.test(f.angkatan.trim())) k.push('angkatan (tahun masuk)');
     if (!(f.tahuDari === 'Lainnya' ? f.tahuLain.trim() : f.tahuDari)) k.push('tahu PCV dari mana');
     if (f.program === 'privat' && f.mode === 'offline' && f.tempat === 'sendiri' && !f.alamat.trim()) k.push('tempat offline pilihanmu');
+    if (f.program === 'privat' && f.mode === 'offline' && f.tempat === 'sendiri' && !f.zona) k.push('jarak tempat dari FK UNAIR');
     if (!f.pemilik.trim()) k.push('nama pemilik rekening');
     if (!f.bankAsal.trim()) k.push('bank asal');
     if (!bukti) k.push('bukti transfer');
@@ -347,7 +348,17 @@ export default function DaftarLes() {
                   {[['kantor', 'Di kantor PCV'], ['sendiri', 'Di tempat pilihanmu (cafe, coworking space, kos)']].map(([v, l]) => (
                     <label key={v} className="flex items-center gap-2"><input type="radio" name="tempat" checked={f.tempat === v} onChange={() => set({ tempat: v })} /> {l}</label>
                   ))}
-                  {f.tempat === 'sendiri' && <input className="les-isian" placeholder="Nama dan alamat tempatnya" value={f.alamat} onChange={isi('alamat')} />}
+                  {f.tempat === 'sendiri' && (
+                    <>
+                      <input className="les-isian" placeholder="Nama dan alamat tempatnya" value={f.alamat} onChange={isi('alamat')} />
+                      <fieldset className="space-y-2">
+                        <legend className="mb-1 font-semibold">Jarak dari FK UNAIR</legend>
+                        {[['dekat', 'Kurang dari 8 km'], ['jauh', 'Lebih dari 8 km']].map(([v, l]) => (
+                          <label key={v} className="flex items-center gap-2"><input type="radio" name="zona" checked={f.zona === v} onChange={() => set({ zona: v })} /> {l}</label>
+                        ))}
+                      </fieldset>
+                    </>
+                  )}
                 </div>
               )}
               <p className="text-sm">Harga per orang per pertemuan: teori <b>{rupiah(tarif(cfg, orang, f.mode, 'teori'))}</b>, review ujian <b>{rupiah(tarif(cfg, orang, f.mode, 'reviewTeori'))}</b>.</p>

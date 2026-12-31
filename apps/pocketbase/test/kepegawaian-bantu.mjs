@@ -20,6 +20,7 @@ export async function googleTiruan() {
     mati: false,     // true = semua panggilan API gagal 500
     matiTulis: false,
     catatan: [],
+    undangan: [],    // tulis ke Calendar: {cara, kalender, id, kirim}
   };
   const tabDari = (rentang) => rentang.replace(/![^!]*$/, '').replace(/^'|'$/g, '').replace(/''/g, "'");
   const server = http.createServer((req, res) => {
@@ -34,7 +35,21 @@ export async function googleTiruan() {
 
       if (u.pathname === '/calendar/v3/users/me/calendarList') return kirim(200, { items: dunia.kalender });
       let m = u.pathname.match(/^\/calendar\/v3\/calendars\/([^/]+)\/events$/);
-      if (m) return kirim(200, { items: dunia.events[decodeURIComponent(m[1])] || [] });
+      if (m && req.method === 'GET') return kirim(200, { items: dunia.events[decodeURIComponent(m[1])] || [] });
+      m = u.pathname.match(/^\/calendar\/v3\/calendars\/([^/]+)\/events(?:\/([^/]+))?$/);
+      if (m) {
+        const isi = dunia.events[decodeURIComponent(m[1])] ||= [], id = m[2] || JSON.parse(badan).id, i = isi.findIndex((x) => x.id === id);
+        dunia.undangan.push({ cara: req.method, kalender: decodeURIComponent(m[1]), id, kirim: u.searchParams.get('sendUpdates') });
+        if (req.method === 'POST') {
+          if (i >= 0) return kirim(409, { error: { message: 'sudah ada' } });
+          isi.push({ ...JSON.parse(badan), updated: new Date().toISOString() });
+          return kirim(200, isi.at(-1));
+        }
+        if (i < 0) return kirim(404, { error: { message: 'acara tidak ada' } });
+        if (req.method === 'DELETE') { isi.splice(i, 1); res.writeHead(204); return res.end(); }
+        Object.assign(isi[i], JSON.parse(badan), { id, updated: new Date().toISOString() });
+        return kirim(200, isi[i]);
+      }
       if (u.pathname === '/drive/v3/files') return kirim(200, { files: dunia.files });
 
       m = u.pathname.match(/^\/v4\/spreadsheets\/([^/:]+)(.*)$/);
