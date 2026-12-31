@@ -37,7 +37,6 @@ import TeacherPanel from './pages/teacher/TeacherPanel';
 // halaman blueprint, kuis, kalender, dan dashboard Olimp.
 // Portal pengajar (/pengajar): absensi & gaji, kinerja, panel HRD, jadwal tentor.
 const Portal = lazy(() => import('./pages/pengajar/Portal'));
-const PortalMasuk = lazy(() => import('./pages/pengajar/Masuk'));
 const PortalAkun = lazy(() => import('./pages/pengajar/Akun'));
 const Kinerja = lazy(() => import('./pages/pengajar/Kinerja'));
 const Hrd = lazy(() => import('./pages/kepegawaian/Hrd'));
@@ -262,7 +261,7 @@ function App() {
          {/* ---- Portal pengajar ---- */}
          {/* Akunnya sendiri (kpg_staf), bukan akun web PCV, jadi tidak memakai
              ProtectedRoute. Portal memeriksa sesinya, server memeriksa haknya. */}
-         <Route path="/pengajar/masuk" element={<OlimpFallback><PortalMasuk /></OlimpFallback>} />
+         <Route path="/pengajar/masuk" element={<KeWebTentor halaman="masuk" />} />
          <Route path="/pengajar" element={<OlimpFallback><Portal /></OlimpFallback>}>
            <Route index element={<Kinerja />} />
            <Route path="absensi" element={<KeWebTentor halaman="absensi" />} />
