@@ -149,6 +149,17 @@ function sinkronStaff(app) {
     });
     if (hasil.baru || hasil.berubah) I.perbaruiRekap(tx, null, st);
   });
+  // Tiap tentor langsung tampil di kpg_staf, jadi perannya bisa diatur sebelum
+  // dia pernah masuk. Di luar transaksi: membuat kata sandi acak itu lambat.
+  const aktif = I.semua(app, "kpg_tentor", "aktif = true && email != ''", "nama");
+  const jumlah = {};
+  aktif.forEach((r) => { jumlah[r.getString("email")] = (jumlah[r.getString("email")] || 0) + 1; });
+  aktif.forEach((r) => {
+    const email = r.getString("email");
+    if (jumlah[email] > 1) return;
+    try { I.akunStaf(app, email, r.getString("nama"), "TENTOR"); }
+    catch (_) { hasil.peringatan.push("Email " + email + " tidak bisa dibuatkan akun. Periksa penulisannya."); }
+  });
   catatStatus(app, "staff", { ok: true, ...hasil });
   return hasil;
 }

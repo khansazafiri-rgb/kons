@@ -40,7 +40,14 @@ try {
     periode: [['Periode Uji', 'Semester Uji', geser(hariIni, -60), geser(hariIni, 60)]] } });
   await minta('POST', K + '/hrd/google/staff', { token: su, body: {} });
 
+  await uji('sinkron Staff Database: tentor aktif langsung punya akun berperan TENTOR', async () => {
+    const { items } = await minta('GET', C + '/records?sort=email', { token: su });
+    assert.deepEqual(items.map((x) => [x.email, x.peran]), [['alya@contoh.id', 'TENTOR'], ['hrd@contoh.id', 'HRD']]);
+    assert.equal(surat.length, 0, 'tidak ada email yang dikirim');
+  });
+
   await uji('email tak terdaftar: jawaban sama, tanpa email dan tanpa akun', async () => {
+    const awal = await jumlahAkun();
     for (const email of ['orang-asing@contoh.id', 'lama@contoh.id']) {
       const r = await minta('POST', C + '/request-otp', { body: { email } });
       assert.ok(r.otpId, 'tetap menjawab seperti email terdaftar');
@@ -48,12 +55,12 @@ try {
     }
     await new Promise((r) => setTimeout(r, 300));
     assert.equal(surat.length, 0);
-    assert.equal(await jumlahAkun(), 0);
+    assert.equal(await jumlahAkun(), awal);
   });
 
   await uji('tidak ada pendaftaran sendiri', async () => {
     await minta('POST', C + '/records', { body: { email: 'liar@contoh.id', password: 'Sandi12345', passwordConfirm: 'Sandi12345' }, status: 403 });
-    await minta('GET', '/api/collections/kpg_akses/records', { status: 403 });
+    assert.equal((await minta('GET', C + '/records')).totalItems, 0); // tamu tidak melihat daftar staf
   });
 
   let alya;
@@ -80,7 +87,7 @@ try {
     assert.equal(s.hrd, true); assert.equal(s.tentor, null);
     const { daftar } = await minta('GET', K + '/hrd/akses', { token: h.token });
     assert.deepEqual(daftar, [{ email: 'hrd@contoh.id', peran: 'HRD', sudahMasuk: true }]);
-    await minta('POST', K + '/hrd/akses', { token: h.token, body: { email: 'hrd@contoh.id', peran: 'LIHAT' }, status: 400 });
+    await minta('POST', K + '/hrd/akses', { token: h.token, body: { email: 'hrd@contoh.id', peran: 'MANAGER' }, status: 400 });
   });
 
   await uji('email akun tidak bisa diganti sendiri, reset lewat tautan dimatikan', async () => {

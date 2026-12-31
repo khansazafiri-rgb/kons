@@ -105,24 +105,50 @@ function tandai(app, ...tab) {
 }
 
 // ----------------------------------------------------------------- akses ----
+/** Peran (kpg_staf.peran) yang boleh masuk tanpa terdaftar di Staff Database. */
+const PIMPINAN = ["CEO", "HRD", "MANAGER"];
+
 /**
- * Email yang boleh masuk portal pengajar: ada di daftar akses, atau milik tentor
- * aktif di Staff Database. Email yang dipakai dua tentor tidak ditautkan.
+ * Email yang boleh masuk portal pengajar: perannya CEO/HRD/MANAGER, atau milik
+ * tentor aktif di Staff Database. Email yang dipakai dua tentor tidak ditautkan.
  */
 function terdaftar(app, email) {
   const e = String(email || "").trim().toLowerCase();
   if (e.indexOf("@") < 1) return null;
-  const akses = satu(app, "kpg_akses", "email = {:e}", { e });
+  const akun = satu(app, "kpg_staf", "email = {:e}", { e });
+  const peran = akun ? akun.getString("peran") : "";
   const tentor = semua(app, "kpg_tentor", "email = {:e} && aktif = true", "nama", { e });
-  if (!akses && !tentor.length) return null;
-  return { akses, tentor: tentor.length === 1 ? tentor[0] : null, nama: tentor.length ? tentor[0].getString("nama") : "" };
+  if (PIMPINAN.indexOf(peran) < 0 && !tentor.length) return null;
+  return { peran, tentor: tentor.length === 1 ? tentor[0] : null, nama: tentor.length ? tentor[0].getString("nama") : "" };
+}
+
+/**
+ * Akun portal untuk email ini; dibuat kalau belum ada (tanpa mengirim apa pun).
+ * `peran` hanya mengisi yang masih kosong, tidak menimpa pilihan yang sudah ada.
+ */
+function akunStaf(app, email, nama, peran) {
+  let r = null;
+  try { r = app.findAuthRecordByEmail("kpg_staf", email); } catch (_) { /* belum ada */ }
+  const baruDibuat = !r;
+  if (baruDibuat) {
+    r = new Record(app.findCollectionByNameOrId("kpg_staf"));
+    r.setEmail(email);
+    r.setPassword($security.randomString(40));
+    r.set("name", nama || "");
+  }
+  const isiPeran = peran && !r.getString("peran");
+  if (isiPeran) r.set("peran", peran);
+  if (baruDibuat || isiPeran) app.save(r);
+  return r;
 }
 
 /** Hak orang yang sedang login. Hanya akun portal pengajar (kpg_staf) atau superuser. */
 function hak(app, e) {
-  const h = { hrd: false, input: false, lihat: false, tentor: null, user: null, nama: "", email: "" };
+  // hrd = seluruh panel HRD (CEO & HRD). acc = ACC absen & rekap gaji (+ Manager).
+  // input / lihat = dashboard jadwal tentor (+ Manager).
+  const h = { hrd: false, acc: false, input: false, lihat: false, peran: "", tentor: null, user: null, nama: "", email: "" };
   if (e.hasSuperuserAuth()) {
-    h.hrd = h.input = h.lihat = true;
+    h.hrd = h.acc = h.input = h.lihat = true;
     h.nama = e.auth.getString("email");
     return h;
   }
@@ -134,10 +160,9 @@ function hak(app, e) {
   h.user = u;
   h.email = email;
   h.nama = email;
-  const peran = t.akses ? t.akses.getString("peran") : "";
-  h.hrd = peran === "HRD";
-  h.input = h.hrd || peran === "INPUT";
-  h.lihat = h.input || peran === "LIHAT";
+  h.peran = t.peran;
+  h.hrd = t.peran === "HRD" || t.peran === "CEO";
+  h.acc = h.input = h.lihat = h.hrd || t.peran === "MANAGER";
   h.tentor = t.tentor;
   return h;
 }
@@ -153,6 +178,7 @@ function wajib(e, perlu) {
     throw new ForbiddenError("Email ini belum terdaftar sebagai tentor di Staff Database. Hubungi HRD.");
   }
   if (perlu === "hrd" && !h.hrd) throw new ForbiddenError("Khusus HRD.");
+  if (perlu === "acc" && !h.acc) throw new ForbiddenError("Khusus HRD dan Manager.");
   if (perlu === "input" && !h.input) throw new ForbiddenError("Akun ini tidak boleh mengubah data dashboard.");
   if (perlu === "lihat" && !h.lihat) throw new ForbiddenError("Akun ini belum punya akses dashboard.");
   return { app, st, h };
@@ -368,7 +394,7 @@ function periodeAktif(st, tanggal) {
     st.periods.filter((x) => x.selesai < tanggal).slice(-1)[0] || st.periods[0] || null;
 }
 
-module.exports = {
+module.exports = { akunStaf,
   A, TAB, ISIAN, semua, satu, baru, json, s, hariIni, kunciTanggalPb, recSetelan, setelan, nomorBaru, tandai, terdaftar, hak, wajib,
   tentorKeAturan, daftarTentor, petaNama, namaBukti, absenKeRec, evaluasiKeRec, hitungUlang, cocokkanEvaluasi, hitungRekap,
   perbaruiRekap, perbaruiUntuk, periodeAktif,

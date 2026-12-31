@@ -32,7 +32,7 @@ try {
   const alya = await pb.staf('alya@contoh.id');
   const bima = await pb.staf('bima@contoh.id');
   const siswa = await pb.akun('siswa@contoh.id');
-  const lihat = await pb.staf('lihat@contoh.id');
+  const manager = await pb.staf('manager@contoh.id');
 
   await uji('modul mati sejak awal: web lama tidak berubah', async () => {
     assert.equal((await minta('GET', K + '/saya', { token: alya.token })).aktif, false);
@@ -42,10 +42,12 @@ try {
   });
 
   await uji('tabel modul tertutup dari API record biasa', async () => {
-    for (const c of ['kpg_setelan', 'kpg_akses', 'kpg_tentor', 'kpg_absen', 'kpg_rekap', 'kpg_pelanggaran']) {
+    for (const c of ['kpg_setelan', 'kpg_tentor', 'kpg_absen', 'kpg_rekap', 'kpg_pelanggaran']) {
       await minta('GET', `/api/collections/${c}/records`, { token: admin.token, status: 403 });
       await minta('POST', `/api/collections/${c}/records`, { token: admin.token, body: {}, status: 403 });
     }
+    // akun web (termasuk admin) tidak melihat daftar staf
+    assert.equal((await minta('GET', '/api/collections/kpg_staf/records', { token: admin.token })).totalItems, 0);
   });
 
   await uji('peran web (admin/super_admin) tidak otomatis jadi HRD; superuser menunjuk HRD', async () => {
@@ -73,8 +75,8 @@ try {
   });
 
   await uji('izin tiap peran', async () => {
-    await minta('POST', K + '/hrd/akses', { token: hrd.token, body: { email: lihat.email, peran: 'LIHAT' } });
-    for (const [siapa, token] of [['tentor', alya.token], ['siswa', siswa.token], ['lihat', lihat.token], ['admin web', admin.token]]) {
+    await minta('POST', K + '/hrd/akses', { token: hrd.token, body: { email: manager.email, peran: 'MANAGER' } });
+    for (const [siapa, token] of [['tentor', alya.token], ['siswa', siswa.token], ['admin web', admin.token]]) {
       for (const [m, p] of [['GET', '/hrd/boot'], ['GET', '/hrd/absen'], ['GET', '/hrd/rekap'], ['GET', '/hrd/tentor'],
         ['POST', '/hrd/absen/ABS-00001'], ['DELETE', '/hrd/absen/ABS-00001'], ['POST', '/hrd/setujui'],
         ['POST', '/hrd/pelanggaran'], ['POST', '/hrd/akses'], ['POST', '/hrd/setelan'], ['POST', '/hrd/google/laporan']]) {
@@ -86,7 +88,24 @@ try {
     await minta('GET', K + '/hrd/boot', { status: 401 });
     await minta('GET', K + '/tentor/riwayat', { status: 401 });
     await minta('GET', K + '/tentor/riwayat', { token: siswa.token, status: 401 });
-    await minta('GET', K + '/tentor/riwayat', { token: lihat.token, status: 403 });
+    await minta('GET', K + '/tentor/riwayat', { token: manager.token, status: 403 });
+    // Manager: ACC absen & rekap gaji (dan jadwal), bukan akses, setelan, atau hapus.
+    for (const p of ['/hrd/boot', '/hrd/absen', '/dash']) await minta('GET', K + p, { token: manager.token });
+    await minta('GET', K + '/hrd/rekap', { token: manager.token, status: null });
+    await minta('POST', K + '/hrd/setujui', { token: manager.token, body: { ids: [] } });
+    await minta('POST', K + '/hrd/absen/ABS-99999', { token: manager.token, body: { status: 'Disetujui' }, status: 404 });
+    for (const [m, p] of [['GET', '/hrd/tentor'], ['GET', '/hrd/akses'], ['GET', '/hrd/setelan'], ['GET', '/hrd/evaluasi'],
+      ['GET', '/hrd/pelanggaran'], ['DELETE', '/hrd/absen/ABS-99999'], ['POST', '/hrd/akses'], ['POST', '/hrd/setelan'],
+      ['POST', '/hrd/google/laporan'], ['POST', '/dash/reschedule/RS-0001/putuskan']]) {
+      await minta(m, K + p, { token: manager.token, body: m === 'GET' ? undefined : {}, status: 403 });
+    }
+    // peran tidak bisa dipilih sendiri lewat API record
+    await minta('PATCH', '/api/collections/kpg_staf/records/' + manager.id, { token: manager.token, body: { peran: 'CEO' }, status: 403 });
+    // CEO sama dengan HRD; peran dicabut: haknya hilang seketika
+    await minta('POST', K + '/hrd/akses', { token: hrd.token, body: { email: manager.email, peran: 'CEO' } });
+    await minta('GET', K + '/hrd/setelan', { token: manager.token });
+    await minta('POST', K + '/hrd/akses', { token: hrd.token, body: { email: manager.email, peran: '' } });
+    await minta('GET', K + '/hrd/boot', { token: manager.token, status: 401 });
     await minta('POST', K + '/hrd/akses', { token: hrd.token, body: { email: hrd.email, peran: '' }, status: 400 });
   });
 

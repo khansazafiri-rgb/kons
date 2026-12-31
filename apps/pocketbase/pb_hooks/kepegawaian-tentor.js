@@ -300,13 +300,13 @@ function olahRiwayat(app, st, h) {
   return { ringkas, daftar: milikku };
 }
 
-/** File bukti hanya untuk pemiliknya dan HRD. */
+/** File bukti hanya untuk pemiliknya, HRD/CEO, dan Manager. */
 function bukti(e) {
   const { app, h } = I.wajib(e, "");
   const r = I.satu(app, "kpg_absen", "kode = {:k}", { k: e.request.pathValue("kode") });
   const nama = e.request.pathValue("nama");
   const punya = r && h.tentor && r.getString("tentor") === h.tentor.getString("kunci");
-  if (!r || !(h.hrd || punya) || I.namaBukti(r).indexOf(nama) < 0) throw new NotFoundError("File tidak ditemukan.");
+  if (!r || !(h.acc || punya) || I.namaBukti(r).indexOf(nama) < 0) throw new NotFoundError("File tidak ditemukan.");
   const fsys = app.newFilesystem();
   try {
     e.response.header().set("Cache-Control", "private, no-store");

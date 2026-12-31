@@ -22,6 +22,7 @@ const galat = [];
 async function orang(opsi) {
   const c = await browser.newContext({ viewport: { width: 390, height: 844 }, colorScheme: 'dark', ...opsi });
   await c.route(/googleapis|gstatic|cdnjs/, (r) => r.abort());
+  await c.route(/www\.google\.com\/maps/, (r) => r.fulfill({ body: 'peta tiruan' }));
   const p = await c.newPage();
   p.setDefaultTimeout(8000);
   p.on('pageerror', (e) => galat.push(p.url() + ' ' + e.message));
@@ -122,6 +123,16 @@ try {
   await f.locator('#segKlaim [data-v="Sesi Mengajar"]').click();
   await f.locator('#fMulai').fill('08:00'); await f.locator('#fSelesai').fill('09:30');
   await f.locator('#cJenis .chip >> text=Reguler Preklinik - Kelompok').click();
+  // di tempat siswa: tombol Google Maps membuka rute dari FK Unair; km diisi tentor
+  await f.locator('#cLokasi .chip', { hasText: /siswa|client/i }).first().click();
+  await f.locator('#fAlamat').fill('Jalan Contoh 1');
+  const [peta] = await Promise.all([t.context().waitForEvent('page'), f.locator('#btnMaps').click()]);
+  const rute = new URL(peta.url());
+  assert.equal(rute.pathname, '/maps/dir/');
+  assert.equal(rute.searchParams.get('origin'), 'Fakultas Kedokteran Universitas Airlangga, Surabaya');
+  assert.equal(rute.searchParams.get('destination'), 'Jalan Contoh 1, Surabaya');
+  await peta.close();
+  assert.equal(await f.locator('#fJarak').inputValue(), '');
   await f.locator('#cLokasi .chip >> text=Online').click();
   await f.locator('#cPpt .chip').first().click();
   await f.locator('#fKelas').fill('Kelas <b>Contoh</b>'); await f.locator('#fTopik').fill('Topik Uji'); await f.locator('#fJml').fill('3');
@@ -297,6 +308,45 @@ try {
   assert.equal(await bingkai(b).locator('html').getAttribute('data-theme'), 'light');
   await jepret(b, 'ganda-absensi-terang');
   ok('peran ganda: menu tentor + HRD dalam satu sesi, tema ikut');
+
+  // ------------------------------------------------------------ Manager & CEO
+  await h.goto(dasar + '/pengajar/hrd/akses');
+  await h.getByLabel('Email').fill('mira@contoh.id');
+  await h.getByLabel('Peran').selectOption({ label: 'Manager' });
+  await h.getByRole('button', { name: 'Simpan peran' }).click();
+  await h.locator('li', { hasText: 'mira@contoh.id' }).getByText('Manager').waitFor();
+  await jepret(h, 'hrd-peran');
+  const mg = await orang(LAPTOP);
+  await mg.goto(dasar + '/pengajar');
+  await pertamaKali(mg, 'mira@contoh.id');
+  await tunggu(mg, /^\/pengajar\/hrd\/persetujuan$/);
+  assert.deepEqual(await menu(mg), ['Jadwal', 'HRD']);
+  assert.deepEqual(await mg.getByRole('tab').allInnerTexts(), ['Persetujuan', 'Rekap gaji']);
+  const m = bingkai(mg);
+  await m.locator('#tabStatus > *', { hasText: 'Semua' }).click();
+  await m.locator(`.row-a[data-id="${id}"] .body`).click();
+  await m.locator('#detailBox [data-act="Disetujui"]').waitFor();
+  assert.equal(await m.locator('#btnHapus:visible').count(), 0);
+  await jepret(mg, 'manager-persetujuan');
+  await tab(mg, 'Rekap gaji').click();
+  await m.locator('#rList details >> text=Alya Contoh').waitFor();
+  assert.equal(await m.locator('#btnTulisRekap:visible').count(), 0);
+  for (const ke of ['/pengajar/hrd/setelan', '/pengajar/hrd/akses', '/pengajar/absensi']) {
+    await mg.goto(dasar + ke);
+    await mg.getByText('Kamu tidak punya akses.').waitFor();
+  }
+  await keMenu(mg, 'Jadwal'); await bingkai(mg).locator('#daftar .row').first().waitFor();
+  await mg.goto(dasar + '/pengajar/akun');
+  await mg.getByText('mira@contoh.id · Manager').waitFor();
+  ok('Manager: jadwal tim, ACC & rekap saja; tanpa hapus, akses, atau setelan');
+
+  await minta('POST', K + '/hrd/akses', { token: su, body: { email: 'mira@contoh.id', peran: 'CEO' } });
+  await mg.goto(dasar + '/pengajar/hrd');
+  await tab(mg, 'Setelan').waitFor();
+  assert.equal(await mg.getByRole('tab').count(), 7);
+  await mg.goto(dasar + '/pengajar/jadwal/sinkron');
+  await bingkai(mg).locator('#akBox dd', { hasText: /^CEO$/ }).waitFor();
+  ok('peran diganti jadi CEO: semua tab HRD terbuka, tampil sebagai CEO');
 
   // ------------------------------------------------------------- sesi habis
   // 1) token lewat masa berlaku
