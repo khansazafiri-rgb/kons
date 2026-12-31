@@ -7,3 +7,8 @@ pb_snapshots/
 # Kredensial & log sync korpus ML (JANGAN dicommit)
 .ml-sync.env
 apps/pptparser/logs/
+
+# Apps Script: data uji lokal & ID project clasp (JANGAN dicommit)
+apps-script/absensi-gaji/smoke-test/data/
+.clasp.json
+.clasprc.json

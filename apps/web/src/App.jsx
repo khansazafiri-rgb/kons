@@ -35,6 +35,11 @@ import TeacherPanel from './pages/teacher/TeacherPanel';
 // terpisah (lazy) karena siswa PCV biasa tidak pernah membukanya: tanpa ini,
 // setiap orang yang cuma mau mengerjakan latihan ikut mengunduh seluruh
 // halaman blueprint, kuis, kalender, dan dashboard Olimp.
+// Kepegawaian: absensi & gaji tentor, evaluasi siswa, panel HRD, dashboard tentor.
+const Absensi = lazy(() => import('./pages/kepegawaian/Absensi'));
+const Evaluasi = lazy(() => import('./pages/kepegawaian/Evaluasi'));
+const Hrd = lazy(() => import('./pages/kepegawaian/Hrd'));
+const DashboardTentor = lazy(() => import('./pages/kepegawaian/DashboardTentor'));
 const OlimpHome = lazy(() => import('./pages/olimp/OlimpHome'));
 const OlimpBlueprint = lazy(() => import('./pages/olimp/OlimpBlueprint'));
 const OlimpQuiz = lazy(() => import('./pages/olimp/OlimpQuiz'));
@@ -242,6 +247,15 @@ function App() {
              memerlukan login dan diperiksa lagi oleh endpoint PocketBase. */}
          <Route path="/admin/jadwal/tambah" element={<ProtectedRoute roles={['admin', 'super_admin']}><OlimpFallback><AdminJadwalTambah /></OlimpFallback></ProtectedRoute>} />
          <Route path="/teacher" element={<ProtectedRoute roles={['teacher']}><TeacherPanel /></ProtectedRoute>} />
+
+         {/* ---- Kepegawaian ---- */}
+         {/* Tanpa daftar roles: hak tentor / HRD / input tidak bergantung pada
+             peran akun, dan diperiksa server di setiap rute /api/pcv/kpg. */}
+         <Route path="/absensi" element={<ProtectedRoute><OlimpFallback><Absensi /></OlimpFallback></ProtectedRoute>} />
+         <Route path="/hrd" element={<ProtectedRoute><OlimpFallback><Hrd /></OlimpFallback></ProtectedRoute>} />
+         <Route path="/dashboard-tentor" element={<ProtectedRoute><OlimpFallback><DashboardTentor /></OlimpFallback></ProtectedRoute>} />
+         {/* Evaluasi diisi siswa lewat tautan / QR dari tentor, tanpa login. */}
+         <Route path="/evaluasi" element={<OlimpFallback><Evaluasi /></OlimpFallback>} />
 
          {/* ---- Web Olimp ---- */}
          {/* TIDAK memakai ProtectedRoute: itu memeriksa akun web PCV, sedangkan
