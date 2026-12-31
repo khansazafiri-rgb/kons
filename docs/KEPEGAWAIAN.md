@@ -15,8 +15,9 @@ ke web PCV dan PocketBase. Tidak ada Apps Script yang perlu jalan untuk dua modu
 | Input | sheet Akses | `kpg_akses` peran `INPUT`: kapasitas, nama alias, catat/batal reschedule |
 | Lihat | sheet Akses | `kpg_akses` peran `LIHAT`: dashboard saja |
 
-Akses sengaja **tidak** memakai kolom `users.role`, karena kolom itu saat ini masih bisa
-diubah sendiri oleh pemilik akun (lihat bagian Keamanan).
+Akses modul ini sengaja **tidak** memakai kolom `users.role`: daftar aksesnya terpisah dan
+hanya bisa diubah lewat server. (Celah lama "akun bisa mengubah perannya sendiri" sudah
+ditutup di branch yang sama, lihat bagian Keamanan.)
 
 ### Fitur
 
@@ -73,3 +74,14 @@ Perubahan perilaku yang perlu diketahui HRD:
 | `Tentor` | koreksi semester, email lama, kode link evaluasi |
 | Dashboard Tentor: `Reschedule` | `kpg_reschedule` (`RS-0001`) |
 | `Kapasitas`, `Alias Nama`, `Akses` | `kpg_kapasitas`, `kpg_alias`, `kpg_akses` (akses tetap disetujui ulang) |
+
+## Keamanan
+
+Saat memetakan, ditemukan celah lama di web PCV: akun biasa bisa mengubah `role` miliknya
+sendiri menjadi `super_admin`, dan pendaftar bisa mengaktifkan dirinya sendiri. Perbaikannya
+ada di branch ini (migrasi `1789900000_users_kunci_hak_akses.js` +
+`pb_hooks/users-hak-akses.pb.js`) sebagai commit tersendiri.
+
+**Server produksi belum berubah** sampai commit itu masuk ke branch yang dipakai server dan
+di-deploy. Setelah deploy, periksa daftar akun `admin`/`super_admin` di dashboard PocketBase
+dan turunkan yang tidak dikenal.
