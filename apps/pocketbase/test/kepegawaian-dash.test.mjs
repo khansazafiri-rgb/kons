@@ -58,8 +58,8 @@ try {
   const alya = await pb.staf('alya@contoh.id');
 
   await minta('POST', K + '/hrd/akses', { token: su, body: { email: hrd.email, peran: 'HRD' } });
-  await minta('POST', K + '/hrd/akses', { token: hrd.token, body: { email: input.email, peran: 'MANAGER' } });
-  await minta('POST', K + '/hrd/akses', { token: hrd.token, body: { email: ceo.email, peran: 'CEO' } });
+  await minta('POST', K + '/hrd/akses', { token: su, body: { email: input.email, peran: 'MANAGER' } });
+  await minta('POST', K + '/hrd/akses', { token: su, body: { email: ceo.email, peran: 'CEO' } });
   await minta('POST', K + '/hrd/setelan', { token: hrd.token, body: { aktif: true,
     google: { staffSheetId: 'STAF', reportSheetId: 'LAPORAN' },
     periode: [['Periode Uji', 'Semester Uji', geser(hariIni, -60), geser(hariIni, 30)]],

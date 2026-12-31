@@ -87,7 +87,7 @@ function data(e) {
   return e.json(200, {
     // peran: dipakai halaman untuk tombolnya; jabatan: yang ditampilkan.
     aku: { nama: h.nama, peran: h.hrd ? "HRD" : "Manager",
-      jabatan: h.peran === "CEO" ? "CEO" : h.hrd ? "HRD" : "Manager" },
+      jabatan: h.peran === "WEB_DEVELOPER" ? "Web Developer" : h.peran === "CEO" ? "CEO" : h.hrd ? "HRD" : "Manager" },
     now, rentang, kapDefault, batasJam: Number(cfg[J.K.JAM]) || 120,
     sinkron: (I.json(st.rec, "status", {}).jadwal) || null,
     boot: { alasan: J.ALASAN, pihak: J.PIHAK, tanpa: J.A_TANPA, lapor: [J.A_SAKIT, J.A_KELUARGA],

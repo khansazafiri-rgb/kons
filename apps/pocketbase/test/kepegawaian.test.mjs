@@ -75,7 +75,7 @@ try {
   });
 
   await uji('izin tiap peran', async () => {
-    await minta('POST', K + '/hrd/akses', { token: hrd.token, body: { email: manager.email, peran: 'MANAGER' } });
+    await minta('POST', K + '/hrd/akses', { token: su, body: { email: manager.email, peran: 'MANAGER' } });
     for (const [siapa, token] of [['tentor', alya.token], ['siswa', siswa.token], ['admin web', admin.token]]) {
       for (const [m, p] of [['GET', '/hrd/boot'], ['GET', '/hrd/absen'], ['GET', '/hrd/rekap'], ['GET', '/hrd/tentor'],
         ['POST', '/hrd/absen/ABS-00001'], ['DELETE', '/hrd/absen/ABS-00001'], ['POST', '/hrd/setujui'],
@@ -101,12 +101,33 @@ try {
     }
     // peran tidak bisa dipilih sendiri lewat API record
     await minta('PATCH', '/api/collections/kpg_staf/records/' + manager.id, { token: manager.token, body: { peran: 'CEO' }, status: 403 });
-    // CEO sama dengan HRD; peran dicabut: haknya hilang seketika
-    await minta('POST', K + '/hrd/akses', { token: hrd.token, body: { email: manager.email, peran: 'CEO' } });
+    // HRD melihat daftar peran, tapi hanya CEO (dan Web Developer) yang mengubah
+    const atur = (token, email, peran, status = 200) => minta('POST', K + '/hrd/akses', { token, body: { email, peran }, status });
+    await minta('GET', K + '/hrd/akses', { token: hrd.token });
+    await atur(hrd.token, manager.email, 'CEO', 403);
+    await atur(hrd.token, hrd.email, 'CEO', 403);
+    await atur(hrd.token, hrd.email, '', 403);
+    assert.equal((await minta('GET', K + '/saya', { token: hrd.token })).aturPeran, false);
+
+    await atur(su, manager.email, 'CEO');
     await minta('GET', K + '/hrd/setelan', { token: manager.token });
-    await minta('POST', K + '/hrd/akses', { token: hrd.token, body: { email: manager.email, peran: '' } });
-    await minta('GET', K + '/hrd/boot', { token: manager.token, status: 401 });
-    await minta('POST', K + '/hrd/akses', { token: hrd.token, body: { email: hrd.email, peran: '' }, status: 400 });
+    await atur(manager.token, 'baru@contoh.id', 'MANAGER');
+    await atur(manager.token, manager.email, 'HRD', 400); // tidak bisa mengubah perannya sendiri
+
+    // Web Developer: setara CEO, tapi hanya diberikan & dicabut lewat PocketBase
+    await atur(manager.token, 'baru@contoh.id', 'WEB_DEVELOPER', 400);
+    await atur(su, 'baru@contoh.id', 'WEB_DEVELOPER', 400);
+    const R = '/api/collections/kpg_staf/records';
+    const idBaru = (await minta('GET', `${R}?filter=${encodeURIComponent('email="baru@contoh.id"')}`, { token: su })).items[0].id;
+    await minta('PATCH', `${R}/${idBaru}`, { token: su, body: { peran: 'WEB_DEVELOPER' } });
+    await atur(manager.token, 'baru@contoh.id', '', 400);
+    await atur(manager.token, 'baru@contoh.id', 'MANAGER', 400);
+    const dev = await pb.staf('baru@contoh.id');
+    const hakDev = await minta('GET', K + '/saya', { token: dev.token });
+    assert.deepEqual([hakDev.peran, hakDev.hrd, hakDev.aturPeran], ['WEB_DEVELOPER', true, true]);
+    await minta('GET', K + '/hrd/setelan', { token: dev.token });
+    await atur(dev.token, manager.email, ''); // boleh mencabut CEO
+    await minta('GET', K + '/hrd/boot', { token: manager.token, status: 401 }); // hilang seketika
   });
 
   const isiAbsen = (tambahan = {}) => ({
