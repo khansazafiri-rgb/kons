@@ -48,6 +48,7 @@ export const HALAMAN = {
       ['Kode 6 digit dikirim ke email yang terdaftar di sheet Akses.', 'Kode 6 digit dikirim ke email yang diberi akses.'],
       ['<a class="btn btn-ghost" target="_blank" rel="noopener" style="margin-bottom:10px" href="', '<a class="btn btn-ghost" style="margin-bottom:10px" href="'],
       ['Buka spreadsheet dan atur akses', 'Atur akses dan setelan'],
+      ['<dt>Peran</dt><dd>\' + esc(D.aku.peran)', '<dt>Peran</dt><dd>\' + esc(D.aku.jabatan || D.aku.peran)'],
     ],
   },
 };

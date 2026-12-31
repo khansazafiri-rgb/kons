@@ -4,6 +4,7 @@ import pbs from '@/lib/staffClient';
 import { kirim, pesanGalat } from '@/lib/kepegawaian';
 import { Bingkai, Isian, Kartu, Pesan, Tombol } from '../kepegawaian/ui';
 import { useStaf } from '@/portal/Kerangka';
+import { NAMA_PERAN } from '@/portal/menu';
 
 export default function Akun() {
   const { saya, keluar } = useStaf();
@@ -25,7 +26,7 @@ export default function Akun() {
     }
     return undefined;
   };
-  const peran = [saya.tentor && 'Tentor', saya.hrd ? 'HRD' : saya.input ? 'Input' : saya.lihat && 'Lihat'].filter(Boolean).join(' · ');
+  const peran = [NAMA_PERAN[saya.peran], saya.tentor && 'Tentor'].filter(Boolean).join(' · ');
 
   return (
     <Bingkai judul="Akun" sorot="saya">

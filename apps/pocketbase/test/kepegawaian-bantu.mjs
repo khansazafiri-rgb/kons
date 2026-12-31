@@ -148,13 +148,17 @@ export async function pocketbaseSementara(port, google, tambahan = []) {
 
   /** Akun portal pengajar (kpg_staf) tanpa lewat alur kode email. */
   async function staf(email) {
-    const u = await minta('POST', '/api/collections/kpg_staf/records', { token: su, body: {
-      email, password: 'Sandi12345', passwordConfirm: 'Sandi12345', verified: true } });
+    const R = '/api/collections/kpg_staf/records';
+    const isi = { password: 'Sandi12345', passwordConfirm: 'Sandi12345', verified: true };
+    const ada = await minta('GET', `${R}?filter=${encodeURIComponent(`email="${email}"`)}`, { token: su });
+    const u = ada.items[0]
+      ? await minta('PATCH', `${R}/${ada.items[0].id}`, { token: su, body: isi })
+      : await minta('POST', R, { token: su, body: { email, ...isi } });
     // Server menolak membuat token untuk email yang belum terdaftar, sedangkan test
-    // membuat akun sebelum data tentornya ada: daftarkan sebentar saja.
-    const sementara = await minta('POST', '/api/collections/kpg_akses/records', { token: su, body: { email, peran: 'LIHAT' }, status: null });
+    // membuat akun sebelum data tentornya ada: beri peran sebentar saja.
+    await minta('PATCH', `${R}/${u.id}`, { token: su, body: { peran: u.peran || 'MANAGER' } });
     const t = await minta('POST', `/api/collections/kpg_staf/impersonate/${u.id}`, { token: su, body: {} });
-    if (sementara.status === 200) await minta('DELETE', '/api/collections/kpg_akses/records/' + sementara.data.id, { token: su, status: 204 });
+    if (!u.peran) await minta('PATCH', `${R}/${u.id}`, { token: su, body: { peran: '' } });
     return { id: u.id, email, token: t.token };
   }
 

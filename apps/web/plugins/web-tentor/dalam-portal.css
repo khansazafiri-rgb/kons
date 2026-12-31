@@ -7,7 +7,9 @@ html.di-portal .theme-btn,
 html.di-portal .topbar .logo-dot,
 html.di-portal .topbar .avatar,
 html.di-portal #vLogin,
-html.di-portal #akBox #btnKeluar { display: none !important; }
+html.di-portal #akBox #btnKeluar,
+html.di-portal.bukan-hrd .hapus-row,
+html.di-portal.bukan-hrd #btnTulisRekap { display: none !important; }
 html.di-portal .wrap { padding-top: 6px; }
 html.di-portal .topbar { margin-bottom: 14px; }
 /* Lapisan penuh (detail, foto) tidak boleh tertutup menu portal. */

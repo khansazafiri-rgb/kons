@@ -50,7 +50,7 @@ export default function Halaman({ seksi }) {
   if (!MENU.find((m) => m.id === seksi).boleh(saya)) return <Ditolak apa={AKSES[seksi]} />;
   const boleh = tabUntuk(seksi, saya);
   if (!tab || (tab.boleh && !tab.boleh(saya))) {
-    if (tab) return <Ditolak apa="jadwal semua tentor" />;
+    if (tab) return <Ditolak apa={seksi === 'hrd' ? `${tab.teks} (khusus HRD dan CEO)` : 'jadwal semua tentor'} />;
     return <Navigate to={`${alamatTab(seksi, boleh[0].slug)}${search}`} replace />;
   }
 

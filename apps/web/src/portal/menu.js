@@ -8,12 +8,15 @@ const ikon = {
 };
 
 export const timJadwal = (s) => s.lihat && (s.aktif || s.hrd);
+// Manager: hanya Persetujuan & Rekap gaji di menu HRD.
+const khususHrd = (s) => s.hrd;
+export const NAMA_PERAN = { CEO: 'CEO', HRD: 'HRD', MANAGER: 'Manager' };
 
 export const MENU = [
   { id: 'kinerja', ke: '/pengajar', teks: 'Kinerja', ikon: ikon.kinerja, boleh: (s) => !!s.tentor },
   { id: 'absensi', ke: '/pengajar/absensi', teks: 'Absensi', ikon: ikon.absensi, boleh: (s) => !!s.tentor },
   { id: 'jadwal', ke: '/pengajar/jadwal', teks: 'Jadwal', ikon: ikon.jadwal, boleh: (s) => !!s.tentor || timJadwal(s) },
-  { id: 'hrd', ke: '/pengajar/hrd', teks: 'HRD', ikon: ikon.hrd, boleh: (s) => s.hrd },
+  { id: 'hrd', ke: '/pengajar/hrd', teks: 'HRD', ikon: ikon.hrd, boleh: (s) => s.acc },
 ];
 
 /** `bingkai` = tampilan di halaman asli; tab tanpa itu dibuat di portal. */
@@ -33,11 +36,11 @@ export const TAB = {
   hrd: [
     { slug: 'persetujuan', teks: 'Persetujuan', bingkai: 'absen' },
     { slug: 'rekap', teks: 'Rekap gaji', bingkai: 'rekap' },
-    { slug: 'evaluasi', teks: 'Evaluasi', bingkai: 'eval' },
-    { slug: 'pelanggaran', teks: 'Pelanggaran' },
-    { slug: 'penghargaan', teks: 'Penghargaan' },
-    { slug: 'akses', teks: 'Akses' },
-    { slug: 'setelan', teks: 'Setelan' },
+    { slug: 'evaluasi', teks: 'Evaluasi', bingkai: 'eval', boleh: khususHrd },
+    { slug: 'pelanggaran', teks: 'Pelanggaran', boleh: khususHrd },
+    { slug: 'penghargaan', teks: 'Penghargaan', boleh: khususHrd },
+    { slug: 'akses', teks: 'Akses', boleh: khususHrd },
+    { slug: 'setelan', teks: 'Setelan', boleh: khususHrd },
   ],
 };
 
@@ -45,6 +48,6 @@ export const tabUntuk = (seksi, saya) => (TAB[seksi] || []).filter((t) => !t.bol
 export const alamatTab = (seksi, slug) => `/pengajar/${seksi}${slug ? `/${slug}` : ''}`;
 export function beranda(saya) {
   if (saya.tentor) return '/pengajar';
-  if (saya.hrd) return '/pengajar/hrd';
+  if (saya.acc) return '/pengajar/hrd';
   return MENU.find((m) => m.boleh(saya))?.ke || '/pengajar/akun';
 }

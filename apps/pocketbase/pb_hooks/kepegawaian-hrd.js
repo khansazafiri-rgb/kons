@@ -33,7 +33,7 @@ function absenKeAdmin(r, nama) {
 }
 
 function boot(e) {
-  const { app, st, h } = I.wajib(e, "hrd");
+  const { app, st, h } = I.wajib(e, "acc");
   const p = I.periodeAktif(st, I.hariIni());
   return e.json(200, {
     nama: h.nama, aktif: st.aktif,
@@ -49,7 +49,7 @@ function boot(e) {
 }
 
 function daftarAbsen(e) {
-  const { app, st } = I.wajib(e, "hrd");
+  const { app, st } = I.wajib(e, "acc");
   const q = e.requestInfo().query;
   const p = st.periods.filter((x) => x.nama === q.periode)[0] || null;
   const cari = A.normNama_(String(q.cari || "")).slice(0, 60);
@@ -71,7 +71,7 @@ function daftarAbsen(e) {
 }
 
 function simpanAbsen(e) {
-  const { app, st, h } = I.wajib(e, "hrd");
+  const { app, st, h } = I.wajib(e, "acc");
   const kode = e.request.pathValue("kode");
   const d = badan(e);
   const nilai = {
@@ -106,7 +106,7 @@ function simpanAbsen(e) {
 
 /** ACC banyak sekaligus, hanya yang masih "Menunggu ACC". */
 function setujuiBanyak(e) {
-  const { app, st, h } = I.wajib(e, "hrd");
+  const { app, st, h } = I.wajib(e, "acc");
   const ids = [].concat(badan(e).ids || []).slice(0, 300).map(String);
   let jumlah = 0;
   app.runInTransaction((tx) => {
@@ -156,7 +156,7 @@ function hapusAbsen(e) {
 }
 
 function rekap(e) {
-  const { app, st } = I.wajib(e, "hrd");
+  const { app, st } = I.wajib(e, "acc");
   const nama = e.requestInfo().query.periode;
   const p = st.periods.filter((x) => x.nama === nama)[0] || I.periodeAktif(st, I.hariIni());
   if (!p) throw new BadRequestError("Belum ada periode gaji.");
@@ -326,33 +326,37 @@ function daftarTentor(e) {
 }
 
 // ----------------------------------------------------------------- akses ----
+const PERAN = ["CEO", "HRD", "MANAGER", "TENTOR"];
+const PIMPINAN = ["CEO", "HRD", "MANAGER"];
+
+/** Akun yang punya peran pimpinan. Tentor biasa ada di daftar tentor. */
 function daftarAkses(e) {
   const { app } = I.wajib(e, "hrd");
-  const akun = akunStaf(app);
-  return e.json(200, { daftar: I.semua(app, "kpg_akses", "", "peran,email").map((r) => {
-    const email = r.getString("email");
-    return { email, peran: r.getString("peran"), sudahMasuk: !!(akun[email] && akun[email].sudahMasuk) };
-  }) });
+  const daftar = I.semua(app, "kpg_staf", "peran != '' && peran != 'TENTOR'")
+    .map((r) => ({ email: r.email().toLowerCase(), peran: r.getString("peran"), sudahMasuk: r.verified() }));
+  daftar.sort((a, b) => PERAN.indexOf(a.peran) - PERAN.indexOf(b.peran) || (a.email < b.email ? -1 : 1));
+  return e.json(200, { daftar });
 }
 
-/** {email, peran: HRD|INPUT|LIHAT|""} — "" mencabut akses. */
+/** {email, peran: CEO|HRD|MANAGER|TENTOR|""} — "" / TENTOR mencabut peran pimpinan. */
 function aturAkses(e) {
   const { app, h } = I.wajib(e, "hrd");
   const d = badan(e);
   const peran = s(d.peran, 10);
-  if (peran && ["HRD", "INPUT", "LIHAT"].indexOf(peran) < 0) throw new BadRequestError("Peran tidak dikenal.");
+  if (peran && PERAN.indexOf(peran) < 0) throw new BadRequestError("Peran tidak dikenal.");
   const email = s(d.email, 200).toLowerCase();
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new BadRequestError("Email tidak valid.");
-  if (h.email === email && peran !== "HRD") {
+  if (h.email === email && peran !== "HRD" && peran !== "CEO") {
     throw new BadRequestError("Akses HRD milikmu sendiri hanya bisa dicabut oleh HRD lain.");
   }
-  app.runInTransaction((tx) => {
-    const r = I.satu(tx, "kpg_akses", "email = {:e}", { e: email });
-    if (!peran) { if (r) tx.delete(r); return; }
-    const x = r || I.baru(tx, "kpg_akses", { email });
-    x.set("peran", peran);
-    tx.save(x);
-  });
+  const tentor = !!I.satu(app, "kpg_tentor", "email = {:e} && aktif = true", { e: email });
+  if (peran === "TENTOR" && !tentor) throw new BadRequestError("Email ini belum ada di Staff Database sebagai tentor aktif.");
+  if (PIMPINAN.indexOf(peran) < 0 && !I.satu(app, "kpg_staf", "email = {:e}", { e: email })) {
+    return e.json(200, { ok: true });
+  }
+  const akun = I.akunStaf(app, email, "", "");
+  akun.set("peran", PIMPINAN.indexOf(peran) >= 0 ? peran : tentor ? "TENTOR" : "");
+  app.save(akun);
   return e.json(200, { ok: true });
 }
 

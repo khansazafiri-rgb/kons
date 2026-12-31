@@ -53,13 +53,13 @@ try {
 
   const hrd = await pb.staf('hrd@contoh.id');
   const input = await pb.staf('input@contoh.id');
-  const lihat = await pb.staf('lihat@contoh.id');
+  const ceo = await pb.staf('ceo@contoh.id');
   const siswa = await pb.akun('siswa@contoh.id');
   const alya = await pb.staf('alya@contoh.id');
 
   await minta('POST', K + '/hrd/akses', { token: su, body: { email: hrd.email, peran: 'HRD' } });
-  await minta('POST', K + '/hrd/akses', { token: hrd.token, body: { email: input.email, peran: 'INPUT' } });
-  await minta('POST', K + '/hrd/akses', { token: hrd.token, body: { email: lihat.email, peran: 'LIHAT' } });
+  await minta('POST', K + '/hrd/akses', { token: hrd.token, body: { email: input.email, peran: 'MANAGER' } });
+  await minta('POST', K + '/hrd/akses', { token: hrd.token, body: { email: ceo.email, peran: 'CEO' } });
   await minta('POST', K + '/hrd/setelan', { token: hrd.token, body: { aktif: true,
     google: { staffSheetId: 'STAF', reportSheetId: 'LAPORAN' },
     periode: [['Periode Uji', 'Semester Uji', geser(hariIni, -60), geser(hariIni, 30)]],
@@ -72,7 +72,7 @@ try {
   await uji('jadwal dibaca dari Calendar dan file privat (tanpa Apps Script)', async () => {
     const h = await minta('POST', K + '/dash/sinkron', { token: input.token, body: {} });
     assert.equal(h.ok, true); assert.deepEqual(h.info.kendala, []); assert.equal(h.info.berkas, 1);
-    const x = await dash(lihat.token);
+    const x = await dash(ceo.token);
     assert.deepEqual(x.tentor.map((t) => t.nama), ['Alya Contoh', 'Bima Contoh'], 'yang tidak aktif tidak tampil');
     const a = tentor(x, 'Alya Contoh'), b = tentor(x, 'Bima Contoh');
     // nama di judul menang atas email tamu; tamu yang menolak & email pcv. diabaikan
@@ -80,7 +80,8 @@ try {
     assert.deepEqual(a.jobs.map((j) => j[3]).sort(), ['Anatomi dasar', 'Farmako (Alya)']);
     assert.equal(a.jobs.find((j) => j[3] === 'Anatomi dasar')[2], 'Hana');
     assert.deepEqual(x.ragu.map((r) => r.tulis), ['Kak Zzz']);
-    assert.equal(x.aku.peran, 'Lihat');
+    assert.equal(x.aku.jabatan, 'CEO'); assert.equal(x.aku.peran, 'HRD');
+    assert.equal((await dash(input.token)).aku.peran, 'Manager');
     assert.ok(!google.dunia.catatan.some((c) => c.includes('lain@group') && c.includes('events')));
     // tidak ada Google yang ditulis saat membaca jadwal
     assert.ok(!google.dunia.catatan.some((c) => /^(PUT|POST) \/(calendar|drive|v4)/.test(c)));
@@ -99,7 +100,7 @@ try {
     await minta('GET', K + '/dash', { token: alya.token, status: 403 });
     await minta('GET', K + '/dash', { status: 401 });
     for (const p of ['/dash/kapasitas', '/dash/alias', '/dash/nilai', '/dash/reschedule', '/dash/sinkron', '/dash/reschedule/RS-0001/batal']) {
-      await minta('POST', K + p, { token: lihat.token, body: {}, status: 403 });
+      await minta('POST', K + p, { token: alya.token, body: {}, status: 403 }); // tentor biasa
     }
     await minta('POST', K + '/dash/reschedule/RS-0001/putuskan', { token: input.token, body: {}, status: 403 });
     await minta('POST', K + '/hrd/setelan', { token: input.token, body: {}, status: 403 });
