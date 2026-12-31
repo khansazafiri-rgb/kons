@@ -48,7 +48,7 @@ export default function HrdAkun() {
     <>
       <Pesan jenis="galat">{galat}</Pesan>
       <Kartu judul="Peran">
-        <p className="mb-3 text-xs muted">CEO dan HRD: semuanya. Manager: jadwal tentor, ACC absen, dan rekap gaji. Tentor otomatis dari Staff Database. {saya.aturPeran ? 'Web Developer diatur lewat PocketBase.' : 'Hanya CEO yang bisa mengubah peran.'}</p>
+        <p className="mb-3 text-xs muted">CEO dan HRD: seluruh panel HRD. Manager: jadwal tentor, ACC absen, dan rekap gaji. Tentor otomatis dari Staff Database. {saya.aturPeran ? 'Web Developer diatur lewat PocketBase.' : 'Hanya CEO yang bisa mengubah peran.'}</p>
         {saya.aturPeran && (
           <form className="flex flex-wrap items-end gap-2" onSubmit={(e) => { e.preventDefault(); atur(f); }}>
             <Isian label="Email">
