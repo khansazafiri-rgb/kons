@@ -1,8 +1,9 @@
-// Panel HRD: peran staf (CEO / HRD / Manager) dan status masuk tiap tentor.
+// Panel HRD: peran staf (hanya CEO & Web Developer yang mengubah) dan status masuk tiap tentor.
 import React, { useState } from 'react';
 import { kirim, pesanGalat, useData } from '@/lib/kepegawaian';
 import { Isian, Kartu, Lencana, Pesan, Status, Tombol } from './ui';
-import { NAMA_PERAN } from '@/portal/menu';
+import { NAMA_PERAN, PERAN_PORTAL } from '@/portal/menu';
+import { useStaf } from '@/portal/Kerangka';
 
 function BarisTentor({ t }) {
   return (
@@ -22,6 +23,7 @@ function BarisTentor({ t }) {
 }
 
 export default function HrdAkun() {
+  const { saya } = useStaf();
   const tentor = useData('/hrd/tentor');
   const akses = useData('/hrd/akses');
   const [f, setF] = useState({ email: '', peran: 'MANAGER' });
@@ -46,24 +48,28 @@ export default function HrdAkun() {
     <>
       <Pesan jenis="galat">{galat}</Pesan>
       <Kartu judul="Peran">
-        <p className="mb-3 text-xs muted">CEO dan HRD: semuanya. Manager: jadwal tentor, ACC absen, dan rekap gaji. Tentor otomatis dari Staff Database.</p>
-        <form className="flex flex-wrap items-end gap-2" onSubmit={(e) => { e.preventDefault(); atur(f); }}>
-          <Isian label="Email">
-            <input type="email" required value={f.email} onChange={(e) => setF((x) => ({ ...x, email: e.target.value }))} />
-          </Isian>
-          <Isian label="Peran">
-            <select value={f.peran} onChange={(e) => setF((x) => ({ ...x, peran: e.target.value }))}>
-              {Object.entries(NAMA_PERAN).map(([nilai, teks]) => <option key={nilai} value={nilai}>{teks}</option>)}
-            </select>
-          </Isian>
-          <Tombol type="submit">Simpan peran</Tombol>
-        </form>
+        <p className="mb-3 text-xs muted">CEO dan HRD: seluruh panel HRD. Manager: jadwal tentor, ACC absen, dan rekap gaji. Tentor otomatis dari Staff Database. {saya.aturPeran ? 'Web Developer diatur lewat PocketBase.' : 'Hanya CEO yang bisa mengubah peran.'}</p>
+        {saya.aturPeran && (
+          <form className="flex flex-wrap items-end gap-2" onSubmit={(e) => { e.preventDefault(); atur(f); }}>
+            <Isian label="Email">
+              <input type="email" required value={f.email} onChange={(e) => setF((x) => ({ ...x, email: e.target.value }))} />
+            </Isian>
+            <Isian label="Peran">
+              <select value={f.peran} onChange={(e) => setF((x) => ({ ...x, peran: e.target.value }))}>
+                {PERAN_PORTAL.map((p) => <option key={p} value={p}>{NAMA_PERAN[p]}</option>)}
+              </select>
+            </Isian>
+            <Tombol type="submit">Simpan peran</Tombol>
+          </form>
+        )}
         <Status {...akses} onUlang={akses.muat} />
         <ul className="mt-3 divide-y divide-[var(--line)] text-sm">
           {akses.data?.daftar.map((a) => (
             <li key={a.email} className="flex items-center justify-between gap-2 py-2">
               <span className="min-w-0 break-all ">{a.email} <Lencana>{NAMA_PERAN[a.peran] || a.peran}</Lencana> {!a.sudahMasuk && <span className="text-xs muted">belum pernah masuk</span>}</span>
-              <Tombol kecil gaya="bahaya" onClick={() => window.confirm(`Cabut peran ${NAMA_PERAN[a.peran]} dari ${a.email}?`) && atur({ email: a.email, peran: '' })}>Cabut</Tombol>
+              {saya.aturPeran && a.peran !== 'WEB_DEVELOPER' && a.email !== saya.email && (
+                <Tombol kecil gaya="bahaya" onClick={() => window.confirm(`Cabut peran ${NAMA_PERAN[a.peran]} dari ${a.email}?`) && atur({ email: a.email, peran: '' })}>Cabut</Tombol>
+              )}
             </li>
           ))}
         </ul>

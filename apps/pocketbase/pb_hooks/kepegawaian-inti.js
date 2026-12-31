@@ -106,7 +106,7 @@ function tandai(app, ...tab) {
 
 // ----------------------------------------------------------------- akses ----
 /** Peran (kpg_staf.peran) yang boleh masuk tanpa terdaftar di Staff Database. */
-const PIMPINAN = ["CEO", "HRD", "MANAGER"];
+const PIMPINAN = ["CEO", "WEB_DEVELOPER", "HRD", "MANAGER"];
 
 /**
  * Email yang boleh masuk portal pengajar: perannya CEO/HRD/MANAGER, atau milik
@@ -144,11 +144,12 @@ function akunStaf(app, email, nama, peran) {
 
 /** Hak orang yang sedang login. Hanya akun portal pengajar (kpg_staf) atau superuser. */
 function hak(app, e) {
-  // hrd = seluruh panel HRD (CEO & HRD). acc = ACC absen & rekap gaji (+ Manager).
-  // input / lihat = dashboard jadwal tentor (+ Manager).
-  const h = { hrd: false, acc: false, input: false, lihat: false, peran: "", tentor: null, user: null, nama: "", email: "" };
+  // hrd = seluruh panel HRD (CEO, Web Developer, HRD). acc = ACC absen & rekap gaji
+  // (+ Manager). input / lihat = dashboard jadwal tentor (+ Manager).
+  // aturPeran = mengubah peran orang lain (hanya CEO & Web Developer).
+  const h = { aturPeran: false, hrd: false, acc: false, input: false, lihat: false, peran: "", tentor: null, user: null, nama: "", email: "" };
   if (e.hasSuperuserAuth()) {
-    h.hrd = h.acc = h.input = h.lihat = true;
+    h.aturPeran = h.hrd = h.acc = h.input = h.lihat = true;
     h.nama = e.auth.getString("email");
     return h;
   }
@@ -161,7 +162,8 @@ function hak(app, e) {
   h.email = email;
   h.nama = email;
   h.peran = t.peran;
-  h.hrd = t.peran === "HRD" || t.peran === "CEO";
+  h.aturPeran = t.peran === "CEO" || t.peran === "WEB_DEVELOPER";
+  h.hrd = h.aturPeran || t.peran === "HRD";
   h.acc = h.input = h.lihat = h.hrd || t.peran === "MANAGER";
   h.tentor = t.tentor;
   return h;
@@ -178,6 +180,7 @@ function wajib(e, perlu) {
     throw new ForbiddenError("Email ini belum terdaftar sebagai tentor di Staff Database. Hubungi HRD.");
   }
   if (perlu === "hrd" && !h.hrd) throw new ForbiddenError("Khusus HRD.");
+  if (perlu === "peran" && !h.aturPeran) throw new ForbiddenError("Peran hanya bisa diatur CEO.");
   if (perlu === "acc" && !h.acc) throw new ForbiddenError("Khusus HRD dan Manager.");
   if (perlu === "input" && !h.input) throw new ForbiddenError("Akun ini tidak boleh mengubah data dashboard.");
   if (perlu === "lihat" && !h.lihat) throw new ForbiddenError("Akun ini belum punya akses dashboard.");

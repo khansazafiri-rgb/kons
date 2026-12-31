@@ -1,7 +1,8 @@
 /// <reference path="../pb_data/types.d.ts" />
 
 // Akun portal pengajar (collection kpg_staf). Hanya tentor aktif di Staff
-// Database, atau akun berperan CEO/HRD/MANAGER, yang bisa meminta kode dan masuk.
+// Database, atau akun berperan CEO/WEB_DEVELOPER/HRD/MANAGER, yang bisa meminta kode
+// dan masuk.
 // require() sengaja di dalam tiap handler: handler PocketBase terisolasi.
 
 // Minta kode: akun dibuat saat pertama kali diminta. Email tak terdaftar tetap

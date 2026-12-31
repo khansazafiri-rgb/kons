@@ -326,34 +326,40 @@ function daftarTentor(e) {
 }
 
 // ----------------------------------------------------------------- akses ----
-const PERAN = ["CEO", "HRD", "MANAGER", "TENTOR"];
-const PIMPINAN = ["CEO", "HRD", "MANAGER"];
+// WEB_DEVELOPER sengaja tidak ada di PERAN_PORTAL: diberikan dan dicabut hanya
+// dari dashboard PocketBase.
+const PERAN_PORTAL = ["CEO", "HRD", "MANAGER", "TENTOR"];
+const PIMPINAN = ["CEO", "WEB_DEVELOPER", "HRD", "MANAGER"];
 
 /** Akun yang punya peran pimpinan. Tentor biasa ada di daftar tentor. */
 function daftarAkses(e) {
   const { app } = I.wajib(e, "hrd");
   const daftar = I.semua(app, "kpg_staf", "peran != '' && peran != 'TENTOR'")
     .map((r) => ({ email: r.email().toLowerCase(), peran: r.getString("peran"), sudahMasuk: r.verified() }));
-  daftar.sort((a, b) => PERAN.indexOf(a.peran) - PERAN.indexOf(b.peran) || (a.email < b.email ? -1 : 1));
+  daftar.sort((a, b) => PIMPINAN.indexOf(a.peran) - PIMPINAN.indexOf(b.peran) || (a.email < b.email ? -1 : 1));
   return e.json(200, { daftar });
 }
 
 /** {email, peran: CEO|HRD|MANAGER|TENTOR|""} — "" / TENTOR mencabut peran pimpinan. */
 function aturAkses(e) {
-  const { app, h } = I.wajib(e, "hrd");
+  const { app, h } = I.wajib(e, "peran");
   const d = badan(e);
-  const peran = s(d.peran, 10);
-  if (peran && PERAN.indexOf(peran) < 0) throw new BadRequestError("Peran tidak dikenal.");
+  const peran = s(d.peran, 20);
+  if (peran === "WEB_DEVELOPER") throw new BadRequestError("Peran Web Developer hanya bisa diberikan lewat PocketBase.");
+  if (peran && PERAN_PORTAL.indexOf(peran) < 0) throw new BadRequestError("Peran tidak dikenal.");
   const email = s(d.email, 200).toLowerCase();
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new BadRequestError("Email tidak valid.");
-  if (h.email === email && peran !== "HRD" && peran !== "CEO") {
-    throw new BadRequestError("Akses HRD milikmu sendiri hanya bisa dicabut oleh HRD lain.");
+  const lama = I.satu(app, "kpg_staf", "email = {:e}", { e: email });
+  if (lama && lama.getString("peran") === "WEB_DEVELOPER") {
+    throw new BadRequestError("Peran Web Developer hanya bisa diubah lewat PocketBase.");
+  }
+  // Supaya tidak ada yang mengunci dirinya sendiri di luar.
+  if (h.email === email && peran !== h.peran) {
+    throw new BadRequestError("Peranmu sendiri hanya bisa diganti CEO lain (atau lewat PocketBase).");
   }
   const tentor = !!I.satu(app, "kpg_tentor", "email = {:e} && aktif = true", { e: email });
   if (peran === "TENTOR" && !tentor) throw new BadRequestError("Email ini belum ada di Staff Database sebagai tentor aktif.");
-  if (PIMPINAN.indexOf(peran) < 0 && !I.satu(app, "kpg_staf", "email = {:e}", { e: email })) {
-    return e.json(200, { ok: true });
-  }
+  if (PIMPINAN.indexOf(peran) < 0 && !lama) return e.json(200, { ok: true });
   const akun = I.akunStaf(app, email, "", "");
   akun.set("peran", PIMPINAN.indexOf(peran) >= 0 ? peran : tentor ? "TENTOR" : "");
   app.save(akun);

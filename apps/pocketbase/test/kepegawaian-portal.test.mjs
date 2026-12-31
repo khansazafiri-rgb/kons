@@ -87,7 +87,7 @@ try {
     assert.equal(s.hrd, true); assert.equal(s.tentor, null);
     const { daftar } = await minta('GET', K + '/hrd/akses', { token: h.token });
     assert.deepEqual(daftar, [{ email: 'hrd@contoh.id', peran: 'HRD', sudahMasuk: true }]);
-    await minta('POST', K + '/hrd/akses', { token: h.token, body: { email: 'hrd@contoh.id', peran: 'MANAGER' }, status: 400 });
+    await minta('POST', K + '/hrd/akses', { token: h.token, body: { email: 'hrd@contoh.id', peran: 'MANAGER' }, status: 403 }); // hanya CEO
   });
 
   await uji('email akun tidak bisa diganti sendiri, reset lewat tautan dimatikan', async () => {
