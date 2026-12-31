@@ -49,6 +49,7 @@ routerAdd("GET", "/api/pcv/kpg/hrd/akses", (e) => require(`${__hooks}/kepegawaia
 routerAdd("POST", "/api/pcv/kpg/hrd/akses", (e) => require(`${__hooks}/kepegawaian-hrd.js`).aturAkses(e));
 routerAdd("GET", "/api/pcv/kpg/hrd/setelan", (e) => require(`${__hooks}/kepegawaian-hrd.js`).ambilSetelan(e));
 routerAdd("POST", "/api/pcv/kpg/hrd/setelan", (e) => require(`${__hooks}/kepegawaian-hrd.js`).simpanSetelan(e));
+routerAdd("POST", "/api/pcv/kpg/hrd/impor", (e) => require(`${__hooks}/kepegawaian-hrd.js`).impor(e));
 routerAdd("POST", "/api/pcv/kpg/hrd/google/{aksi}", (e) => require(`${__hooks}/kepegawaian-hrd.js`).google(e));
 
 // ------------------------------------------------------- dashboard tentor ----

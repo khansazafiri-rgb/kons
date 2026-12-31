@@ -547,4 +547,4 @@ function kirimLaporan(app, paksa) {
   return hasil;
 }
 
-module.exports = { setelanSumber, uraiStaff, sinkronStaff, tarikKonfigurasi, sinkronJadwal, jobKalender, barisLaporan, kirimLaporan };
+module.exports = { sambungan, daftarTab, bacaNilai, aturanKutip, setelanSumber, uraiStaff, sinkronStaff, tarikKonfigurasi, sinkronJadwal, jobKalender, barisLaporan, kirimLaporan };

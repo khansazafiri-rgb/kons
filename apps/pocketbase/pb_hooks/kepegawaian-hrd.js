@@ -497,8 +497,18 @@ function google(e) {
   throw new NotFoundError("Aksi tidak dikenal.");
 }
 
+// ----------------------------------------------------------------- impor ----
+function impor(e) {
+  const { app } = I.wajib(e, "hrd");
+  const d = badan(e);
+  const o = { dari: s(d.dari, 10), periode: s(d.periode, 100), konfigurasi: d.konfigurasi !== false,
+    terapkan: d.terapkan === true, sidik: s(d.sidik, 80) };
+  ["absensiSheetId", "dashboardSheetId", "formAbsenSheetId", "formEvaluasiSheetId"].forEach((k) => { o[k] = idSheet(d[k]); });
+  return e.json(200, require(`${__hooks}/kepegawaian-impor.js`).jalankan(app, o));
+}
+
 module.exports = {
-  ambilSetelan, simpanSetelan, google,
+  impor, ambilSetelan, simpanSetelan, google,
   boot, daftarAbsen, simpanAbsen, setujuiBanyak, hapusAbsen, rekap, daftarEvaluasi, validEvaluasi, daftarPelanggaran,
   tambahPelanggaran, hapusPelanggaran, daftarPenghargaan, simpanPenghargaan, daftarTentor, tautkan, daftarAkses, aturAkses,
 };
