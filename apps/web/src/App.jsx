@@ -35,11 +35,6 @@ import TeacherPanel from './pages/teacher/TeacherPanel';
 // terpisah (lazy) karena siswa PCV biasa tidak pernah membukanya: tanpa ini,
 // setiap orang yang cuma mau mengerjakan latihan ikut mengunduh seluruh
 // halaman blueprint, kuis, kalender, dan dashboard Olimp.
-// Portal pengajar (/pengajar): absensi & gaji, kinerja, panel HRD, jadwal tentor.
-const Portal = lazy(() => import('./pages/pengajar/Portal'));
-const PortalAkun = lazy(() => import('./pages/pengajar/Akun'));
-const Kinerja = lazy(() => import('./pages/pengajar/Kinerja'));
-const Hrd = lazy(() => import('./pages/kepegawaian/Hrd'));
 const OlimpHome = lazy(() => import('./pages/olimp/OlimpHome'));
 const OlimpBlueprint = lazy(() => import('./pages/olimp/OlimpBlueprint'));
 const OlimpQuiz = lazy(() => import('./pages/olimp/OlimpQuiz'));
@@ -182,17 +177,15 @@ function OlimpFallback({ children }) {
 // supaya setelah selesai tidak ada sisa gaya animasi yang menempel.
 function TransisiHalaman({ children }) {
  const { pathname } = useLocation();
- // Di dalam portal pengajar kerangkanya tidak dipasang ulang saat pindah menu.
- const kunci = /^\/pengajar(?!\/masuk)/.test(pathname) ? '/pengajar' : pathname;
- return <div key={kunci} className="animate-halaman">{children}</div>;
+ return <div key={pathname} className="animate-halaman">{children}</div>;
 }
 
-// Absensi, evaluasi, panel HRD, dan dashboard tentor adalah web terpisah dengan
-// tampilannya sendiri (plugins/web-tentor), jadi dibuka dengan muat halaman penuh.
-function KeWebTentor({ halaman }) {
- const { search } = useLocation();
- React.useEffect(() => { window.location.replace(`/tentor/${halaman}.html${search}`); }, [halaman, search]);
- return null;
+// Evaluasi siswa adalah halaman tersendiri (plugins/web-tentor), tanpa login:
+// dibuka dari tautan / QR tentor. Portal pengajar punya aplikasinya sendiri (main.jsx).
+function KeEvaluasi() {
+  const { search } = useLocation();
+  React.useEffect(() => { window.location.replace(`/tentor/evaluasi.html${search}`); }, [search]);
+  return null;
 }
 
 function App() {
@@ -258,24 +251,8 @@ function App() {
          <Route path="/admin/jadwal/tambah" element={<ProtectedRoute roles={['admin', 'super_admin']}><OlimpFallback><AdminJadwalTambah /></OlimpFallback></ProtectedRoute>} />
          <Route path="/teacher" element={<ProtectedRoute roles={['teacher']}><TeacherPanel /></ProtectedRoute>} />
 
-         {/* ---- Portal pengajar ---- */}
-         {/* Akunnya sendiri (kpg_staf), bukan akun web PCV, jadi tidak memakai
-             ProtectedRoute. Portal memeriksa sesinya, server memeriksa haknya. */}
-         <Route path="/pengajar/masuk" element={<KeWebTentor halaman="masuk" />} />
-         <Route path="/pengajar" element={<OlimpFallback><Portal /></OlimpFallback>}>
-           <Route index element={<Kinerja />} />
-           <Route path="absensi" element={<KeWebTentor halaman="absensi" />} />
-           <Route path="jadwal" element={<KeWebTentor halaman="dashboard" />} />
-           <Route path="hrd" element={<Hrd />} />
-           <Route path="akun" element={<PortalAkun />} />
-           <Route path="*" element={<Navigate to="/pengajar" replace />} />
-         </Route>
-         {/* Web tentor (tampilan asli): alamat pendeknya. */}
-         <Route path="/absensi" element={<KeWebTentor halaman="absensi" />} />
-         <Route path="/hrd" element={<KeWebTentor halaman="hrd" />} />
-         <Route path="/dashboard-tentor" element={<KeWebTentor halaman="dashboard" />} />
          {/* Evaluasi diisi siswa lewat tautan / QR dari tentor, tanpa login. */}
-         <Route path="/evaluasi" element={<KeWebTentor halaman="evaluasi" />} />
+         <Route path="/evaluasi" element={<KeEvaluasi />} />
 
          {/* ---- Web Olimp ---- */}
          {/* TIDAK memakai ProtectedRoute: itu memeriksa akun web PCV, sedangkan

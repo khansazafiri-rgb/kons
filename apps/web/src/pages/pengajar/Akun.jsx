@@ -2,8 +2,8 @@
 import React, { useState } from 'react';
 import pbs from '@/lib/staffClient';
 import { kirim, pesanGalat } from '@/lib/kepegawaian';
-import { Bingkai, Isian, Kartu, KELAS_ISIAN, Pesan, Tombol } from '../kepegawaian/ui';
-import { useStaf } from './Portal';
+import { Bingkai, Isian, Kartu, Pesan, Tombol } from '../kepegawaian/ui';
+import { useStaf } from '@/portal/Kerangka';
 
 export default function Akun() {
   const { saya, keluar } = useStaf();
@@ -28,20 +28,20 @@ export default function Akun() {
   const peran = [saya.tentor && 'Tentor', saya.hrd ? 'HRD' : saya.input ? 'Input' : saya.lihat && 'Lihat'].filter(Boolean).join(' · ');
 
   return (
-    <Bingkai judul="Akun" lebar="max-w-md">
+    <Bingkai judul="Akun" sorot="saya">
       <Kartu>
-        <p className="text-sm font-bold text-stone-800">{saya.tentor?.nama || saya.email}</p>
-        <p className="text-xs text-stone-500">{saya.email}{peran ? ` · ${peran}` : ''}</p>
+        <p className="text-sm font-bold ">{saya.tentor?.nama || saya.email}</p>
+        <p className="text-xs muted">{saya.email}{peran ? ` · ${peran}` : ''}</p>
       </Kartu>
-      <Kartu judul="Ganti kata sandi">
+      <Kartu judul={pbs.authStore.record?.sandiDibuat ? 'Ganti kata sandi' : 'Buat kata sandi'}>
         <form onSubmit={simpan} className="space-y-3">
           {hasil && <Pesan jenis={hasil.jenis}>{hasil.teks}</Pesan>}
-          <Isian label="Kata sandi baru" ket="Minimal 8 karakter."><input type="password" required minLength={8} maxLength={70} autoComplete="new-password" className={KELAS_ISIAN} value={sandi} onChange={(e) => setSandi(e.target.value)} /></Isian>
-          <Isian label="Ulangi kata sandi"><input type="password" required minLength={8} maxLength={70} autoComplete="new-password" className={KELAS_ISIAN} value={sandi2} onChange={(e) => setSandi2(e.target.value)} /></Isian>
+          <Isian label="Kata sandi baru" ket="Minimal 8 karakter."><input type="password" required minLength={8} maxLength={70} autoComplete="new-password" value={sandi} onChange={(e) => setSandi(e.target.value)} /></Isian>
+          <Isian label="Ulangi kata sandi"><input type="password" required minLength={8} maxLength={70} autoComplete="new-password" value={sandi2} onChange={(e) => setSandi2(e.target.value)} /></Isian>
           <Tombol type="submit">Simpan</Tombol>
         </form>
       </Kartu>
-      <Tombol gaya="garis" onClick={keluar}>Keluar dari portal</Tombol>
+      <Tombol gaya="garis" className="w-full" onClick={keluar}>Keluar dari portal</Tombol>
     </Bingkai>
   );
 }

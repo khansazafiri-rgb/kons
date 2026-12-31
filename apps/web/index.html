@@ -38,6 +38,18 @@
        Memuat PCV Classroom&hellip;
      </div>
    </div>
+   <script>
+     // Portal pengajar punya tema sendiri: samakan layar tunggunya sejak awal.
+     if (/^\/(pengajar|absensi|hrd|dashboard-tentor)(\/|$)/.test(location.pathname)) {
+       var tema = null;
+       try { tema = localStorage.getItem('pcv_tema'); } catch (e) { }
+       if (!tema) tema = window.matchMedia && matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark';
+       var tunggu = document.querySelector('#root > div');
+       tunggu.style.background = tema === 'light' ? '#fdf6f6' : '#0a0405';
+       tunggu.style.color = tema === 'light' ? '#8B0000' : '#fff';
+       tunggu.textContent = 'Memuat Portal Pengajar\u2026';
+     }
+   </script>
    <noscript>
      <p style="padding:24px;font-family:system-ui,sans-serif">PCV Classroom membutuhkan JavaScript. Aktifkan JavaScript di browsermu lalu muat ulang halaman.</p>
    </noscript>

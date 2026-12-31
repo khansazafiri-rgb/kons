@@ -1,0 +1,3 @@
+/* Reset dasar Tailwind, dimuat SEBELUM Style.html supaya gaya aslinya menang. */
+@config "../../tailwind.portal.config.js";
+@tailwind base;
