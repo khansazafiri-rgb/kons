@@ -1,0 +1,27 @@
+DASHBOARD DATABASE TENTOR - PCV CLASSROOM
+
+File untuk ditempel ke Apps Script (nama harus persis):
+  Code.gs     -> Script "Code"
+  Web.gs      -> Script "Web"
+  Index.html  -> HTML "Index"
+  Style.html  -> HTML "Style"
+
+Cara pasang singkat:
+  1. Buat spreadsheet baru dengan akun PCV, nama "PCV - Dashboard Tentor".
+  2. Extensions > Apps Script, tempel 4 file di atas, simpan.
+  3. Project Settings > Script Properties, isi:
+       ID_STAFF    = ID spreadsheet PCV Staff Database
+       ID_ABSENSI  = ID spreadsheet PCV - Absensi & Gaji Tentor
+     Lalu jalankan fungsi pasangDashboard, izinkan akses, tunggu log "SELESAI".
+  4. Deploy > New deployment > Web app. Execute as: Me. Who has access: Anyone.
+  5. Tambah email HRD/manager di sheet Akses (pemilik otomatis jadi HRD).
+  6. Buka link /exec, masuk, lalu cocokkan nama panggilan di tab Nama.
+
+Panduan lengkap dengan tombol Salin:
+  https://claude.ai/artifact/99jAfqBHhQwao7JCw2ePzt
+
+Update kode nanti: Deploy > Manage deployments > Edit > New version.
+
+Folder tes/ hanya untuk pengembangan, JANGAN ditempel ke Apps Script.
+  node tes/tes.js            (tes logika, tanpa dependensi)
+  node tes/layar.js FOLDER   (tes tampilan, butuh Playwright; FOLDER = tempat screenshot, harus sudah ada)
