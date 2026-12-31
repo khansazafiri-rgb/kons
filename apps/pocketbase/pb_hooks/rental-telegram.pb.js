@@ -51,6 +51,10 @@ routerAdd("POST", "/api/rental/telegram/webhook", (e) => {
       try { require(`${__hooks}/olimp-catatan-lib.js`).tombolTelegram(e.app, cq); } catch (err) { console.log("catatan telegram:", err); }
       return e.json(200, { ok: true });
     }
+    if (String(cq.data || "").indexOf("les:") === 0) {
+      try { require(`${__hooks}/les-telegram.js`).tombol(e.app, cq); } catch (err) { console.log("les telegram:", err); }
+      return e.json(200, { ok: true });
+    }
     const chatId = String(((cq.message || {}).chat || {}).id || "");
     const userId = String((cq.from || {}).id || "");
     const data = String(cq.data || "");

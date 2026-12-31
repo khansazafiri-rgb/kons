@@ -17,7 +17,7 @@
 
 import pb from '@/lib/pocketbaseClient';
 import { fetchEnrolledSubjectIds } from '@/components/Header';
-import { ambilBatas, boleh as bolehBuka } from '@/lib/les';
+import { ambilBatas, boleh as bolehBuka, terkunci } from '@/lib/les';
 import {
   cocokUniversitas, filterCbtKind, filterLatihan, filterTampilSoal, gabung,
   SCOPE_MATERI, SCOPE_SOAL,
@@ -264,7 +264,8 @@ export async function muatDetailMataKuliah(user, subjectId) {
   });
   const namaSection = new Map(sections.map((s) => [s.id, s.title]));
   const tahunLalu = babCbt
-    .filter((c) => cocokUniversitas(c.universities, asal) && adaSoalCbt.has(c.id) && bolehBuka(batas, subjectId, c.id, 'tahunan'))
+    .filter((c) => cocokUniversitas(c.universities, asal) && adaSoalCbt.has(c.id)
+      && (bolehBuka(batas, subjectId, c.id, 'tahunan') || terkunci(batas, subjectId, c.id)))
     .map((c) => {
       const a = selesaiCbt.get(c.id);
       const t = tertundaCbt.get(c.id);
@@ -276,6 +277,7 @@ export async function muatDetailMataKuliah(user, subjectId) {
         nilai: a && adaNilai(a.score) ? a.score : null,
         // Tertunda: tautannya langsung membuka lagi pengerjaan itu.
         ke: t ? `${tautan.lanjutTahunLalu(t)}&dari=belajar` : null,
+        kunci: terkunci(batas, subjectId, c.id),
       };
     });
 

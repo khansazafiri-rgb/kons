@@ -21,6 +21,9 @@ onRecordCreateRequest((e) => {
   e.record.set("aksesKhusus", null);
   e.record.set("deletedAt", "");
   e.record.set("dariLes", false);
+  e.record.set("kunci", null);
+  e.record.set("semesterBerakhir", "");
+  e.record.set("arsipSemester", null);
   e.record.set("deviceIds", []);
   e.next();
 }, "users");

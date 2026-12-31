@@ -4,6 +4,8 @@
 //
 //   GET  /api/les/config                 isi formulir (publik)
 //   POST /api/les/daftar                 kirim pendaftaran (multipart)
+//
+// Rute kunci, akhir semester, dan Telegram ada di les-kunci.pb.js.
 //   POST /api/les/pesanan/{id}/proses    terima atau tolak (admin)
 //   POST /api/les/hitung-ulang           hitung ulang akses web (admin)
 
@@ -20,6 +22,7 @@ routerAdd("GET", "/api/les/config", (e) => {
       const bab = lib.babTeori(e.app, id);
       mapel[id] = {
         nama: s.getString("name"),
+        hargaKunci: require(`${__hooks}/les-kunci.js`).hargaKunci(cfg, id),
         bab: bab,
         maks: {
           teori: lib.maksJenis(cfg, id, "teori", bab.length),
@@ -48,6 +51,9 @@ routerAdd("GET", "/api/les/config", (e) => {
     wa: cfg.wa || "",
     rekening: cfg.rekening || {},
     tnc: cfg.tnc || "",
+    persetujuan: cfg.persetujuan || [],
+    pakaiKunci: lib.modeKunci(cfg),
+    persenKunci: Number(((cfg.aturan || {}).kunci || {}).persen) || 25,
     kampus: cfg.kampus || [],
     harga: cfg.harga || {},
     reguler: cfg.reguler || [],
@@ -85,6 +91,7 @@ routerAdd("POST", "/api/les/daftar", (e) => {
   const follow = berkas("follow", "bukti follow PCV");
 
   let nama, loginId, email, wa;
+  let lama = null; // murid semester lalu yang daftar ulang dengan akunnya
   if (!siswa) {
     nama = teks(p.nama);
     loginId = teks(p.loginId, 30);
@@ -96,8 +103,20 @@ routerAdd("POST", "/api/les/daftar", (e) => {
     if (!/^\S+@\S+\.\S+$/.test(email)) salah("Email tidak valid.");
     if (angka.length < 10 || angka.length > 15) salah("Nomor WhatsApp tidak valid.");
     if (String(p.password || "").length < 8) salah("Password minimal 8 karakter.");
-    const dipakai = e.app.findRecordsByFilter("users", "userId:lower = {:l} || email = {:e}", "", 1, 0, { l: loginId.toLowerCase(), e: email });
-    if (dipakai.length) salah("Login ID atau email itu sudah terdaftar. Kalau itu akunmu, masuk dulu lalu isi formulir ini lagi.");
+    const dipakai = e.app.findRecordsByFilter("users", "userId:lower = {:l} || email = {:e}", "", 2, 0, { l: loginId.toLowerCase(), e: email });
+    if (dipakai.length) {
+      // Akun yang masa aktifnya habis tidak bisa login, jadi boleh dipakai lagi
+      // di sini asal kata sandinya benar.
+      const u = dipakai[0];
+      const bolehDaftarUlang = dipakai.length === 1 && u.getString("role") === "student" &&
+        !u.getString("deletedAt") && !!u.getString("semesterBerakhir") && u.validatePassword(String(p.password));
+      if (!bolehDaftarUlang) {
+        salah("Login ID atau email itu sudah terdaftar. Murid semester lalu: isi password lama akunmu. Kalau akunmu masih aktif, masuk dulu lalu isi formulir ini lagi.");
+      }
+      lama = u;
+      loginId = u.getString("userId");
+      email = u.email();
+    }
   } else {
     nama = siswa.getString("name");
     loginId = siswa.getString("userId");
@@ -107,8 +126,18 @@ routerAdd("POST", "/api/les/daftar", (e) => {
 
   let orderId = "";
   e.app.runInTransaction((tx) => {
-    let userId = siswa ? siswa.id : "";
-    if (!siswa) {
+    let userId = siswa ? siswa.id : lama ? lama.id : "";
+    if (lama) {
+      const u = tx.findRecordById("users", lama.id);
+      u.set("name", nama);
+      u.set("phone", wa);
+      u.set("semester", Number(p.semesterSekarang) || 0);
+      u.set("asalKuliah", hasil.kampus.nama);
+      u.set("studentType", p.program === "reguler" ? "reguler" : "private");
+      u.set("dariLes", true);
+      tx.save(u);
+    }
+    if (!siswa && !lama) {
       const u = new Record(tx.findCollectionByNameOrId("users"));
       u.setEmail(email);
       u.setPassword(String(p.password));
@@ -157,6 +186,7 @@ routerAdd("POST", "/api/les/daftar", (e) => {
       bankAsal: teks(p.bankAsal),
       paket: hasil.paket,
       items: hasil.items,
+      daftarUlang: !!lama,
     });
     tx.save(o);
     orderId = o.id;
@@ -180,7 +210,14 @@ routerAdd("POST", "/api/les/daftar", (e) => {
     console.log("les/daftar: gagal kirim email admin:", err);
   }
 
-  return e.json(200, { id: orderId, nomor: "PCV-" + orderId.slice(0, 6).toUpperCase(), total: hasil.total, nama: nama });
+  let kunci = [];
+  try {
+    kunci = require(`${__hooks}/les-kunci.js`).tambahanKunci(e.app, cfg, p, siswa || lama);
+  } catch (err) {
+    console.log("les/daftar: gagal menghitung kunci:", err);
+  }
+
+  return e.json(200, { id: orderId, nomor: "PCV-" + orderId.slice(0, 6).toUpperCase(), total: hasil.total, nama: nama, kunci: kunci });
 }, $apis.bodyLimit(15 * 1024 * 1024));
 
 routerAdd("POST", "/api/les/pesanan/{id}/proses", (e) => {
@@ -190,42 +227,11 @@ routerAdd("POST", "/api/les/pesanan/{id}/proses", (e) => {
   const aksi = String((e.requestInfo().body || {}).aksi || "");
   if (aksi !== "terima" && aksi !== "tolak") return e.json(400, { message: "Aksi tidak dikenal." });
 
-  let order;
-  try { order = e.app.findRecordById("les_orders", e.request.pathValue("id")); } catch (_) {
-    return e.json(404, { message: "Pendaftaran tidak ditemukan." });
-  }
-  if (order.getString("status") !== "menunggu") return e.json(400, { message: "Pendaftaran ini sudah diproses." });
-
-  let user = null;
-  try { user = e.app.findRecordById("users", order.getString("user")); } catch (_) { user = null; }
-  order.set("status", aksi === "terima" ? "diterima" : "ditolak");
-  order.set("diprosesOleh", e.auth.getString("name") || e.auth.email());
-
-  if (aksi === "tolak") {
-    e.app.save(order);
-    // Akun yang belum pernah aktif dihapus, supaya Login ID-nya bisa dipakai lagi.
-    if (user && user.getBool("signupPending") && user.getBool("dariLes")) {
-      const lain = e.app.findRecordsByFilter("les_orders", "user = {:u} && status != 'ditolak'", "", 1, 0, { u: user.id });
-      if (!lain.length) e.app.delete(user);
-    }
-    return e.json(200, { ok: true });
-  }
-
-  if (!user) return e.json(400, { message: "Akun untuk pendaftaran ini sudah tidak ada." });
-  const baru = user.getBool("signupPending");
-  if (baru) {
-    user.set("signupPending", false);
-    user.set("disabled", false);
-  }
-  e.app.runInTransaction((tx) => {
-    tx.save(order);
-    tx.save(user);
-    lib.terapkanAkses(tx, tx.findRecordById("users", user.id), lib.config(tx));
-  });
-  if (baru) {
-    try { require(`${__hooks}/pcv-shared.js`).sendStudentApprovedEmail(e.app, user); } catch (err) {
-      console.log("les/proses: gagal kirim email siswa:", err);
-    }
+  const id = e.request.pathValue("id");
+  const galat = lib.prosesPesanan(e.app, id, aksi, e.auth.getString("name") || e.auth.email());
+  if (galat) return e.json(400, { message: galat });
+  try { require(`${__hooks}/les-telegram.js`).perbarui(e.app, id); } catch (err) {
+    console.log("les/proses: gagal memperbarui Telegram:", err);
   }
   return e.json(200, { ok: true });
 });
@@ -242,6 +248,8 @@ routerAdd("POST", "/api/les/hitung-ulang", (e) => {
   else {
     e.app.findRecordsByFilter("les_orders", "status = 'diterima'", "", 0, 0).forEach((o) => { ids[o.getString("user")] = true; });
     e.app.findRecordsByFilter("users", "webAccess != null && webAccess != ''", "", 0, 0).forEach((u) => { ids[u.id] = true; });
+    // Akun yang masa aktifnya habis tidak dihitung ulang: aksesnya memang kosong.
+    e.app.findRecordsByFilter("users", "semesterBerakhir != ''", "", 0, 0).forEach((u) => { delete ids[u.id]; });
   }
   let n = 0;
   Object.keys(ids).forEach((id) => {
