@@ -64,6 +64,7 @@ Menu mengikuti hak akun; akun dengan dua peran mendapat keduanya dalam sesi yang
 | Absensi | Beranda `/pengajar/absensi`, Isi absen `…/isi`, Riwayat `…/riwayat` | tentor |
 | Jadwal | Jadwal saya `/pengajar/jadwal` | tentor |
 | Jadwal (tim) | Semua tentor `…/jadwal/tentor`, Reschedule `…/reschedule`, Cek nama `…/nama`, Sinkron `…/sinkron` | `MANAGER`, `HRD`, `CEO`, `WEB_DEVELOPER` |
+| Kelas | Hari ini `/pengajar/kelas`, Semua kelas `…/semua`, Kalender `…/kalender`, Kelompok `…/kelompok`, Cek jarak `…/jarak`, Setelan `…/setelan` | `MANAGER`, `HRD`, `CEO`, `WEB_DEVELOPER`; Setelan tidak untuk `MANAGER` |
 | HRD | Persetujuan `/pengajar/hrd/persetujuan`, Rekap gaji `…/rekap`, Evaluasi `…/evaluasi`, Pelanggaran, Penghargaan, Akses, Setelan `…/setelan` | `HRD`, `CEO`, `WEB_DEVELOPER`; `MANAGER` hanya Persetujuan dan Rekap gaji |
 | Akun (avatar) | `/pengajar/akun` | semua |
 
@@ -84,7 +85,7 @@ alamat): tidak memuat CSS, header, atau login web siswa, dan web siswa tidak mem
 Header, menu, tab, tombol, formulir, serta layar tunggu dan galat memakai gaya dari
 `apps-script/absensi-gaji/Style.html`.
 
-- **Kinerja, Jadwal saya, Akun, Pelanggaran, Penghargaan, Akses, Setelan** halaman React.
+- **Kinerja, Jadwal saya, Kelas, Akun, Pelanggaran, Penghargaan, Akses, Setelan** halaman React.
 - **Absensi, Persetujuan, Rekap gaji, Evaluasi, jadwal tim** adalah halaman asli dari
   `apps-script/`, ditampilkan di dalam portal (bingkai satu domain). Isinya hanya diubah di
   `apps-script/`, lalu build web. Jangan membuat ulang halamannya di React. Logo, menu bawah,
@@ -116,13 +117,42 @@ baru berdampingan.
 - Reschedule: tentor, lewat batas 120 jam → 2 poin; tanpa alasan sah → 4 poin; poin baru
   berlaku setelah HRD menyetujui.
 
+### Menu Kelas
+
+Satu tempat untuk memantau dan menjadwalkan kelas. Servernya di `pb_hooks/kelas*.js`,
+halamannya di `apps/web/src/pages/kepegawaian/kelas/`.
+
+Daftar kelas digabung dari tiga sumber:
+
+- **Check Out**: pendaftaran privat berstatus `diterima` (sudah lunas). Pendaftar dengan kampus
+  dan nama kelompok yang sama menjadi satu kelas; materi yang dipilih siswa ikut.
+- **Sheet jadwal** `[NAMA] Jadwal ... Privat`: tiap tab satu mata kuliah. Topik tanpa tanggal dan
+  tentor dihitung "belum dijadwalkan".
+- **Ditambah manajer** di tab Kelompok, untuk siswa lama yang tidak ada di keduanya.
+
+Tahap kelas: *Ada sisa sesi*, *Ongoing*, *Hampir habis* (sisa 2 sesi, atau 3 hari sebelum sesi
+terakhir), dan *Selesai*.
+
+**Tambah sesi** menyimpan sesi di `kpg_sesi`, membuat acara di kalender tempatnya, dan mengundang
+email tentor. Kalau Google gagal, sesinya tetap tersimpan dan ada tombol **Kirim ulang**. Jam yang
+digeser langsung di Google Calendar ikut terbaca saat sinkron. Sesi dari sheet tetap diubah di sheet.
+Bentrok tentor, kelompok, dan ruangan dicek terhadap sesi di menu ini; penyewaan ruangan dan sheet
+"Jadwal Offline" belum ikut dicek.
+
+**Cek jarak** membandingkan pilihan < 8 / > 8 km siswa saat mendaftar, km di jadwal, dan km di absen
+tentor. Km yang terisi otomatis adalah perkiraan (1,3 x garis lurus dari FK UNAIR).
+
+Sekali di awal, HRD atau CEO membuka **Kelas → Setelan**: isi link Zoom dan ID keempat kalender.
+Tentor melihat kelas berikutnya dan sesi yang belum diabsen di beranda portal.
+
 ### Pembagian data
 
 | Data | Sumber kebenaran |
 |---|---|
 | Staff Database (nama, email, rekening) | Google Sheets, **hanya dibaca** |
 | Jadwal privat / semi privat | Google Sheets (`[NAMA] Jadwal ... Privat`), hanya dibaca |
-| Jadwal kelas | Google Calendar, hanya dibaca server |
+| Jadwal kelas reguler | Google Calendar, hanya dibaca server |
+| Sesi yang dibuat di menu Kelas, link grup WA | PocketBase (`kpg_sesi`, `kpg_kelas`), disalin ke Google Calendar |
 | Tarif, periode, aturan bonus, jenis kelas, pertanyaan | tab di spreadsheet konfigurasi HRD (opsional), divalidasi dulu |
 | Absen, evaluasi, persetujuan, reschedule, pelanggaran, rekap | PocketBase (`kpg_*`) |
 | Laporan untuk HRD | tab di Google Sheets laporan, ditulis server lewat antrean |
@@ -244,6 +274,7 @@ Akun Google pemilik token perlu akses ini:
 | Spreadsheet laporan HRD | Editor |
 | Berkas jadwal privat (`[NAMA] Jadwal ... Privat`) | Viewer |
 | Kalender kelas | lihat semua detail, dan sudah ditambahkan ke daftar kalender akun itu |
+| Empat kalender di Kelas → Setelan | ubah acara |
 | Spreadsheet lama (hanya saat impor) | Viewer |
 
 ## 4. Menyalakan pertama kali
@@ -305,6 +336,8 @@ Tes memakai PocketBase sementara dan Google **tiruan**. Yang tercakup antara lai
 peran, persetujuan reschedule dua kali, kirim ulang laporan setelah Google API gagal, dan impor
 diulang. Halaman web diuji jalan sekali di Chromium untuk alur HRD, tentor, siswa, dan
 reschedule.
+
+Menu Kelas: `test/kelas.test.mjs` (server) dan `test/kelas.layar.mjs` (layar, perlu hasil build).
 
 Portal diuji dengan server email tiruan: kode, kata sandi, email tak terdaftar, dan pencabutan
 hak (`test/kepegawaian-portal.test.mjs`).

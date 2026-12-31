@@ -4,7 +4,7 @@ import { Link } from 'react-router-dom';
 import { rupiah, tanggal, useData } from '@/lib/kepegawaian';
 import { Angka, Bingkai, Chip, Kartu, Status } from '../kepegawaian/ui';
 import { useStaf } from '@/portal/Kerangka';
-import { DaftarJadwal } from './JadwalSaya';
+import { DaftarJadwal, KelasBerikutnya } from './JadwalSaya';
 
 const BULAN = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
 const namaBulan = (k) => `${BULAN[Number(k.slice(5, 7)) - 1]} ${k.slice(0, 4)}`;
@@ -89,6 +89,7 @@ function Isi({ d }) {
 
   return (
     <>
+      <KelasBerikutnya jadwal={d.jadwal} belumAbsen={d.belumAbsen} />
       <section aria-label="Periode berjalan" className="mb-4">
         <h2 className="mb-2 text-sm font-bold muted">{r.periode}{r.rentang ? ` · ${r.rentang.split(' s/d ').map(tanggal).join(' – ')}` : ''}</h2>
         <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
@@ -126,8 +127,8 @@ function Isi({ d }) {
             {d.jenis.map((j) => <Batang key={j.nama} label={j.nama} nilai={j.sesi} dari={terbanyak} ket={`${j.sesi} sesi`} />)}
           </div>
         </Kartu>
-        <Kartu judul="Jadwal mendatang" aksi={<Link to="/pengajar/jadwal/saya" className="link-btn tautan">Lihat semua</Link>}>
-          <DaftarJadwal jadwal={d.jadwal.slice(0, 3)} />
+        <Kartu judul="Jadwal setelah itu" aksi={<Link to="/pengajar/jadwal/saya" className="link-btn tautan">Lihat semua</Link>}>
+          <DaftarJadwal jadwal={d.jadwal.slice(1, 4)} />
         </Kartu>
       </div>
 

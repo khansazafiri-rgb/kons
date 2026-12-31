@@ -1,11 +1,13 @@
 // HUBUNGAN KE GOOGLE untuk modul kepegawaian. Memakai sambungan Google yang
 // sudah ada (rental_settings + rental-integrasi.js); tidak ada Apps Script.
+//   (undangan sesi kelas ditulis terpisah di kelas-google.js)
 //   dibaca : Staff Database, tab konfigurasi, Google Calendar, file jadwal privat
 //   ditulis: HANYA tab laporan di spreadsheet laporan
 
 const I = require(`${__hooks}/kepegawaian-inti.js`);
 const K = require(`${__hooks}/kepegawaian-konfig.js`);
 const J = require(`${__hooks}/kepegawaian-jadwal.js`);
+const BK = require(`${__hooks}/kelas-baca.js`);
 const IN = require(`${__hooks}/rental-integrasi.js`);
 const SH = require(`${__hooks}/rental-shared.js`);
 const A = I.A;
@@ -73,7 +75,7 @@ function uraiStaff(v) {
     sejak: pilih(/^mengajar sejak/i, 3), bank: pilih(/^(nama )?bank/i, 9), norek: pilih(/^(no\.?|nomor) ?rek/i, 10),
     namaRek: pilih(/^(nama (pemilik )?rekening|atas nama)/i, 11), aktif: cari(/^aktif/i), tahun: cari(/^(tahun|angkatan)/i),
     univ: cari(/^universitas/i), off: cari(/^offline/i), c1: cari(/^cluster 1/i), c2: cari(/^cluster 2/i), c3: cari(/^cluster 3/i),
-    bidang: cari(/^bidang/i),
+    bidang: cari(/^bidang/i), wa: cari(/^(no\.?|nomor)? ?(hp|wa|whats ?app|telepon|telp)\b/i),
   };
   const hasil = [], ada = {};
   v.slice(hr + 1).forEach((r) => {
@@ -87,7 +89,7 @@ function uraiStaff(v) {
       kunci, nama, email: email.indexOf("@") > 0 ? email : "", mengajarSejak: g(kol.sejak), bank: g(kol.bank),
       norek: g(kol.norek).replace(/[^0-9]/g, ""), namaRek: g(kol.namaRek), aktif: aktif === "ya" ? true : aktif === "tidak" ? false : null,
       profil: { tahun: g(kol.tahun), univ: g(kol.univ), offline: g(kol.off),
-        cluster: [g(kol.c1), g(kol.c2), g(kol.c3)].filter(String), bidang: g(kol.bidang),
+        cluster: [g(kol.c1), g(kol.c2), g(kol.c3)].filter(String), bidang: g(kol.bidang), wa: g(kol.wa),
         tampil: !/^tidak/i.test(aktif), adaDiStaff: true },
     });
   });
@@ -256,6 +258,8 @@ function ambilSumber(app, jenis, idSumber) {
 /** jobKalender_ lama, tapi dari bentuk event Calendar API. */
 function jobKalender(ev, idKalender, namaKal) {
   if (!ev.start || !ev.start.dateTime || ev.status === "cancelled") return null;
+  // dibuat dari menu Kelas: sudah ada di kpg_sesi, jangan terhitung dua kali
+  if (((ev.extendedProperties || {}).private || {}).pcvSesi) return null;
   const judul = String(ev.summary || "").trim();
   if (!judul || /\b(libur|cancel|canceled|cancelled|batal|dibatalkan|rapat)\b/i.test(judul)) return null;
   const tamu = (ev.attendees || []).filter((g) => g.responseStatus !== "declined" && !g.resource)
@@ -292,9 +296,13 @@ function sinkronKalender(app, s, dari, sampai, kendala) {
     });
   } catch (_) { /* modul peminjaman belum ada */ }
 
+  const kelas = require(`${__hooks}/kelas-inti.js`).setelanKelas(I.setelan(app)).kalender;
+  const punyaKelas = Object.keys(kelas).map((k) => kelas[k]).filter(String);
+  punyaKelas.forEach((id) => { kal[id] = { nama: (kal[id] && kal[id].nama) || "Kalender kelas", pakai: true }; });
+
   Object.keys(kal).forEach((id) => {
     const r = ambilSumber(app, "Kalender", id);
-    if (r.isNew()) r.set("pakai", kal[id].pakai);
+    if (r.isNew() || punyaKelas.indexOf(id) >= 0) r.set("pakai", kal[id].pakai);
     r.set("nama", kal[id].nama);
     if (!r.getBool("pakai")) {
       r.set("jobs", []);
@@ -305,6 +313,7 @@ function sinkronKalender(app, s, dari, sampai, kendala) {
       const events = halaman(s, api + "/calendars/" + encodeURIComponent(id) + "/events?singleEvents=true&maxResults=2500&orderBy=startTime" +
         "&timeMin=" + encodeURIComponent(new Date(dari).toISOString()) + "&timeMax=" + encodeURIComponent(new Date(sampai).toISOString()),
       "membaca kalender " + kal[id].nama, "items");
+      events.forEach((ev) => require(`${__hooks}/kelas-google.js`).tarikPerubahan(app, ev));
       r.set("jobs", events.map((ev) => jobKalender(ev, id, kal[id].nama)).filter(Boolean));
       r.set("dibaca", new Date().toISOString());
       r.set("kendala", "");
@@ -328,7 +337,8 @@ function sinkronBerkas(app, s, batasLama, tenggat, ulangSemua, kendala) {
     ditemukan[f.id] = 1;
     if (Date.parse(f.modifiedTime) < batasLama) return;
     const r = ambilSumber(app, "Privat", f.id);
-    if (ulangSemua || r.isNew() || r.getString("diedit") !== f.modifiedTime || r.getString("nama") !== f.name || r.getString("kendala")) {
+    if (ulangSemua || r.isNew() || r.getString("diedit") !== f.modifiedTime || r.getString("nama") !== f.name || r.getString("kendala") ||
+      I.json(r, "jobs", []).some((j) => j.tab === undefined)) { // dibaca sebelum nama tab ikut disimpan
       antre.push({ f, info, r });
     }
   });
@@ -347,9 +357,17 @@ function sinkronBerkas(app, s, batasLama, tenggat, ulangSemua, kendala) {
         const j = panggil(s, { url: urlSheets(x.f.id) + "/values:batchGet?valueRenderOption=FORMATTED_VALUE&" +
           tabs.map((p) => "ranges=" + encodeURIComponent(aturanKutip(p.title) + "!A1:X500")).join("&") }, "membaca " + x.f.name);
         (j.valueRanges || []).forEach((v, i) => {
-          jobs = jobs.concat(J.bacaTab_(v.values || [], { id: x.f.id, kelas: x.info.kelas, jenis: x.info.jenis,
-            tab: tabs[i].title.replace("✅", "").trim(), tabSelesai: x.info.selesai || tabs[i].title.indexOf("✅") >= 0,
-            dibuat, diedit }));
+          const tab = tabs[i].title.replace("✅", "").trim();
+          const info = { id: x.f.id, kelas: x.info.kelas, jenis: x.info.jenis, tab, dibuat, diedit,
+            tabSelesai: x.info.selesai || tabs[i].title.indexOf("✅") >= 0 };
+          BK.pecahTabel(v.values || []).forEach((tabel) => {
+            jobs = jobs.concat(J.bacaTab_(tabel, info).map((j) => Object.assign(j, { tab })));
+            // topik tanpa tanggal & tentor: hanya untuk menu Kelas (kelas-inti.js), bukan beban tentor
+            if (!info.tabSelesai) {
+              jobs = jobs.concat(BK.topikKosong(tabel).map((topik) => ({ sumber: "Privat", idSumber: x.f.id, kelas: info.kelas, jenis: info.jenis,
+                topik, mulai: 0, selesai: 0, tertulis: "", judul: "", lokasi: "", catatan: "", tab, kosong: true })));
+            }
+          });
         });
       }
       x.r.set("jobs", jobs);
@@ -383,7 +401,7 @@ function sinkronJadwal(app, ulangSemua) {
     try { sisa = sinkronBerkas(app, s, lalu.dari, now + 230000, ulangSemua, kendala); } catch (err) { kendala.push(String(err.message || err)); }
     let job = 0;
     const sumber = I.semua(app, "kpg_sumber");
-    sumber.forEach((r) => { job += I.json(r, "jobs", []).length; });
+    sumber.forEach((r) => { job += I.json(r, "jobs", []).filter((j) => !j.kosong).length; });
     const info = { job, berkas: sumber.filter((r) => r.getString("jenis") === "Privat").length, sisa, kendala: kendala.slice(0, 10) };
     catatStatus(app, "jadwal", { ok: !kendala.length, ...info });
     return { ok: true, info };

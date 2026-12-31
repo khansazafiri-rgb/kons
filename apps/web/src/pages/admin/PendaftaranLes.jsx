@@ -108,7 +108,7 @@ function Pesanan({ namaMapel }) {
               <dl className="mt-3 grid sm:grid-cols-2 gap-x-6 gap-y-1 text-sm border-t border-stone-100 pt-3">
                 {[
                   ['Email', o.email], ['WhatsApp', o.wa], ['Kampus', d.kampusNama], ['Angkatan', d.angkatan], ['Semester sekarang', d.semesterSekarang || '-'],
-                  ['Tahu PCV dari', d.tahuDari], ['Pemilik rekening', d.pemilik], ['Bank asal', d.bankAsal], ['Tempat offline', d.tempat],
+                  ['Tahu PCV dari', d.tahuDari], ['Pemilik rekening', d.pemilik], ['Bank asal', d.bankAsal], ['Tempat offline', d.tempat], ['Jarak dari FK UNAIR', { dekat: 'Kurang dari 8 km', jauh: 'Lebih dari 8 km' }[d.zona]],
                   ['Tentor diinginkan', d.catatan?.tentor], ['Mekanisme les', d.catatan?.mekanisme], ['Harapan', d.catatan?.harapan],
                   ['Materi teori', (d.items || []).flatMap((i) => (i.bab || []).map((b) => `${b.judul} (${b.kali}×)`)).join(', ')],
                   ['Akses web sekarang', Object.entries(akses).map(([id, a]) => `${namaMapel(id)}: ${a.sebab}`).join('; ')],

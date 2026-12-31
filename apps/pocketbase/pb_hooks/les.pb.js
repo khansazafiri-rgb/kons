@@ -150,6 +150,8 @@ routerAdd("POST", "/api/les/daftar", (e) => {
       catatan: { tentor: teks(p.tentor, 1000), mekanisme: teks(p.mekanisme, 1000), harapan: teks(p.harapan, 1000) },
       mode: p.program === "privat" ? (p.mode === "offline" ? "offline" : "online") : "",
       tempat: p.program === "privat" && p.mode === "offline" ? (p.tempat === "sendiri" ? teks(p.alamat, 500) : "Kantor PCV") : "",
+      // jarak tempat pilihan siswa dari FK UNAIR, dicocokkan lagi di menu Kelas
+      zona: p.program === "privat" && p.mode === "offline" && p.tempat === "sendiri" ? (["dekat", "jauh"].indexOf(p.zona) >= 0 ? p.zona : "") : "",
       jumlahOrang: hasil.orang || 0,
       pemilik: teks(p.pemilik),
       bankAsal: teks(p.bankAsal),
