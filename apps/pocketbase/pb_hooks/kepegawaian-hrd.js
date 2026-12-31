@@ -402,11 +402,12 @@ function ambilSetelan(e) {
     aktif: st.aktif, google: G.setelanSumber(st), cfg: st.cfg, tampilan: st.tampilan,
     periode: st.periods.map((p) => [p.nama, p.semester, p.mulai, p.selesai]),
     email: { tentor: st.data.emailTentor !== false, hrd: st.data.emailHrd !== false },
+    dashboard: require(`${__hooks}/kepegawaian-dash.js`).aturan(st),
     status: I.json(st.rec, "status", {}),
   });
 }
 
-/** Sebagian saja boleh dikirim: {aktif?, google?, cfg?, tampilan?, periode?, email?} */
+/** Sebagian saja boleh dikirim: {aktif?, google?, cfg?, tampilan?, periode?, email?, dashboard?} */
 function simpanSetelan(e) {
   const { app } = I.wajib(e, "hrd");
   const K = require(`${__hooks}/kepegawaian-konfig.js`);
@@ -431,6 +432,22 @@ function simpanSetelan(e) {
     if (d.email) {
       data.emailTentor = d.email.tentor !== false;
       data.emailHrd = d.email.hrd !== false;
+    }
+    if (d.dashboard) {
+      const J = require(`${__hooks}/kepegawaian-jadwal.js`);
+      data.dash = data.dash || {};
+      [J.K.KAP, J.K.JAM, J.K.P_TELAT, J.K.P_TANPA, J.K.BERLAKU].forEach((k) => {
+        const v = d.dashboard[k];
+        if (v === undefined || v === "") return;
+        if (k === J.K.BERLAKU) {
+          if (!J.bacaWaktu_(v)) throw new BadRequestError('"' + k + '" harus yyyy-mm-dd.');
+          data.dash[k] = String(v).slice(0, 10);
+        } else {
+          const n = Number(v);
+          if (!(n >= 0 && n <= 1000)) throw new BadRequestError('"' + k + '" harus angka 0 atau lebih.');
+          data.dash[k] = n;
+        }
+      });
     }
     let hitung = false;
     if (d.cfg || d.periode) {

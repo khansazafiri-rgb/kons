@@ -51,6 +51,16 @@ routerAdd("GET", "/api/pcv/kpg/hrd/setelan", (e) => require(`${__hooks}/kepegawa
 routerAdd("POST", "/api/pcv/kpg/hrd/setelan", (e) => require(`${__hooks}/kepegawaian-hrd.js`).simpanSetelan(e));
 routerAdd("POST", "/api/pcv/kpg/hrd/google/{aksi}", (e) => require(`${__hooks}/kepegawaian-hrd.js`).google(e));
 
+// ------------------------------------------------------- dashboard tentor ----
+routerAdd("GET", "/api/pcv/kpg/dash", (e) => require(`${__hooks}/kepegawaian-dash.js`).data(e));
+routerAdd("POST", "/api/pcv/kpg/dash/kapasitas", (e) => require(`${__hooks}/kepegawaian-dash.js`).kapasitas(e));
+routerAdd("POST", "/api/pcv/kpg/dash/alias", (e) => require(`${__hooks}/kepegawaian-dash.js`).alias(e));
+routerAdd("POST", "/api/pcv/kpg/dash/nilai", (e) => require(`${__hooks}/kepegawaian-dash.js`).nilai(e));
+routerAdd("POST", "/api/pcv/kpg/dash/sinkron", (e) => require(`${__hooks}/kepegawaian-dash.js`).sinkron(e));
+routerAdd("POST", "/api/pcv/kpg/dash/reschedule", (e) => require(`${__hooks}/kepegawaian-dash.js`).catat(e));
+routerAdd("POST", "/api/pcv/kpg/dash/reschedule/{kode}/batal", (e) => require(`${__hooks}/kepegawaian-dash.js`).batal(e));
+routerAdd("POST", "/api/pcv/kpg/dash/reschedule/{kode}/putuskan", (e) => require(`${__hooks}/kepegawaian-dash.js`).putuskan(e));
+
 // --------------------------------------------------------- jadwal otomatis ----
 // Semuanya berhenti di awal selama modul belum dinyalakan.
 cronAdd("kpg_laporan", "* * * * *", () => {
