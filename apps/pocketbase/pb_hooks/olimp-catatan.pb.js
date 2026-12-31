@@ -200,7 +200,11 @@ routerAdd("POST", "/api/olimp/catatan-telegram", (e) => {
   const dikirim = e.request.header.get("X-Telegram-Bot-Api-Secret-Token") || "";
   const cq = (e.requestInfo().body || {}).callback_query;
   if (cq && rahasia && $security.equal(rahasia, dikirim)) {
-    try { lib.tombolTelegram(e.app, cq); } catch (err) { console.log("olimp/catatan-telegram:", err); }
+    // Pesanan les memakai bot yang sama; grup dan aturannya sendiri.
+    try {
+      if (String(cq.data || "").indexOf("les:") === 0) require(`${__hooks}/les-telegram.js`).tombol(e.app, cq);
+      else lib.tombolTelegram(e.app, cq);
+    } catch (err) { console.log("olimp/catatan-telegram:", err); }
   }
   return e.json(200, { ok: true });
 });
