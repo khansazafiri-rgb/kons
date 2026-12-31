@@ -4,6 +4,7 @@ const ikon = {
   kinerja: 'M4 20V10M10 20V4M16 20v-7M22 20H2',
   absensi: 'M9 4h6v3H9zM15 5h3a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1h3M9 14l2 2 4-4',
   jadwal: 'M5 5h14a1 1 0 0 1 1 1v14H4V6a1 1 0 0 1 1-1zM8 3v4M16 3v4M4 10h16',
+  war: 'M6 21V4M6 4h12l-3 4 3 4H6',
   kelas: 'M3 9l9-5 9 5-9 5zM7 11.500V16c0 1.500 2.500 3 5 3s5-1.500 5-3v-4.500M21 9v6',
   hrd: 'M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6zM9 12l2 2 4-4',
 };
@@ -19,6 +20,7 @@ export const MENU = [
   { id: 'kinerja', ke: '/pengajar', teks: 'Kinerja', ikon: ikon.kinerja, boleh: (s) => !!s.tentor },
   { id: 'absensi', ke: '/pengajar/absensi', teks: 'Absensi', ikon: ikon.absensi, boleh: (s) => !!s.tentor },
   { id: 'jadwal', ke: '/pengajar/jadwal', teks: 'Jadwal', ikon: ikon.jadwal, boleh: (s) => !!s.tentor || timJadwal(s) },
+  { id: 'war', ke: '/pengajar/war', teks: 'War', ikon: ikon.war, boleh: (s) => !!s.tentor || timJadwal(s) },
   { id: 'kelas', ke: '/pengajar/kelas', teks: 'Kelas', ikon: ikon.kelas, boleh: timJadwal },
   { id: 'hrd', ke: '/pengajar/hrd', teks: 'HRD', ikon: ikon.hrd, boleh: (s) => s.acc },
 ];
@@ -36,6 +38,11 @@ export const TAB = {
     { slug: 'reschedule', teks: 'Reschedule', bingkai: 'Rs', boleh: timJadwal },
     { slug: 'nama', teks: 'Cek nama', bingkai: 'Cek', boleh: timJadwal },
     { slug: 'sinkron', teks: 'Sinkron', bingkai: 'Akun', boleh: timJadwal },
+  ],
+  war: [
+    { slug: 'daftar', teks: 'Daftar', boleh: (s) => !!s.tentor },
+    { slug: 'pilih', teks: 'Pilih tentor', boleh: timJadwal },
+    { slug: 'periode', teks: 'Periode & bab', boleh: timJadwal },
   ],
   kelas: [
     { slug: 'hari-ini', teks: 'Hari ini' },

@@ -64,6 +64,8 @@ Menu mengikuti hak akun; akun dengan dua peran mendapat keduanya dalam sesi yang
 | Absensi | Beranda `/pengajar/absensi`, Isi absen `…/isi`, Riwayat `…/riwayat` | tentor |
 | Jadwal | Jadwal saya `/pengajar/jadwal` | tentor |
 | Jadwal (tim) | Semua tentor `…/jadwal/tentor`, Reschedule `…/reschedule`, Cek nama `…/nama`, Sinkron `…/sinkron` | `MANAGER`, `HRD`, `CEO`, `WEB_DEVELOPER` |
+| War | Daftar `/pengajar/war` | tentor |
+| War (tim) | Pilih tentor `…/war/pilih`, Periode & bab `…/war/periode` | `MANAGER`, `HRD`, `CEO`, `WEB_DEVELOPER` |
 | Kelas | Hari ini `/pengajar/kelas`, Semua kelas `…/semua`, Kalender `…/kalender`, Kelompok `…/kelompok`, Cek jarak `…/jarak`, Setelan `…/setelan` | `MANAGER`, `HRD`, `CEO`, `WEB_DEVELOPER`; Setelan tidak untuk `MANAGER` |
 | HRD | Persetujuan `/pengajar/hrd/persetujuan`, Rekap gaji `…/rekap`, Evaluasi `…/evaluasi`, Pelanggaran, Penghargaan, Akses, Setelan `…/setelan` | `HRD`, `CEO`, `WEB_DEVELOPER`; `MANAGER` hanya Persetujuan dan Rekap gaji |
 | Akun (avatar) | `/pengajar/akun` | semua |
@@ -85,7 +87,7 @@ alamat): tidak memuat CSS, header, atau login web siswa, dan web siswa tidak mem
 Header, menu, tab, tombol, formulir, serta layar tunggu dan galat memakai gaya dari
 `apps-script/absensi-gaji/Style.html`.
 
-- **Kinerja, Jadwal saya, Kelas, Akun, Pelanggaran, Penghargaan, Akses, Setelan** halaman React.
+- **Kinerja, Jadwal saya, War, Kelas, Akun, Pelanggaran, Penghargaan, Akses, Setelan** halaman React.
 - **Absensi, Persetujuan, Rekap gaji, Evaluasi, jadwal tim** adalah halaman asli dari
   `apps-script/`, ditampilkan di dalam portal (bingkai satu domain). Isinya hanya diubah di
   `apps-script/`, lalu build web. Jangan membuat ulang halamannya di React. Logo, menu bawah,
@@ -116,6 +118,22 @@ baru berdampingan.
 - Minimal 10 kelas per semester: 6 poin, dinilai setelah periode terakhir semester lewat.
 - Reschedule: tentor, lewat batas 120 jam → 2 poin; tanpa alasan sah → 4 poin; poin baru
   berlaku setelah HRD menyetujui.
+
+### War tentor
+
+Pembagian bab kelas reguler tiap semester. Servernya di `pb_hooks/war*.js`, halamannya di
+`apps/web/src/pages/kepegawaian/war/`.
+
+1. **Periode & bab**: buat periode, isi mata kuliah dan bab (pilih dari materi web, ketik
+   sendiri, atau salin periode lama). Periode baru berstatus *Draft* dan belum terlihat tentor.
+2. **Pilih tentor → Buka pendaftaran**. Tentor mencentang *Online* / *Offline* per bab sampai
+   ditutup manual atau lewat batas waktu.
+3. Tim memilih pemenang: boleh lebih dari satu per bab, online dan offline terpisah, dan boleh
+   yang tidak mendaftar.
+4. **Umumkan**. Baru setelah ini tentor melihat bab yang ia dapat.
+
+Tentor tidak pernah menerima nama pendaftar lain, hanya jumlahnya. Penjadwalan per kelompok,
+salinan ke Google Sheets, dan notifikasi Telegram belum dibuat.
 
 ### Menu Kelas
 
@@ -152,6 +170,7 @@ Tentor melihat kelas berikutnya dan sesi yang belum diabsen di beranda portal.
 | Staff Database (nama, email, rekening) | Google Sheets, **hanya dibaca** |
 | Jadwal privat / semi privat | Google Sheets (`[NAMA] Jadwal ... Privat`), hanya dibaca |
 | Jadwal kelas reguler | Google Calendar, hanya dibaca server |
+| Periode & pilihan war tentor | PocketBase (`kpg_war`, `kpg_war_pilih`) |
 | Sesi yang dibuat di menu Kelas, link grup WA | PocketBase (`kpg_sesi`, `kpg_kelas`), disalin ke Google Calendar |
 | Tarif, periode, aturan bonus, jenis kelas, pertanyaan | tab di spreadsheet konfigurasi HRD (opsional), divalidasi dulu |
 | Absen, evaluasi, persetujuan, reschedule, pelanggaran, rekap | PocketBase (`kpg_*`) |
@@ -338,6 +357,7 @@ diulang. Halaman web diuji jalan sekali di Chromium untuk alur HRD, tentor, sisw
 reschedule.
 
 Menu Kelas: `test/kelas.test.mjs` (server) dan `test/kelas.layar.mjs` (layar, perlu hasil build).
+War tentor: `test/war.test.mjs` dan `test/war.layar.mjs`.
 
 Portal diuji dengan server email tiruan: kode, kata sandi, email tak terdaftar, dan pencabutan
 hak (`test/kepegawaian-portal.test.mjs`).

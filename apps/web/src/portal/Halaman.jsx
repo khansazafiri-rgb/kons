@@ -6,13 +6,14 @@ import Akun from '../pages/pengajar/Akun';
 import JadwalSaya from '../pages/pengajar/JadwalSaya';
 import Hrd from '../pages/kepegawaian/Hrd';
 import Kelas from '../pages/kepegawaian/kelas/Kelas';
+import War from '../pages/kepegawaian/war/War';
 import { useStaf } from './Kerangka';
 import Bingkai from './Bingkai';
 import { MENU, TAB, alamatTab, beranda, tabUntuk } from './menu';
 import { Pemberitahuan } from './Potongan';
 
 const BINGKAI = { absensi: ['absensi', 'Absensi tentor'], jadwal: ['dashboard', 'Jadwal tentor'], hrd: ['hrd', 'Persetujuan dan rekap'] };
-const AKSES = { kinerja: 'halaman tentor', absensi: 'absensi tentor', jadwal: 'jadwal', kelas: 'kelas', hrd: 'HRD' };
+const AKSES = { kinerja: 'halaman tentor', absensi: 'absensi tentor', jadwal: 'jadwal', war: 'war tentor', kelas: 'kelas', hrd: 'HRD' };
 
 function Ditolak({ apa }) {
   const { saya, keluar } = useStaf();
@@ -51,13 +52,19 @@ export default function Halaman({ seksi }) {
   if (!MENU.find((m) => m.id === seksi).boleh(saya)) return <Ditolak apa={AKSES[seksi]} />;
   const boleh = tabUntuk(seksi, saya);
   if (!tab || (tab.boleh && !tab.boleh(saya))) {
-    if (tab) return <Ditolak apa={seksi !== 'jadwal' ? `${tab.teks} (khusus HRD dan CEO)` : 'jadwal semua tentor'} />;
+    if (tab) {
+      const apa = seksi === 'jadwal' ? 'jadwal semua tentor'
+        : seksi === 'war' ? `${tab.teks} war (${tab.slug === 'daftar' ? 'khusus tentor' : 'khusus CEO, HRD, dan Manager'})`
+          : `${tab.teks} (khusus HRD dan CEO)`;
+      return <Ditolak apa={apa} />;
+    }
     return <Navigate to={`${alamatTab(seksi, boleh[0].slug)}${search}`} replace />;
   }
 
   if (!tab.bingkai) {
     if (seksi === 'jadwal') return <div className="wrap wide"><JadwalSaya /></div>;
     if (seksi === 'kelas') return <div className="wrap wide"><Kelas tab={slug} /></div>;
+    if (seksi === 'war') return <div className="wrap wide"><War tab={slug} /></div>;
     return <div className="wrap wide"><Hrd tab={slug} /></div>;
   }
   const [hal, judul] = BINGKAI[seksi];

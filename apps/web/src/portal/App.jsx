@@ -22,6 +22,7 @@ export default function App() {
           <Route index element={<Halaman seksi="kinerja" />} />
           <Route path="absensi/:tab?" element={<Halaman seksi="absensi" />} />
           <Route path="jadwal/:tab?" element={<Halaman seksi="jadwal" />} />
+          <Route path="war/:tab?" element={<Halaman seksi="war" />} />
           <Route path="kelas/:tab?" element={<Halaman seksi="kelas" />} />
           <Route path="hrd/:tab?" element={<Halaman seksi="hrd" />} />
           <Route path="akun" element={<Halaman seksi="akun" />} />

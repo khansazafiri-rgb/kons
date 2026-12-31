@@ -111,7 +111,7 @@ try {
   await jepret(t, 'masuk');
   await pertamaKali(t, 'alya@contoh.id');
   await t.getByRole('heading', { name: /Halo, Alya/ }).waitFor();
-  assert.deepEqual(await menu(t), ['Kinerja', 'Absensi', 'Jadwal']);
+  assert.deepEqual(await menu(t), ['Kinerja', 'Absensi', 'Jadwal', 'War']);
   await tidakMelebar(t, 'kinerja'); await jepret(t, 'tentor-kinerja');
   const surel = surat.length;
   ok('tentor: satu halaman masuk, menu Kinerja / Absensi / Jadwal');
@@ -203,7 +203,7 @@ try {
   await tunggu(h, /^\/pengajar\/masuk\?ke=%2Fpengajar%2Fhrd$/);
   await pertamaKali(h, 'hrd@contoh.id');
   await tunggu(h, /^\/pengajar\/hrd\/persetujuan$/);
-  assert.deepEqual(await menu(h), ['Jadwal', 'Kelas', 'HRD']);
+  assert.deepEqual(await menu(h), ['Jadwal', 'War', 'Kelas', 'HRD']);
   const surelHrd = surat.length;
   const g = bingkai(h);
   await g.locator('.row-a[data-id] .body').first().click();
@@ -295,7 +295,7 @@ try {
   await b.goto(dasar + '/pengajar');
   await pertamaKali(b, 'bima@contoh.id');
   await b.getByRole('heading', { name: /Halo, Bima/ }).waitFor();
-  assert.deepEqual(await menu(b), ['Kinerja', 'Absensi', 'Jadwal', 'Kelas', 'HRD']);
+  assert.deepEqual(await menu(b), ['Kinerja', 'Absensi', 'Jadwal', 'War', 'Kelas', 'HRD']);
   const surelGanda = surat.length;
   await keMenu(b, 'Absensi'); await bingkai(b).locator('#vHome:not(.hidden)').waitFor();
   await keMenu(b, 'HRD'); await bingkai(b).locator('#vAbsen:not(.hidden) #listBox').waitFor();
@@ -338,7 +338,7 @@ try {
   await mg.goto(dasar + '/pengajar');
   await pertamaKali(mg, 'mira@contoh.id');
   await tunggu(mg, /^\/pengajar\/hrd\/persetujuan$/);
-  assert.deepEqual(await menu(mg), ['Jadwal', 'Kelas', 'HRD']);
+  assert.deepEqual(await menu(mg), ['Jadwal', 'War', 'Kelas', 'HRD']);
   assert.deepEqual(await mg.getByRole('tab').allInnerTexts(), ['Persetujuan', 'Rekap gaji']);
   const m = bingkai(mg);
   await m.locator('#tabStatus > *', { hasText: 'Semua' }).click();
