@@ -1,12 +1,9 @@
 // Potongan tampilan bersama halaman Kepegawaian.
 import React from 'react';
-import Header from '@/components/Header';
 
 export function Bingkai({ judul, keterangan, tab, aktif, onTab, lebar = 'max-w-5xl', children }) {
   return (
-    <div className="min-h-screen bg-alba-50">
-      <Header />
-      <main id="isi" className={`mx-auto ${lebar} px-4 py-6 sm:px-6`}>
+    <div className={`mx-auto ${lebar} px-4 py-6 sm:px-6`}>
         <h1 className="font-display text-2xl font-semibold text-stone-800">{judul}</h1>
         {keterangan && <p className="mt-1 text-sm text-stone-500">{keterangan}</p>}
         {tab && (
@@ -20,7 +17,6 @@ export function Bingkai({ judul, keterangan, tab, aktif, onTab, lebar = 'max-w-5
           </div>
         )}
         <div className="mt-4 space-y-4">{children}</div>
-      </main>
     </div>
   );
 }

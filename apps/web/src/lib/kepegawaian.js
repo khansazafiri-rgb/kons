@@ -1,6 +1,6 @@
 // Panggilan API & format untuk modul Kepegawaian (/api/pcv/kpg/...).
 import { useCallback, useEffect, useState } from 'react';
-import pb from '@/lib/pocketbaseClient';
+import pb from '@/lib/staffClient';
 
 const AKAR = '/api/pcv/kpg';
 

@@ -51,11 +51,11 @@ try {
   ];
   await pb.sambungkanGoogle();
 
-  const hrd = await pb.akun('hrd@contoh.id');
-  const input = await pb.akun('input@contoh.id');
-  const lihat = await pb.akun('lihat@contoh.id');
+  const hrd = await pb.staf('hrd@contoh.id');
+  const input = await pb.staf('input@contoh.id');
+  const lihat = await pb.staf('lihat@contoh.id');
   const siswa = await pb.akun('siswa@contoh.id');
-  const alya = await pb.akun('alya@contoh.id', { role: 'teacher' });
+  const alya = await pb.staf('alya@contoh.id');
 
   await minta('POST', K + '/hrd/akses', { token: su, body: { email: hrd.email, peran: 'HRD' } });
   await minta('POST', K + '/hrd/akses', { token: hrd.token, body: { email: input.email, peran: 'INPUT' } });
@@ -95,7 +95,8 @@ try {
   });
 
   await uji('izin dashboard per peran', async () => {
-    for (const token of [siswa.token, alya.token]) await minta('GET', K + '/dash', { token, status: 403 });
+    await minta('GET', K + '/dash', { token: siswa.token, status: 401 }); // akun web bukan akun portal
+    await minta('GET', K + '/dash', { token: alya.token, status: 403 });
     await minta('GET', K + '/dash', { status: 401 });
     for (const p of ['/dash/kapasitas', '/dash/alias', '/dash/nilai', '/dash/reschedule', '/dash/sinkron', '/dash/reschedule/RS-0001/batal']) {
       await minta('POST', K + p, { token: lihat.token, body: {}, status: 403 });

@@ -143,31 +143,6 @@ function TautanMenu({ to, grup, children }) {
  );
 }
 
-// Menu Kepegawaian ditentukan server (tautan tentor & daftar akses), bukan peran
-// akun. Disimpan per akun supaya tidak bertanya ulang di tiap halaman.
-const cacheStaf = new Map();
-function useMenuStaf(userId) {
-  const [saya, setSaya] = useState(() => cacheStaf.get(userId));
-  useEffect(() => {
-    if (!userId) return undefined;
-    let batal = false;
-    const lama = cacheStaf.get(userId);
-    setSaya(lama);
-    if (lama) return undefined;
-    pb.send('/api/pcv/kpg/saya', {}).then((r) => {
-      cacheStaf.set(userId, r);
-      if (!batal) setSaya(r);
-    }).catch(() => { /* server lama tanpa modul ini: menu tidak tampil */ });
-    return () => { batal = true; };
-  }, [userId]);
-  if (!saya) return [];
-  return [
-    saya.aktif && saya.tentor && { to: '/absensi', label: 'Absensi' },
-    saya.hrd && { to: '/hrd', label: 'HRD' },
-    (saya.lihat || saya.input) && { to: '/dashboard-tentor', label: 'Dashboard Tentor' },
-  ].filter(Boolean);
-}
-
 const navItems = [
  { to: '/beranda', label: 'Beranda' },
  { to: '/belajar', label: 'Mata Kuliah' },
@@ -188,7 +163,6 @@ export default function Header() {
  // mereka ke halaman "masuk dulu" dengan akun yang belum tentu mereka punya.
  // Ajakan mendaftarnya ada di halaman landing Olympiad Program.
  const bolehOlimp = isAdminRole(role) || role === 'teacher';
-  const menuStaf = useMenuStaf(user?.id);
  const [dark, setDark] = useState(() => localStorage.getItem('pcv_theme') === 'dark');
 
  useEffect(() => {
@@ -286,7 +260,6 @@ export default function Header() {
            )}
            {isAdminRole(role) && <TautanMenu to="/admin" grup="atas">Admin Panel</TautanMenu>}
            {role === 'teacher' && <TautanMenu to="/teacher" grup="atas">Teacher Panel</TautanMenu>}
-           {menuStaf.map((m) => <TautanMenu key={m.to} to={m.to} grup="atas">{m.label}</TautanMenu>)}
          </nav>
        </div>
        <div className="ml-auto flex shrink-0 items-center gap-2">
@@ -366,17 +339,16 @@ export default function Header() {
        {bolehOlimp && <TautanMenu to="/olimp" grup="atas-sempit">Olimp</TautanMenu>}
        {isAdminRole(role) && <TautanMenu to="/admin" grup="atas-sempit">Admin</TautanMenu>}
        {role === 'teacher' && <TautanMenu to="/teacher" grup="atas-sempit">Teacher</TautanMenu>}
-       {menuStaf.map((m) => <TautanMenu key={m.to} to={m.to} grup="atas-sempit">{m.label}</TautanMenu>)}
      </nav>
    </header>
-   {siswa && <NavBawahSiswa menuStaf={menuStaf} />}
+   {siswa && <NavBawahSiswa />}
    </>
  );
 }
 
 // Bilah navigasi bawah untuk siswa di layar HP: empat tujuan paling sering,
 // sisanya di "Lainnya". Pola yang sudah akrab dari aplikasi belajar/bank.
-function NavBawahSiswa({ menuStaf }) {
+function NavBawahSiswa() {
  const [buka, setBuka] = useState(false);
  const lokasi = useLocation();
  const tombolRef = useRef(null);
@@ -407,7 +379,7 @@ function NavBawahSiswa({ menuStaf }) {
    { to: '/belajar', label: 'Mata Kuliah', ikon: BookOpen },
    { to: '/jadwal-kelas', label: 'Jadwal', ikon: CalendarDays },
  ];
- const lainnya = [...navItems.filter((n) => !utama.some((u) => u.to === n.to)), ...menuStaf, { to: '/profile', label: 'Profil' }];
+ const lainnya = [...navItems.filter((n) => !utama.some((u) => u.to === n.to)), { to: '/profile', label: 'Profil' }];
  const cls = ({ isActive }) =>
    `flex min-h-[56px] flex-1 flex-col items-center justify-center gap-1 text-[11px] font-bold transition-colors duration-300 ${isActive ? 'text-maroon-700' : 'text-stone-500'}`;
 

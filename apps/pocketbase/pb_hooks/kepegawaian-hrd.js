@@ -295,93 +295,61 @@ function simpanPenghargaan(e) {
 }
 
 // --------------------------------------------------- tentor & tautan akun ----
+/** Akun portal per email: sudah pernah masuk, sudah membuat sandi. */
+function akunStaf(app) {
+  const m = {};
+  I.semua(app, "kpg_staf").forEach((r) => {
+    m[r.email().toLowerCase()] = { sudahMasuk: r.verified(), sandiDibuat: r.getBool("sandiDibuat") };
+  });
+  return m;
+}
+
 function daftarTentor(e) {
   const { app } = I.wajib(e, "hrd");
-  const akun = {};
-  const daftar = I.semua(app, "kpg_tentor", "", "nama").map((r) => {
-    const uid = r.getString("user");
-    let tertaut = null, calon = null;
-    if (uid) {
-      try {
-        const u = app.findRecordById("users", uid);
-        tertaut = { id: u.id, email: u.email(), nama: u.getString("name") };
-      } catch (_) { /* akun sudah dihapus */ }
-    } else if (r.getString("email")) {
-      try {
-        const u = app.findAuthRecordByEmail("users", r.getString("email"));
-        calon = { id: u.id, email: u.email(), nama: u.getString("name"), peran: u.getString("role"),
-          terverifikasi: u.getBool("verified"), dibuat: u.getString("created"), menunggu: u.getBool("signupPending") };
-      } catch (_) { /* belum punya akun */ }
-    }
-    akun[uid] = true;
-    return { kunci: r.getString("kunci"), nama: r.getString("nama"), email: r.getString("email"),
+  const akun = akunStaf(app);
+  const semua = I.semua(app, "kpg_tentor", "", "nama");
+  const dipakai = {};
+  semua.forEach((r) => {
+    const x = r.getString("email");
+    if (x && r.getBool("aktif")) dipakai[x] = (dipakai[x] || 0) + 1;
+  });
+  const daftar = semua.map((r) => {
+    const email = r.getString("email");
+    return { kunci: r.getString("kunci"), nama: r.getString("nama"), email,
       emailLama: I.json(r, "emailLama", []), mengajarSejak: r.getString("mengajarSejak"),
       semester: A.hitungSemesterAktif_(r.getString("mengajarSejak"), I.hariIni()) || "",
       semesterKoreksi: r.getString("semesterKoreksi"), aktif: r.getBool("aktif"), bank: r.getString("bank"),
-      norek: r.getString("norek"), namaRek: r.getString("namaRek"), kodeLink: r.getString("kodeLink"), tertaut, calon };
+      norek: r.getString("norek"), namaRek: r.getString("namaRek"), kodeLink: r.getString("kodeLink"),
+      emailGanda: dipakai[email] > 1, akun: akun[email] || null };
   });
   return e.json(200, { daftar });
-}
-
-/** {tentor: kunci, user: id | email | ""} — "" memutus tautan. */
-function tautkan(e) {
-  const { app } = I.wajib(e, "hrd");
-  const d = badan(e);
-  const pasangan = d.banyak ? [].concat(d.banyak) : [d];
-  let jumlah = 0;
-  app.runInTransaction((tx) => {
-    pasangan.slice(0, 500).forEach((x) => {
-      const t = I.satu(tx, "kpg_tentor", "kunci = {:k}", { k: s(x.tentor, 200) });
-      if (!t) return;
-      let uid = "";
-      const cari = s(x.user, 200);
-      if (cari) {
-        let u = null;
-        try { u = cari.indexOf("@") > 0 ? tx.findAuthRecordByEmail("users", cari) : tx.findRecordById("users", cari); }
-        catch (_) { throw new BadRequestError("Akun " + cari + " tidak ditemukan."); }
-        const dipakai = I.satu(tx, "kpg_tentor", "user = {:u} && kunci != {:k}", { u: u.id, k: t.getString("kunci") });
-        if (dipakai) throw new BadRequestError("Akun itu sudah ditautkan ke " + dipakai.getString("nama") + ".");
-        uid = u.id;
-      }
-      t.set("user", uid);
-      tx.save(t);
-      jumlah++;
-    });
-  });
-  return e.json(200, { jumlah });
 }
 
 // ----------------------------------------------------------------- akses ----
 function daftarAkses(e) {
   const { app } = I.wajib(e, "hrd");
-  return e.json(200, { daftar: I.semua(app, "kpg_akses", "", "peran").map((r) => {
-    let email = "", nama = "";
-    try {
-      const u = app.findRecordById("users", r.getString("user"));
-      email = u.email(); nama = u.getString("name");
-    } catch (_) { nama = "(akun terhapus)"; }
-    return { user: r.getString("user"), peran: r.getString("peran"), email, nama };
+  const akun = akunStaf(app);
+  return e.json(200, { daftar: I.semua(app, "kpg_akses", "", "peran,email").map((r) => {
+    const email = r.getString("email");
+    return { email, peran: r.getString("peran"), sudahMasuk: !!(akun[email] && akun[email].sudahMasuk) };
   }) });
 }
 
-/** {email, peran: HRD|INPUT|LIHAT|""} */
+/** {email, peran: HRD|INPUT|LIHAT|""} — "" mencabut akses. */
 function aturAkses(e) {
   const { app, h } = I.wajib(e, "hrd");
   const d = badan(e);
   const peran = s(d.peran, 10);
   if (peran && ["HRD", "INPUT", "LIHAT"].indexOf(peran) < 0) throw new BadRequestError("Peran tidak dikenal.");
-  let uid = s(d.user, 30);
-  if (!uid) {
-    try { uid = app.findAuthRecordByEmail("users", s(d.email, 200)).id; }
-    catch (_) { throw new BadRequestError("Belum ada akun PCV dengan email itu."); }
-  }
-  if (h.user && h.user.id === uid && peran !== "HRD") {
+  const email = s(d.email, 200).toLowerCase();
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new BadRequestError("Email tidak valid.");
+  if (h.email === email && peran !== "HRD") {
     throw new BadRequestError("Akses HRD milikmu sendiri hanya bisa dicabut oleh HRD lain.");
   }
   app.runInTransaction((tx) => {
-    const r = I.satu(tx, "kpg_akses", "user = {:u}", { u: uid });
+    const r = I.satu(tx, "kpg_akses", "email = {:e}", { e: email });
     if (!peran) { if (r) tx.delete(r); return; }
-    const x = r || I.baru(tx, "kpg_akses", { user: uid });
+    const x = r || I.baru(tx, "kpg_akses", { email });
     x.set("peran", peran);
     tx.save(x);
   });
@@ -510,5 +478,5 @@ function impor(e) {
 module.exports = {
   impor, ambilSetelan, simpanSetelan, google,
   boot, daftarAbsen, simpanAbsen, setujuiBanyak, hapusAbsen, rekap, daftarEvaluasi, validEvaluasi, daftarPelanggaran,
-  tambahPelanggaran, hapusPelanggaran, daftarPenghargaan, simpanPenghargaan, daftarTentor, tautkan, daftarAkses, aturAkses,
+  tambahPelanggaran, hapusPelanggaran, daftarPenghargaan, simpanPenghargaan, daftarTentor, daftarAkses, aturAkses,
 };

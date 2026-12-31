@@ -105,36 +105,40 @@ function tandai(app, ...tab) {
 }
 
 // ----------------------------------------------------------------- akses ----
-/** Hak orang yang sedang login. Tidak pernah membaca users.role. */
+/**
+ * Email yang boleh masuk portal pengajar: ada di daftar akses, atau milik tentor
+ * aktif di Staff Database. Email yang dipakai dua tentor tidak ditautkan.
+ */
+function terdaftar(app, email) {
+  const e = String(email || "").trim().toLowerCase();
+  if (e.indexOf("@") < 1) return null;
+  const akses = satu(app, "kpg_akses", "email = {:e}", { e });
+  const tentor = semua(app, "kpg_tentor", "email = {:e} && aktif = true", "nama", { e });
+  if (!akses && !tentor.length) return null;
+  return { akses, tentor: tentor.length === 1 ? tentor[0] : null, nama: tentor.length ? tentor[0].getString("nama") : "" };
+}
+
+/** Hak orang yang sedang login. Hanya akun portal pengajar (kpg_staf) atau superuser. */
 function hak(app, e) {
-  const h = { hrd: false, input: false, lihat: false, tentor: null, user: null, nama: "" };
+  const h = { hrd: false, input: false, lihat: false, tentor: null, user: null, nama: "", email: "" };
   if (e.hasSuperuserAuth()) {
     h.hrd = h.input = h.lihat = true;
     h.nama = e.auth.getString("email");
     return h;
   }
   const u = e.auth;
-  if (!u || u.collection().name !== "users" || u.getBool("disabled") || u.getBool("signupPending") || u.getString("deletedAt")) return h;
+  if (!u || u.collection().name !== "kpg_staf") return h;
+  const email = u.email().toLowerCase();
+  const t = terdaftar(app, email);
+  if (!t) return h;
   h.user = u;
-  h.nama = u.email() || u.getString("name");
-  const akses = satu(app, "kpg_akses", "user = {:u}", { u: u.id });
-  const peran = akses ? akses.getString("peran") : "";
+  h.email = email;
+  h.nama = email;
+  const peran = t.akses ? t.akses.getString("peran") : "";
   h.hrd = peran === "HRD";
   h.input = h.hrd || peran === "INPUT";
   h.lihat = h.input || peran === "LIHAT";
-  let t = satu(app, "kpg_tentor", "user = {:u}", { u: u.id });
-  // Tautan otomatis hanya untuk email yang SUDAH terbukti milik akun itu.
-  // Akun PCV bisa didaftarkan dengan email apa saja, jadi kecocokan email saja
-  // tidak cukup; sisanya ditautkan HRD.
-  if (!t && u.getBool("verified") && u.email()) {
-    const calon = satu(app, "kpg_tentor", "email = {:e} && user = '' && aktif = true", { e: u.email().toLowerCase() });
-    if (calon) {
-      calon.set("user", u.id);
-      app.save(calon);
-      t = calon;
-    }
-  }
-  h.tentor = t && t.getBool("aktif") ? t : null;
+  h.tentor = t.tentor;
   return h;
 }
 
@@ -146,7 +150,7 @@ function wajib(e, perlu) {
   if (!st.aktif && !h.hrd) throw new NotFoundError("Modul ini belum dinyalakan.");
   if (!h.user && !h.hrd) throw new UnauthorizedError("Silakan masuk dulu.");
   if (perlu === "tentor" && !h.tentor) {
-    throw new ForbiddenError("Akun ini belum ditautkan ke data tentor. Hubungi HRD.");
+    throw new ForbiddenError("Email ini belum terdaftar sebagai tentor di Staff Database. Hubungi HRD.");
   }
   if (perlu === "hrd" && !h.hrd) throw new ForbiddenError("Khusus HRD.");
   if (perlu === "input" && !h.input) throw new ForbiddenError("Akun ini tidak boleh mengubah data dashboard.");
@@ -365,7 +369,7 @@ function periodeAktif(st, tanggal) {
 }
 
 module.exports = {
-  A, TAB, ISIAN, semua, satu, baru, json, s, hariIni, kunciTanggalPb, recSetelan, setelan, nomorBaru, tandai, hak, wajib,
+  A, TAB, ISIAN, semua, satu, baru, json, s, hariIni, kunciTanggalPb, recSetelan, setelan, nomorBaru, tandai, terdaftar, hak, wajib,
   tentorKeAturan, daftarTentor, petaNama, namaBukti, absenKeRec, evaluasiKeRec, hitungUlang, cocokkanEvaluasi, hitungRekap,
   perbaruiRekap, perbaruiUntuk, periodeAktif,
 };
