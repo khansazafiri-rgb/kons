@@ -227,6 +227,12 @@ function edit(e) {
 
 function riwayat(e) {
   const { app, st, h } = I.wajib(e, "tentor");
+  const d = olahRiwayat(app, st, h);
+  return e.json(200, { ringkas: d.ringkas, daftar: d.daftar.slice(0, 60), kodeLink: h.tentor.getString("kodeLink") });
+}
+
+/** Semua absen milik tentor + ringkasan periode berjalan (dipakai juga oleh dashboard kinerja). */
+function olahRiwayat(app, st, h) {
   const tampil = st.tampilan["Tampilkan Nominal ke Tentor"] !== A.TIDAK;
   const tentor = h.tentor.getString("kunci");
   const p = I.periodeAktif(st, I.hariIni());
@@ -268,7 +274,7 @@ function riwayat(e) {
     if (rk) ringkas.poin = I.json(rk, "data", {}).poin || 0;
     if (!tampil) ringkas.honorOk = null;
   }
-  return e.json(200, { ringkas, daftar: milikku.slice(0, 60), kodeLink: h.tentor.getString("kodeLink") });
+  return { ringkas, daftar: milikku };
 }
 
 /** File bukti hanya untuk pemiliknya dan HRD. */
@@ -419,4 +425,4 @@ function kirimEvaluasi(e) {
   return e.json(200, { ok: true });
 }
 
-module.exports = { boot, kirim, ambil, edit, riwayat, bukti, bootEvaluasi, kirimEvaluasi };
+module.exports = { olahRiwayat, boot, kirim, ambil, edit, riwayat, bukti, bootEvaluasi, kirimEvaluasi };

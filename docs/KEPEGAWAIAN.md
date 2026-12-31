@@ -9,25 +9,43 @@ ke web PCV dan PocketBase. Tidak ada Apps Script yang perlu jalan untuk dua modu
 
 | Peran | Dulu | Sekarang |
 |---|---|---|
-| Tentor | email di Staff Database + kode 6 digit | akun web PCV yang **ditautkan HRD** ke data tentor |
+| Tentor | email di Staff Database + kode 6 digit | akun portal (`kpg_staf`) dengan email yang sama di Staff Database, tentor aktif |
 | Siswa | form evaluasi tanpa login | sama: halaman publik (link sesi / link tentor / link umum) |
 | HRD | pemilik & Editor spreadsheet absensi; peran HRD di sheet Akses | daftar akses `kpg_akses` peran `HRD` (atau superuser PocketBase) |
 | Input | sheet Akses | `kpg_akses` peran `INPUT`: kapasitas, nama alias, catat/batal reschedule |
 | Lihat | sheet Akses | `kpg_akses` peran `LIHAT`: dashboard saja |
 
-Akses modul ini sengaja **tidak** memakai kolom `users.role`: daftar aksesnya terpisah dan
-hanya bisa diubah lewat server. (Celah lama "akun bisa mengubah perannya sendiri" sudah
-ditutup di branch yang sama, lihat bagian Keamanan.)
+### Portal pengajar (`/pengajar`)
+
+Staf punya akun sendiri (`kpg_staf`), terpisah dari akun web siswa dan admin. Akun `users`
+apa pun perannya ditolak di `/api/pcv/kpg/*`, dan sesinya disimpan di kunci browser sendiri.
+
+- **Yang bisa masuk:** email tentor aktif di Staff Database, atau email di daftar akses
+  (`kpg_akses`). Tidak ada pendaftaran sendiri.
+- **Pertama kali / lupa sandi:** isi email → kode 6 angka (10 menit, sekali pakai) → buat
+  kata sandi. Email yang tidak terdaftar mendapat jawaban yang sama, tanpa email.
+- **Hak mengikuti email dan diperiksa di setiap permintaan.** Tentor dinonaktifkan, email
+  diganti, atau akses dicabut: berlaku seketika.
+- Email login tidak bisa diganti sendiri. Email yang dipakai dua tentor aktif tidak diberi
+  hak tentor sampai Staff Database dibetulkan.
 
 ### Fitur
 
-| Fitur lama | Halaman / rute baru |
+| Fitur | Halaman / rute |
 |---|---|
-| Absen sesi & klaim tugas siswa, upload bukti, edit, riwayat | `/absensi` |
-| Evaluasi siswa (bintang + pertanyaan bebas) | `/evaluasi` |
-| Panel HRD: ACC / revisi / tolak / hapus, ACC banyak, rekap, evaluasi "Perlu cek" | `/hrd` |
-| Sheet Pelanggaran & Penghargaan (diisi HRD) | tab di `/hrd` |
-| Dashboard: daftar tentor, jadwal, kapasitas, alias nama, reschedule | `/dashboard-tentor` |
+| Masuk, kode email, kata sandi | `/pengajar/masuk`, `/pengajar/akun` |
+| **Dashboard kinerja** (baru) | `/pengajar` |
+| Absen sesi & klaim tugas siswa, upload bukti, edit, riwayat | `/pengajar/absensi` |
+| Evaluasi siswa (bintang + pertanyaan bebas) | `/evaluasi` (publik, tanpa login) |
+| Panel HRD: ACC / revisi / tolak / hapus, ACC banyak, rekap, evaluasi "Perlu cek" | `/pengajar/hrd` |
+| Sheet Pelanggaran & Penghargaan (diisi HRD) | tab di `/pengajar/hrd` |
+| Daftar tentor, jadwal, kapasitas, alias nama, reschedule | `/pengajar/jadwal` |
+
+Alamat lama `/absensi`, `/pengajar/hrd`, dan `/dashboard-tentor` diarahkan ke portal.
+
+Dashboard kinerja hanya menampilkan data tentor yang sedang masuk: sesi, jam, honor, dan
+rating (periode berjalan, selama ini, 12 bulan terakhir), target semester, jenis kelas, dan
+jadwal mendatang. Angka sesi/jam/honor hanya dari absen yang sudah di-ACC.
 
 ### Aturan gaji
 
@@ -59,7 +77,7 @@ baru berdampingan.
 
 Perubahan perilaku yang perlu diketahui HRD:
 
-- Mengoreksi data dilakukan di `/hrd`, bukan di sheet. Tab laporan ditulis ulang tiap
+- Mengoreksi data dilakukan di `/pengajar/hrd`, bukan di sheet. Tab laporan ditulis ulang tiap
   sinkron, jadi ketikan manual di sana akan hilang.
 - Ganti email tentor dilakukan di Staff Database. Server tidak pernah menulis ke sana.
 
@@ -76,6 +94,11 @@ Perubahan perilaku yang perlu diketahui HRD:
 | `Kapasitas`, `Alias Nama`, `Akses` | `kpg_kapasitas`, `kpg_alias`, `kpg_akses` (akses tetap disetujui ulang) |
 
 ## Keamanan
+
+**Sandi aplikasi Gmail pernah tertulis di repo publik** (migrasi `1784790000_signup_system.js`).
+Sudah dibuang dari kode, tetapi masih ada di riwayat git. Cabut sandi itu di akun Google, buat
+yang baru, isi `PCV_SMTP_PASSWORD` di `pocketbase.env`, dan ganti juga di `/_/` → Settings →
+Mail settings (server yang sudah berjalan memakai nilai tersimpan itu).
 
 Saat memetakan, ditemukan celah lama di web PCV: akun biasa bisa mengubah `role` miliknya
 sendiri menjadi `super_admin`, dan pendaftar bisa mengaktifkan dirinya sendiri. Perbaikannya
@@ -102,10 +125,11 @@ Tidak ada variabel lingkungan baru. Yang dipakai ulang:
 | Pengaturan | Di mana | Dipakai untuk |
 |---|---|---|
 | `APP_URL` | `pocketbase.env` | tautan bukti di tab laporan |
-| SMTP (`PCV_SMTP_PASSWORD`) | `pocketbase.env` | email reschedule & poin ke tentor / HRD |
+| SMTP (`PCV_SMTP_PASSWORD`) | `pocketbase.env` | **kode masuk portal**, email reschedule & poin |
+| `PCV_NOREPLY_EMAIL` (opsional) | `pocketbase.env` | alamat pengirim kode; kosong = alamat pengirim web |
 | `googleClientId`, `googleClientSecret`, `googleRefreshToken` | Peminjaman → Pengaturan → Google Workspace | semua akses Google modul ini |
 
-Di `/hrd` → **Setelan & impor** (boleh tempel URL utuh atau ID-nya saja):
+Di `/pengajar/hrd` → **Setelan & impor** (boleh tempel URL utuh atau ID-nya saja):
 
 | Nama | Isi | Bawaan |
 |---|---|---|
@@ -175,21 +199,22 @@ Akun Google pemilik token perlu akses ini:
 1. Cadangkan dulu: `deploy/backup-pocketbase.sh`.
 2. Gabungkan branch ini ke branch yang dipakai server, lalu jalankan `deploy/update.sh`.
    Modul masih **mati** setelah deploy.
-3. Buat HRD pertama di dashboard PocketBase (`/_/`): salin `id` akun dari `users`, lalu buat
-   record di `kpg_akses` dengan `user` = id itu dan `peran` = `HRD`. HRD berikutnya cukup
-   ditambah dari `/hrd` → **Tentor & akses**.
+3. Buat HRD pertama di dashboard PocketBase (`/_/`): buat record di `kpg_akses` dengan
+   `email` = emailnya dan `peran` = `HRD`. HRD itu lalu masuk di `/pengajar` → **Pertama kali
+   masuk**. HRD berikutnya cukup ditambah dari `/pengajar/hrd` → **Tentor & akses**.
+   Kalau server sudah punya data `kpg_akses` lama, migrasi mengubahnya ke email sendiri.
 4. Ganti refresh token Google (bagian 3).
-5. Di `/hrd` → **Setelan & impor**: isi ID spreadsheet, **Tarik Staff Database**, periksa dan
+5. Di `/pengajar/hrd` → **Setelan & impor**: isi ID spreadsheet, **Tarik Staff Database**, periksa dan
    terapkan tarif & periode.
 6. Hentikan sistem lama: tutup web app Apps Script dan hapus trigger-nya, supaya tidak ada
    data baru yang masuk ke sana.
 7. Impor data lama (bagian 5).
-8. Di **Tentor & akses**, tautkan tiap tentor ke akun PCV miliknya.
-9. Centang **Aktif**.
+8. Di **Tentor & akses**, pastikan tiap tentor punya email yang benar dan tidak ganda.
+9. Centang **Aktif**, lalu bagikan alamat `/pengajar` ke tentor.
 
 ## 5. Mengimpor data lama
 
-Di `/hrd` → **Setelan & impor** → **Impor data lama**:
+Di `/pengajar/hrd` → **Setelan & impor** → **Impor data lama**:
 
 1. Isi spreadsheet Absensi & Gaji lama dan Dashboard Tentor lama.
 2. Jawaban Google Form lama (opsional): isi ID-nya **dan** tanggal "sejak", supaya data yang
@@ -228,6 +253,9 @@ Tes memakai PocketBase sementara dan Google **tiruan**. Yang tercakup antara lai
 peran, persetujuan reschedule dua kali, kirim ulang laporan setelah Google API gagal, dan impor
 diulang. Halaman web diuji jalan sekali di Chromium untuk alur HRD, tentor, siswa, dan
 reschedule.
+
+Portal diuji dengan server email tiruan: kode, kata sandi, email tak terdaftar, dan pencabutan
+hak (`test/kepegawaian-portal.test.mjs`).
 
 **Belum diuji:** Google asli (scope, format sheet asli, kalender asli), pengiriman email asli,
 foto HEIC dari iPhone, dan data lama yang sebenarnya.

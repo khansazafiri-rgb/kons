@@ -121,7 +121,7 @@ function Sinkron({ boot, onSelesai }) {
         {hasil?.galat && <Pesan jenis="galat">{hasil.galat}</Pesan>}
         {h && hasil.nama === 'staff' && (
           <Pesan jenis="ok">
-            {`${h.dibaca} tentor dibaca, ${h.baru} baru, ${h.berubah} berubah, ${h.tautanDiputus || 0} tautan diputus.`}
+            {`${h.dibaca} tentor dibaca, ${h.baru} baru, ${h.berubah} berubah.`}
             {h.peringatan?.length ? `\n${h.peringatan.join('\n')}` : ''}
           </Pesan>
         )}

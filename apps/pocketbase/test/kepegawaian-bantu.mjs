@@ -1,6 +1,7 @@
 // Alat bantu test modul kepegawaian: PocketBase sementara + Google tiruan.
 import { spawn, execFileSync } from 'node:child_process';
 import http from 'node:http';
+import { createServer as createServerTcp } from 'node:net';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
@@ -75,7 +76,41 @@ export async function googleTiruan() {
   return { dunia, url: 'http://127.0.0.1:' + server.address().port, tutup: () => server.close() };
 }
 
+/** Server SMTP tiruan: email ditampung di memori, tidak ada yang benar-benar terkirim. */
+export async function smtpTiruan() {
+  const surat = [];
+  const server = createServerTcp((c) => {
+    let buf = '', data = null, ke = [];
+    c.setEncoding('utf8');
+    c.on('error', () => {});
+    c.write('220 tiruan\r\n');
+    c.on('data', (potong) => {
+      buf += potong;
+      let i;
+      while ((i = buf.indexOf('\r\n')) >= 0) {
+        const baris = buf.slice(0, i);
+        buf = buf.slice(i + 2);
+        if (data !== null) {
+          if (baris === '.') {
+            // badan email quoted-printable
+            const isi = data.replace(/=\n/g, '').replace(/=([0-9A-F]{2})/g, (_, h) => String.fromCharCode(parseInt(h, 16)));
+            surat.push({ ke, isi });
+            data = null; ke = [];
+            c.write('250 ok\r\n');
+          } else data += baris.replace(/^\./, '') + '\n';
+        } else if (/^DATA/i.test(baris)) { data = ''; c.write('354 lanjut\r\n'); }
+        else if (/^RCPT TO:/i.test(baris)) { ke.push(baris.replace(/^RCPT TO:\s*<([^>]*)>.*$/i, '$1')); c.write('250 ok\r\n'); }
+        else if (/^QUIT/i.test(baris)) { c.write('221 dah\r\n'); c.end(); }
+        else c.write('250 ok\r\n');
+      }
+    });
+  });
+  await new Promise((r) => server.listen(0, '127.0.0.1', r));
+  return { surat, port: server.address().port, tutup: () => server.close() };
+}
+
 export async function pocketbaseSementara(port, google, tambahan = []) {
+  const smtp = await smtpTiruan();
   const data = mkdtempSync(join(tmpdir(), 'pcv-kpg-'));
   const argumen = [`--dir=${data}`, `--migrationsDir=${join(AKAR, 'pb_migrations')}`, `--hooksDir=${join(AKAR, 'pb_hooks')}`];
   const bin = join(AKAR, 'pocketbase');
@@ -108,6 +143,21 @@ export async function pocketbaseSementara(port, google, tambahan = []) {
   const su = (await minta('POST', '/api/collections/_superusers/auth-with-password',
     { body: { identity: 'uji@contoh.id', password: 'UjiSandi12345' } })).token;
 
+  await minta('PATCH', '/api/settings', { token: su, body: {
+    smtp: { enabled: true, host: '127.0.0.1', port: smtp.port, username: '', password: '', tls: false, authMethod: '' } } });
+
+  /** Akun portal pengajar (kpg_staf) tanpa lewat alur kode email. */
+  async function staf(email) {
+    const u = await minta('POST', '/api/collections/kpg_staf/records', { token: su, body: {
+      email, password: 'Sandi12345', passwordConfirm: 'Sandi12345', verified: true } });
+    // Server menolak membuat token untuk email yang belum terdaftar, sedangkan test
+    // membuat akun sebelum data tentornya ada: daftarkan sebentar saja.
+    const sementara = await minta('POST', '/api/collections/kpg_akses/records', { token: su, body: { email, peran: 'LIHAT' }, status: null });
+    const t = await minta('POST', `/api/collections/kpg_staf/impersonate/${u.id}`, { token: su, body: {} });
+    if (sementara.status === 200) await minta('DELETE', '/api/collections/kpg_akses/records/' + sementara.data.id, { token: su, status: 204 });
+    return { id: u.id, email, token: t.token };
+  }
+
   let n = 0;
   async function akun(email, tambahan = {}) {
     n += 1;
@@ -127,8 +177,8 @@ export async function pocketbaseSementara(port, google, tambahan = []) {
   }
 
   return {
-    minta, su, akun, sambungkanGoogle, dasar, log: () => log,
-    tutup: () => { server.kill(); rmSync(data, { recursive: true, force: true }); },
+    minta, su, akun, staf, surat: smtp.surat, sambungkanGoogle, dasar, log: () => log,
+    tutup: () => { server.kill(); smtp.tutup(); rmSync(data, { recursive: true, force: true }); },
   };
 }
 

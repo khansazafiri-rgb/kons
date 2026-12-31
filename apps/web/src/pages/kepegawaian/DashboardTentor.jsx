@@ -325,7 +325,7 @@ export default function DashboardTentor() {
   const tabs = useMemo(() => [['tentor', 'Tentor'], ['reschedule', 'Reschedule'], ['cek', 'Cek nama']], []);
 
   return (
-    <Bingkai judul="Dashboard Tentor" tab={d && tabs} aktif={tab} onTab={setTab} lebar="max-w-5xl"
+    <Bingkai judul="Jadwal Tentor" tab={d && tabs} aktif={tab} onTab={setTab} lebar="max-w-5xl"
       keterangan={d && `${d.aku.nama} · ${d.aku.peran}`}>
       <Status memuat={memuat} galat={galat} data={d} onUlang={muat} />
       {d && (

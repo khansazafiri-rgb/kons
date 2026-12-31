@@ -69,10 +69,9 @@ migrate(
     }
 
     // SMTP Gmail untuk email notifikasi pendaftaran. Sandi aplikasi diambil
-    // dari env PCV_SMTP_PASSWORD dulu (lebih aman); fallback ke sandi aplikasi
-    // yang diberikan admin supaya langsung jalan setelah update.
+    // dari env PCV_SMTP_PASSWORD. Jangan pernah tulis sandinya di sini.
     const settings = app.settings();
-    const smtpPass = $os.getenv("PCV_SMTP_PASSWORD") || "sutq wfxy emul wakm";
+    const smtpPass = $os.getenv("PCV_SMTP_PASSWORD");
     settings.smtp.enabled = true;
     settings.smtp.host = "smtp.gmail.com";
     settings.smtp.port = 587;
