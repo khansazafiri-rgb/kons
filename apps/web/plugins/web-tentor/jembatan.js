@@ -10,8 +10,17 @@
   const HABIS = 'SESI_HABIS';
   const BOOT = window.PCV_BOOT = {};
 
+  // ---------------------------------------------------------------- portal
+  // Absensi, HRD, dan dashboard hanya hidup di dalam portal /pengajar: portal yang
+  // memegang login, menu, dan pesan galat. Dibuka langsung (tautan lama), alihkan.
+  let PORTAL = null;
+  try { PORTAL = window.parent !== window ? window.parent.PCV_PORTAL || null : null; } catch (e) { PORTAL = null; }
+  const ALAMAT = { absensi: '/pengajar/absensi', hrd: '/pengajar/hrd', dashboard: '/pengajar/jadwal/tentor' }[HAL];
+  if (ALAMAT && !PORTAL) { location.replace(ALAMAT + location.search); return; }
+  if (PORTAL) document.documentElement.classList.add('di-portal');
+
   // ---------------------------------------------------------------- sesi
-  let sesi = null, otpId = '';
+  let sesi = null;
   try { sesi = JSON.parse(localStorage.getItem(KUNCI)); } catch (e) { sesi = null; }
   if (!sesi || !sesi.token) sesi = null;
   function simpanSesi(r) {
@@ -38,10 +47,15 @@
   }
   const kpg = async (path, opsi) => {
     try { return await minta(AKAR + path, opsi); } catch (e) {
-      if (e.status === 401) { simpanSesi(null); throw Galat(HABIS, 401); }
+      if (e.status === 401) throw sesiHabis();
       throw e;
     }
   };
+  function sesiHabis() {
+    simpanSesi(null);
+    if (PORTAL) PORTAL.sesiHabis();
+    return Galat(HABIS, 401);
+  }
   const kirim = (path, body) => kpg(path, { method: 'POST', body: body || {} });
   const q = encodeURIComponent;
   /** Penolakan dari server -> {ok:false, pesan}, seperti dulu. */
@@ -67,33 +81,12 @@
   function alasanTolak(s) {
     if (!s.aktif && !s.hrd) return 'Web ini belum dibuka. Hubungi HRD.';
     if (HAL === 'absensi') return s.tentor ? 'Absensi belum dibuka. HRD perlu menyalakannya dulu di Setelan.'
-      : 'Email ini bukan email tentor.' + (s.hrd ? ' Untuk ACC absen dan rekap gaji, buka Panel HRD.' : ' Hubungi HRD.');
+      : 'Email ini bukan email tentor. Hubungi HRD.';
     return HAL === 'hrd' ? 'Email ini tidak punya akses HRD.' : 'Email ini belum punya akses dashboard.';
   }
 
-  // ---------------------------------------------------------------- login
-  async function kirimKode(email) {
-    email = String(email || '').trim().toLowerCase();
-    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return { ok: false, pesan: 'Format email belum benar.' };
-    return jawab(minta(STAF + '/request-otp', { body: { email } }).then((r) => {
-      otpId = r.otpId;
-      return { pesan: 'Kalau ' + email + ' terdaftar, kode 6 digit sudah dikirim ke sana. Cek juga folder Spam. Berlaku 10 menit.' };
-    }));
-  }
-  async function masuk(email, kode) {
-    let r;
-    try { r = await minta(STAF + '/auth-with-otp', { body: { otpId, password: String(kode).replace(/\D/g, '') } }); } catch (e) {
-      if (e.status === 400 || e.status === 404) return { ok: false, pesan: 'Kode salah atau sudah kedaluwarsa.' };
-      if (e.status) return { ok: false, pesan: e.message };
-      throw e;
-    }
-    simpanSesi(r);
-    const s = await kpg('/saya');
-    if (!bolehBuka(s)) { if (!s.hrd) simpanSesi(null); return { ok: false, pesan: alasanTolak(s) }; }
-    // Token asli disimpan jembatan; halaman cukup memegang penanda.
-    return HAL === 'absensi' ? { ok: true, token: 'staf', profil: (await profil()).profil } : { ok: true, token: 'staf', email: s.email };
-  }
-  const keluar = async () => { simpanSesi(null); return { ok: true }; };
+  // ---------------------------------------------------------------- keluar
+  const keluar = async () => { simpanSesi(null); if (PORTAL) PORTAL.sesiHabis(); return { ok: true }; };
 
   // ---------------------------------------------------------------- tentor
   const linkEvaluasi = (kode) => (kode ? location.origin + '/tentor/evaluasi.html?s=' + q(kode) : '');
@@ -102,7 +95,7 @@
   const urlBukti = (id, nama) => AKAR + '/bukti/' + q(id) + '/' + q(nama);
   const ambilBlob = async (url) => {
     try { return await minta(url, { blob: true }); } catch (e) {
-      if (e.status === 401) { simpanSesi(null); throw Galat(HABIS, 401); }
+      if (e.status === 401) throw sesiHabis();
       throw e;
     }
   };
@@ -139,7 +132,7 @@
   const denganKunci = (d) => Object.assign({}, d, { tentor: keKunci(d.tentor) });
 
   const API = {
-    apiKirimKode: kirimKode, apiAdminKirimKode: kirimKode, apiMasuk: masuk, apiAdminMasuk: masuk, apiKeluar: keluar, apiAdminKeluar: keluar,
+    apiKeluar: keluar, apiAdminKeluar: keluar,
 
     apiProfil: profil,
     apiKirimAbsen: (t, d) => jawab(kpg('/tentor/absen', { method: 'POST', form: formAbsen(d) })
@@ -186,13 +179,17 @@
     apiAdminValidEvaluasi: (t, id, valid) => jawab(kirim('/hrd/evaluasi/' + q(id), { valid })),
 
     apiData: async () => {
-      const d = await kpg('/dash').catch((e) => { throw e.status === 403 ? Galat(HABIS, 403) : e; });
+      const d = await kpg('/dash').catch((e) => {
+        if (e.status !== 403) throw e;
+        if (PORTAL) PORTAL.ditolak(e.message);
+        throw Galat(HABIS, 403);
+      });
       Object.assign(BOOT, d.boot);
       kunciTentor = {};
       d.tentor.forEach((x) => { kunciTentor[x.nama] = x.kunci; });
       d.aku.email = (sesi && sesi.record && sesi.record.email) || d.aku.nama;
       d.sinkron = Object.assign({}, d.sinkron, { waktu: Date.parse((d.sinkron || {}).waktu) || 0 });
-      if (d.aku.peran === 'HRD') d.urlSheet = '/pengajar/hrd';
+      if (d.aku.peran === 'HRD') d.urlSheet = '/pengajar/hrd/akses';
       return JSON.stringify(d);
     },
     apiKapasitas: (t, nama, nilai, catatan) => jawab(kirim('/dash/kapasitas', { tentor: keKunci(nama), nilai, catatan })),
@@ -214,20 +211,57 @@
   }
   window.google = { script: { run: jalur(() => {}, () => {}) } };
 
-  // ---------------------------------------------------------------- mulai
-  /** Yang sudah masuk di satu halaman tidak perlu minta kode lagi di halaman lain. */
-  async function siapkanSesi() {
-    let boleh = false;
-    if (sesi) {
-      try {
-        simpanSesi(await minta(STAF + '/auth-refresh', { method: 'POST' }));
-        boleh = bolehBuka(await minta(AKAR + '/saya'));
-      } catch (e) {
-        if (!e.status || e.status >= 500 || e.status === 429) throw e; // gangguan, bukan ditolak
-        simpanSesi(null);
+  // ---------------------------------------------------------------- menu portal
+  /**
+   * Menu bawah halaman disembunyikan; portal yang menampilkannya sebagai tab.
+   * Pindah tab = menekan tombol aslinya, dan perpindahan dari dalam halaman
+   * (mis. "Isi absen sekarang") dilaporkan balik supaya tabnya ikut.
+   */
+  function sambungkanMenu() {
+    const nav = document.getElementById('nav');
+    const aktif = () => { const b = nav.querySelector('button.on'); return b ? b.dataset.go : null; };
+    let siap = false;
+    window.PCV_BUKA = (tampilan, paksa) => {
+      const b = nav.querySelector('button[data-go="' + tampilan + '"]');
+      if (b && (paksa || aktif() !== tampilan)) b.click();
+    };
+    function lapor() {
+      if (nav.classList.contains('hidden')) return;
+      if (!siap) {
+        siap = true;
+        const diminta = PORTAL.siap(HAL);
+        if (diminta && diminta !== aktif()) { window.PCV_BUKA(diminta); return; }
       }
+      const titik = {};
+      nav.querySelectorAll('button[data-go]').forEach((b) => {
+        const t = b.querySelector('.dot:not(.hidden)');
+        if (t) titik[b.dataset.go] = t.textContent.trim() || '•';
+      });
+      PORTAL.tampilan(HAL, aktif(), titik);
     }
-    try { if (boleh) localStorage.setItem(LS_HAL, 'staf'); else localStorage.removeItem(LS_HAL); } catch (e) { /* mode privat */ }
+    new MutationObserver(lapor).observe(nav, { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ['class'] });
+    lapor();
+    // Tautan ke portal dari dalam halaman pindah di kerangkanya, bukan di bingkai.
+    document.addEventListener('click', (e) => {
+      const a = e.target.closest('a[href^="/pengajar"]');
+      if (a) { e.preventDefault(); PORTAL.pergi(a.getAttribute('href')); }
+    });
+  }
+
+  // ---------------------------------------------------------------- mulai
+  /** Sesinya milik portal: di sini hanya diperiksa dan disegarkan. */
+  async function siapkanSesi() {
+    if (!sesi) throw sesiHabis();
+    try {
+      simpanSesi(await minta(STAF + '/auth-refresh', { method: 'POST' }));
+    } catch (e) {
+      if (!e.status || e.status >= 500 || e.status === 429) throw e; // gangguan, bukan ditolak
+      throw sesiHabis();
+    }
+    const s = await kpg('/saya');
+    if (!bolehBuka(s)) { PORTAL.ditolak(alasanTolak(s)); return false; }
+    try { localStorage.setItem(LS_HAL, 'staf'); } catch (e) { /* mode privat */ }
+    return true;
   }
 
   async function mulai() {
@@ -235,12 +269,22 @@
     const isi = HAL === 'evaluasi' ? await minta(AKAR + '/evaluasi?' + new URLSearchParams({ s: cari.get('s') || '', t: cari.get('t') || '' }))
       : HAL === 'dashboard' ? {} : await minta(AKAR + '/halaman');
     Object.assign(BOOT, isi);
-    if (LS_HAL) await siapkanSesi();
+    if (LS_HAL && !(await siapkanSesi())) return;
+    // Halaman kembali ke layar login (tersembunyi) kalau data awalnya gagal dimuat.
+    const vLogin = PORTAL && document.getElementById('vLogin');
+    if (vLogin) {
+      new MutationObserver(() => {
+        if (!vLogin.classList.contains('hidden') && sesi) PORTAL.galat('Data belum bisa dimuat. Cek internet lalu coba lagi.');
+      }).observe(vLogin, { attributes: true, attributeFilter: ['class'] });
+    }
     const s = document.createElement('script');
     s.textContent = document.getElementById('kodeHalaman').textContent;
     document.body.appendChild(s);
+    if (PORTAL) { sambungkanMenu(); PORTAL.mulai(); }
   }
   mulai().catch((e) => {
+    if (e.message === HABIS) return;
+    if (PORTAL) { PORTAL.galat(e.message); return; }
     const k = document.createElement('div');
     k.className = 'wrap';
     k.innerHTML = '<div class="glass" style="margin-top:28vh;text-align:center"><p></p><button class="btn btn-primary" type="button">Coba lagi</button></div>';

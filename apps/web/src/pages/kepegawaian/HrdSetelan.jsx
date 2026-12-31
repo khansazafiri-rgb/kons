@@ -1,7 +1,7 @@
 // Panel HRD: sambungan Google, sinkron, aturan, tampilan, dan impor data lama.
 import React, { useState } from 'react';
 import { kirim, pesanGalat, rupiah, useData, waktu } from '@/lib/kepegawaian';
-import { Isian, Kartu, KELAS_ISIAN, Lencana, Pesan, Status, Tombol } from './ui';
+import { Isian, Kartu, Lencana, Pesan, Status, Tombol } from './ui';
 
 const SHEET = [['staffSheetId', 'Spreadsheet Staff Database (URL / ID)'], ['staffTab', 'Tab Staff Database'],
   ['configSheetId', 'Spreadsheet konfigurasi tarif & periode (URL / ID)'], ['tabPengaturan', 'Tab Pengaturan & periode'],
@@ -46,7 +46,7 @@ function Bagian({ judul, daftar, awal, onSimpan, kolom = 'sm:grid-cols-2' }) {
         <div className={`grid gap-3 ${kolom}`}>
           {daftar.map(([k, label]) => (
             <Isian key={k} label={label}>
-              <input className={KELAS_ISIAN} value={ubah[k] ?? awal[k] ?? ''} onChange={(e) => setUbah((x) => ({ ...x, [k]: e.target.value }))} />
+              <input value={ubah[k] ?? awal[k] ?? ''} onChange={(e) => setUbah((x) => ({ ...x, [k]: e.target.value }))} />
             </Isian>
           ))}
         </div>
@@ -71,12 +71,12 @@ function Periode({ awal, onSimpan }) {
   };
   return (
     <Kartu judul="Periode gaji">
-      <p className="mb-2 text-xs text-stone-500">Kalau periode dikelola di spreadsheet konfigurasi, ubah di sana lalu tarik lewat tombol di atas.</p>
+      <p className="mb-2 text-xs muted">Kalau periode dikelola di spreadsheet konfigurasi, ubah di sana lalu tarik lewat tombol di atas.</p>
       <div className="space-y-2">
         {rows.map((r, i) => (
           <div key={i} className="grid grid-cols-2 gap-2 sm:grid-cols-[2fr_1fr_1fr_1fr_auto]">
             {['Nama periode', 'Semester', 'Mulai', 'Selesai'].map((label, j) => (
-              <input key={label} aria-label={label} placeholder={label} type={j > 1 ? 'date' : 'text'} className={KELAS_ISIAN}
+              <input key={label} aria-label={label} placeholder={label} type={j > 1 ? 'date' : 'text'}
                 value={r[j]} onChange={(e) => ubah(i, j, e.target.value)} />
             ))}
             <Tombol kecil gaya="bahaya" onClick={() => setRows((x) => x.filter((_, n) => n !== i))}>Hapus</Tombol>
@@ -116,7 +116,7 @@ function Sinkron({ boot, onSelesai }) {
         <Tombol kecil disabled={!!sibuk} onClick={() => aksi('laporan')}>Kirim laporan tertunda</Tombol>
         <Tombol kecil gaya="garis" disabled={!!sibuk} onClick={() => aksi('laporan', { semua: true })}>Kirim ulang semua laporan</Tombol>
       </div>
-      {sibuk && <p className="mt-3 animate-pulse text-sm text-stone-400">Menghubungi Google…</p>}
+      {sibuk && <p className="mt-3 text-sm muted">Menghubungi Google…</p>}
       <div className="mt-3 space-y-2">
         {hasil?.galat && <Pesan jenis="galat">{hasil.galat}</Pesan>}
         {h && hasil.nama === 'staff' && (
@@ -142,15 +142,15 @@ function Sinkron({ boot, onSelesai }) {
           <Pesan jenis={h.ok === false ? 'galat' : 'ok'}>{h.ok === false ? (h.pesan || 'Belum terkirim. Akan dicoba lagi otomatis.') : 'Pengiriman laporan selesai.'}</Pesan>
         )}
       </div>
-      <ul className="mt-3 space-y-1 text-xs text-stone-600">
+      <ul className="mt-3 space-y-1 text-xs muted">
         {boot.antrean.map((a) => (
           <li key={a.tab}>
-            {a.tab}: <Lencana warna={a.tertunda ? 'bg-gold-100 text-gold-600' : 'bg-green-100 text-green-800'}>{a.tertunda ? 'menunggu kirim' : 'terkirim'}</Lencana>
-            {a.galat && <span className="ml-1 text-red-700">{a.galat}</span>}
+            {a.tab}: <Lencana jenis={a.tertunda ? 'rev' : 'ok'}>{a.tertunda ? 'menunggu kirim' : 'terkirim'}</Lencana>
+            {a.galat && <span className="ml-1 text-[var(--bahaya)]">{a.galat}</span>}
           </li>
         ))}
         {Object.entries(boot.statusSinkron).map(([k, v]) => (
-          <li key={k} className="text-stone-400">Terakhir {k}: {waktu(Date.parse(v.waktu))}{v.ok === false ? ' (ada kendala)' : ''}</li>
+          <li key={k} className="muted">Terakhir {k}: {waktu(Date.parse(v.waktu))}{v.ok === false ? ' (ada kendala)' : ''}</li>
         ))}
       </ul>
     </Kartu>
@@ -193,22 +193,22 @@ function Impor({ boot, onSelesai }) {
   };
   return (
     <Kartu judul="Impor data lama">
-      <p className="mb-3 text-xs text-stone-500">
+      <p className="mb-3 text-xs muted">
         Simulasi dulu: tidak ada yang disimpan. Periksa jumlah, peringatan, dan selisih rekap, baru terapkan. Impor ulang tidak membuat data ganda.
       </p>
       <div className="grid gap-3 sm:grid-cols-2">
         {LAMA.map(([k, label]) => (
-          <Isian key={k} label={label}><input className={KELAS_ISIAN} value={f[k]} onChange={set(k)} placeholder="URL atau ID" /></Isian>
+          <Isian key={k} label={label}><input value={f[k]} onChange={set(k)} placeholder="URL atau ID" /></Isian>
         ))}
         <Isian label="Ambil data form lama sejak" ket="Wajib kalau mengisi spreadsheet form">
-          <input type="date" className={KELAS_ISIAN} value={f.dari} onChange={set('dari')} />
+          <input type="date" value={f.dari} onChange={set('dari')} />
         </Isian>
         <Isian label="Periode untuk laporan selisih">
-          <input className={KELAS_ISIAN} list="kpg-periode" value={f.periode} onChange={set('periode')} />
+          <input list="kpg-periode" value={f.periode} onChange={set('periode')} />
           <datalist id="kpg-periode">{boot.periode.map((p) => <option key={p.nama} value={p.nama} />)}</datalist>
         </Isian>
       </div>
-      <label className="mt-3 flex items-center gap-2 text-sm text-stone-600">
+      <label className="mt-3 flex items-center gap-2 text-sm muted">
         <input type="checkbox" checked={f.konfigurasi} onChange={(e) => setF((x) => ({ ...x, konfigurasi: e.target.checked }))} />
         Ikut impor tarif, periode, dan pengaturan dari spreadsheet lama
       </label>
@@ -220,7 +220,7 @@ function Impor({ boot, onSelesai }) {
       </div>
       {hasil?.galat && <div className="mt-3"><Pesan jenis="galat">{hasil.galat}</Pesan></div>}
       {r && (
-        <div className="mt-4 space-y-3 text-sm text-stone-700">
+        <div className="mt-4 space-y-3 text-sm ">
           <Pesan jenis={r.diterapkan ? 'ok' : 'info'}>{r.diterapkan ? 'Impor diterapkan.' : 'Hasil simulasi. Belum ada yang disimpan.'}</Pesan>
           <ul className="text-xs">
             {Object.entries(r.jumlah).map(([jenis, n]) => <li key={jenis}><b>{jenis}</b>: {n.baru} baru, {n.sudahAda} sudah ada, {n.dilewati} dilewati</li>)}
@@ -236,8 +236,8 @@ function Impor({ boot, onSelesai }) {
               {!r.selisih.adaPembanding && <p className="text-xs">Rekap lama untuk periode ini tidak ditemukan, jadi tidak ada pembanding.</p>}
               <div className="overflow-x-auto">
                 <table className="w-full text-left text-xs">
-                  <thead className="text-stone-400"><tr><th>Tentor</th><th className="text-right">Lama</th><th className="text-right">Baru</th><th className="pl-3">Beda</th></tr></thead>
-                  <tbody className="divide-y divide-alba-200">
+                  <thead className="muted"><tr><th>Tentor</th><th className="text-right">Lama</th><th className="text-right">Baru</th><th className="pl-3">Beda</th></tr></thead>
+                  <tbody className="divide-y divide-[var(--line)]">
                     {r.selisih.baris.map((b) => (
                       <tr key={b.nama}>
                         <td className="py-1.5">{b.nama}</td>
@@ -283,11 +283,11 @@ export default function HrdSetelan({ boot, onUbah }) {
     <>
       <Pesan jenis="galat">{galat || d.galat}</Pesan>
       <Kartu judul="Modul Kepegawaian">
-        <label className="flex items-center gap-2 text-sm font-semibold text-stone-700">
+        <label className="flex items-center gap-2 text-sm font-semibold ">
           <input type="checkbox" checked={s.aktif} onChange={(e) => saklar({ aktif: e.target.checked })} />
           Aktif (tentor bisa absen, siswa bisa mengisi evaluasi, sinkron otomatis berjalan)
         </label>
-        <div className="mt-2 flex flex-wrap gap-4 text-sm text-stone-600">
+        <div className="mt-2 flex flex-wrap gap-4 text-sm muted">
           {[['tentor', 'Email ke tentor'], ['hrd', 'Email ke HRD']].map(([k, label]) => (
             <label key={k} className="flex items-center gap-2">
               <input type="checkbox" checked={s.email[k]} onChange={(e) => saklar({ email: { ...s.email, [k]: e.target.checked } })} /> {label}

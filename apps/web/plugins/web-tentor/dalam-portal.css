@@ -1,0 +1,14 @@
+/* Hanya berlaku saat halaman tampil di dalam portal (<html class="di-portal">):
+   logo, menu bawah, tema, dan login milik portal, bukan milik halaman. */
+html.di-portal, html.di-portal body, html.di-portal[data-theme="light"] body { background: transparent; }
+html.di-portal .sky,
+html.di-portal #nav,
+html.di-portal .theme-btn,
+html.di-portal .topbar .logo-dot,
+html.di-portal .topbar .avatar,
+html.di-portal #vLogin,
+html.di-portal #akBox #btnKeluar { display: none !important; }
+html.di-portal .wrap { padding-top: 6px; }
+html.di-portal .topbar { margin-bottom: 14px; }
+/* Lapisan penuh (detail, foto) tidak boleh tertutup menu portal. */
+html.di-portal .detail.on, html.di-portal .detail.buka { padding-bottom: 110px; }
