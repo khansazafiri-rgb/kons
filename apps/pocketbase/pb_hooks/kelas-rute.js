@@ -184,4 +184,4 @@ function simpanSetelan(e) {
   return e.json(200, K.setelanKelas(I.setelan(app)));
 }
 
-module.exports = { data, simpan, batal, kirimUlang, kelompok, baru, ingat, ambilSetelan, simpanSetelan };
+module.exports = { bentrok, data, simpan, batal, kirimUlang, kelompok, baru, ingat, ambilSetelan, simpanSetelan };

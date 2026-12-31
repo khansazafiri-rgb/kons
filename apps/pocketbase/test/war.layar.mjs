@@ -136,6 +136,90 @@ try {
   await rapi(t, 'terang-pilih');
   ok('hasil terlihat tentor; 6 menu muat di ponsel; tidak melebar; mode terang');
 
+  // ------------------------------------------------------- jadwal kelompok
+  await minta('POST', K + '/kelas/setelan', { token: su, body: { zoom: '', kalender: { online: 'kal@group.calendar.google.com', w1: 'kal@group.calendar.google.com', w2: '', siswa: '' } } });
+  const acara = () => Object.values(google.dunia.events).flat().filter((e) => e.extendedProperties?.private?.pcvSesi);
+  await m.getByRole('tab', { name: 'Jadwal kelompok' }).click();
+  await m.getByText('Belum ada kelompok.').waitFor();
+  const kelompok = async (nama) => {
+    await m.getByRole('button', { name: '+ Kelompok' }).click();
+    await m.getByLabel('Nama kelompok').fill(nama);
+    await m.getByRole('button', { name: 'Simpan kelompok' }).click();
+    await m.getByRole('radio', { name: new RegExp(`^${nama} · Online`) }).and(m.locator('[aria-checked=true]')).waitFor();
+  };
+  await kelompok('Reguler A');
+  await lipatan(m, 'Isi otomatis').click();
+  await m.getByLabel('Mulai tanggal').fill(geser(hariIni, 7));
+  await m.getByRole('button', { name: 'Isi baris yang masih kosong' }).click();
+  assert.notEqual(await m.getByLabel('Tentor Protozoa').inputValue(), '', 'tentor terbagi otomatis');
+  assert.equal(await m.getByLabel('Tentor Helminthes').inputValue(), '', 'tidak ada pemenang online');
+  await m.getByRole('button', { name: 'Simpan draft' }).click();
+  await m.getByText('Tersimpan sebagai draft.').waitFor();
+  assert.ok(await m.getByLabel('Mulai tanggal').isVisible(), 'lipatan tetap terbuka setelah simpan');
+  assert.equal(acara().length, 0);
+  await m.getByRole('button', { name: 'Terbitkan ke Calendar (1)' }).click();
+  await m.getByText('1 sesi diterbitkan. 2 belum lengkap.').waitFor();
+  await m.getByText('Di Calendar', { exact: true }).waitFor();
+  assert.equal(acara().length, 1);
+  await lipatan(m, 'Isi otomatis').click();
+  await rapi(m, 'manager-jadwal');
+  await m.getByLabel('Jam mulai Protozoa').fill('17:30');
+  await m.getByText('Belum disimpan').waitFor();
+  await m.getByRole('button', { name: 'Terbitkan ke Calendar (1)' }).click();
+  await m.getByText('1 sesi diterbitkan.').first().waitFor();
+  await m.getByText('Di Calendar', { exact: true }).waitFor();
+  assert.equal(acara().length, 1, 'diperbarui, bukan digandakan');
+
+  // bentrok: tentor yang sama di jam yang sama pada kelompok lain
+  const tentor = await m.getByLabel('Tentor Protozoa').inputValue(), tanggal = await m.getByLabel('Tanggal Protozoa').inputValue();
+  await kelompok('Reguler B');
+  await m.getByLabel('Tanggal Protozoa').fill(tanggal);
+  await m.getByLabel('Jam mulai Protozoa').fill('17:30');
+  await m.getByLabel('Jam selesai Protozoa').fill('19:00');
+  await m.getByLabel('Tentor Protozoa').selectOption(tentor);
+  await m.getByRole('button', { name: 'Terbitkan ke Calendar (1)' }).click();
+  await m.getByText(/Protozoa bentrok:|bentrok:/).first().waitFor();
+  assert.equal(acara().length, 1);
+  await rapi(m, 'manager-bentrok');
+  await m.getByRole('button', { name: 'Tetap terbitkan yang bentrok' }).click();
+  await m.getByText('1 sesi diterbitkan.').waitFor();
+  assert.equal(acara().length, 2);
+  await m.getByRole('button', { name: 'Batalkan sesi' }).click();
+  await m.getByText('Sesi dibatalkan.').waitFor();
+  assert.equal(acara().length, 1);
+  ok('PJ: buat kelompok, isi otomatis, draft, terbit, ubah, bentrok, batal');
+
+  await b.reload();
+  await b.getByRole('tab', { name: 'Jadwal kelompok' }).click();
+  await b.getByRole('radio', { name: /^Reguler A/ }).waitFor();
+  await rapi(b, 'ponsel-jadwal');
+  await b.getByRole('button', { name: '+ Kelompok' }).click();
+  await b.getByRole('radio', { name: 'Offline', exact: true }).click();
+  await b.getByRole('radio', { name: 'Ruang 1', exact: true }).waitFor();
+  await rapi(b, 'ponsel-kelompok-baru');
+  await b.goto(dasar + '/pengajar/kelas/kelompok');
+  await b.getByText('Reguler A (Ganjil 2027)').waitFor();
+  // sesi hasil war diubah dari menu Kelas: halaman war mengikuti
+  await m.getByRole('radio', { name: /^Reguler A/ }).click();
+  await m.getByLabel('Tanggal Protozoa').fill(hariIni);
+  await m.getByLabel('Jam mulai Protozoa').fill('22:00');
+  await m.getByLabel('Jam selesai Protozoa').fill('23:00');
+  await m.getByRole('button', { name: 'Terbitkan ke Calendar (1)' }).click();
+  await m.getByText('1 sesi diterbitkan.').first().waitFor();
+  await m.goto(dasar + '/pengajar/kelas/hari-ini');
+  await m.getByText('Reguler A, Parasito').waitFor();
+  await rapi(m, 'manager-kelas-hari-ini');
+  await m.getByRole('button', { name: 'Ubah', exact: true }).click();
+  const isian = m.getByRole('dialog', { name: 'Ubah sesi' });
+  await isian.getByLabel('Mulai (WIB)').fill('21:00');
+  await isian.getByRole('button', { name: 'Submit' }).click();
+  await m.getByText(/Tersimpan\./).waitFor();
+  await m.goto(dasar + '/pengajar/war/jadwal');
+  await lipatan(m, 'Parasito').waitFor();
+  assert.equal(await m.getByLabel('Jam mulai Protozoa').inputValue(), '21:00');
+  assert.equal(acara().length, 1);
+  ok('jadwal muat di ponsel; kelompok war muncul di menu Kelas, ubah dari sana terbaca di war');
+
   assert.deepEqual(galat, []);
   console.log('Semua uji layar lolos.');
 } finally {

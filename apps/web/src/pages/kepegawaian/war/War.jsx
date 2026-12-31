@@ -6,8 +6,9 @@ import { Bingkai, Chip, Kartu, Status } from '../ui';
 import Daftar from './Daftar';
 import PilihPemenang from './PilihPemenang';
 import Periode from './Periode';
+import Jadwal from './Jadwal';
 
-const JUDUL = { daftar: ['War', 'tentor'], pilih: ['Pilih', 'tentor'], periode: ['Periode', '& bab'] };
+const JUDUL = { daftar: ['War', 'tentor'], pilih: ['Pilih', 'tentor'], jadwal: ['Jadwal', 'kelompok'], periode: ['Periode', '& bab'] };
 
 export default function War({ tab }) {
   const [id, setId] = useState('');
@@ -25,6 +26,7 @@ export default function War({ tab }) {
       )}
       {data?.war && tab === 'daftar' && <Daftar d={data} muat={d.muat} />}
       {data?.war && tab === 'pilih' && <PilihPemenang key={data.war.id} d={data} muat={d.muat} />}
+      {data?.war && tab === 'jadwal' && <Jadwal key={data.war.id} d={data} />}
       {data && tab === 'periode' && <Periode d={data} muat={d.muat} onPilih={setId} />}
     </Bingkai>
   );

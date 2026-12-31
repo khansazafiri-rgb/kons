@@ -25,6 +25,9 @@ function acara(app, r, st) {
     start: { dateTime: new Date(o.mulai).toISOString(), timeZone: "Asia/Jakarta" },
     end: { dateTime: new Date(o.selesai).toISOString(), timeZone: "Asia/Jakarta" },
     attendees: email ? [{ email }] : [],
+    // tentor hanya melihat jadwalnya sendiri
+    guestsCanSeeOtherGuests: false,
+    guestsCanInviteOthers: false,
     extendedProperties: { private: { pcvSesi: o.kode } },
   };
 }

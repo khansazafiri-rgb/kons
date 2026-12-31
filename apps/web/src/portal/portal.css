@@ -88,6 +88,8 @@ p > .war-ket { display: inline; }
 .war-calon { padding: 8px 13px; font-size: 13px; text-align: left; border-radius: 16px; }
 .chip:disabled { cursor: default; opacity: .55; }
 .chip.on:disabled { opacity: .85; }
+.war-jadwal { border-top: 1px solid var(--line); padding: 12px 0; }
+.war-jadwal input, .war-jadwal select { min-width: 0; padding: 10px 11px; min-height: 44px; font-size: 14px; }
 .war-buang { flex: none; width: 34px; height: 34px; border-radius: 99px; border: 1px solid var(--line); background: var(--glass); color: var(--muted); cursor: pointer; font-size: 18px; line-height: 1; }
 
 @tailwind utilities;

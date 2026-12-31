@@ -65,7 +65,7 @@ Menu mengikuti hak akun; akun dengan dua peran mendapat keduanya dalam sesi yang
 | Jadwal | Jadwal saya `/pengajar/jadwal` | tentor |
 | Jadwal (tim) | Semua tentor `…/jadwal/tentor`, Reschedule `…/reschedule`, Cek nama `…/nama`, Sinkron `…/sinkron` | `MANAGER`, `HRD`, `CEO`, `WEB_DEVELOPER` |
 | War | Daftar `/pengajar/war` | tentor |
-| War (tim) | Pilih tentor `…/war/pilih`, Periode & bab `…/war/periode` | `MANAGER`, `HRD`, `CEO`, `WEB_DEVELOPER` |
+| War (tim) | Pilih tentor `…/war/pilih`, Jadwal kelompok `…/war/jadwal`, Periode & bab `…/war/periode` | `MANAGER`, `HRD`, `CEO`, `WEB_DEVELOPER` |
 | Kelas | Hari ini `/pengajar/kelas`, Semua kelas `…/semua`, Kalender `…/kalender`, Kelompok `…/kelompok`, Cek jarak `…/jarak`, Setelan `…/setelan` | `MANAGER`, `HRD`, `CEO`, `WEB_DEVELOPER`; Setelan tidak untuk `MANAGER` |
 | HRD | Persetujuan `/pengajar/hrd/persetujuan`, Rekap gaji `…/rekap`, Evaluasi `…/evaluasi`, Pelanggaran, Penghargaan, Akses, Setelan `…/setelan` | `HRD`, `CEO`, `WEB_DEVELOPER`; `MANAGER` hanya Persetujuan dan Rekap gaji |
 | Akun (avatar) | `/pengajar/akun` | semua |
@@ -132,8 +132,26 @@ Pembagian bab kelas reguler tiap semester. Servernya di `pb_hooks/war*.js`, hala
    yang tidak mendaftar.
 4. **Umumkan**. Baru setelah ini tentor melihat bab yang ia dapat.
 
-Tentor tidak pernah menerima nama pendaftar lain, hanya jumlahnya. Penjadwalan per kelompok,
-salinan ke Google Sheets, dan notifikasi Telegram belum dibuat.
+Tentor tidak pernah menerima nama pendaftar lain, hanya jumlahnya.
+
+#### Jadwal kelompok
+
+1. Buat kelompok (nama, online/offline, tempat dan ruangan).
+2. Isi tanggal, jam, dan tentor per bab. Pilihan tentornya hanya pemenang bab itu sesuai mode
+   kelompok. Satu bab boleh lebih dari satu pertemuan. **Isi otomatis** mengisi tanggal mingguan
+   sesuai urutan bab dan membagi tentor di antara pemenang yang tidak bentrok.
+3. **Simpan draft** tidak mengirim apa pun. **Terbitkan ke Calendar** membuat sesi menu Kelas
+   (`kpg_sesi`) dan mengundang email tentor. Sesi yang bentrok (tentor, ruangan, atau kelompok)
+   ditahan sampai ditekan "Tetap terbitkan".
+4. Sesudah terbit, sesi itulah yang jadi acuan: perubahan dari menu Kelas atau Google Calendar
+   ikut terlihat di sini. Perubahan dari halaman ini baru berlaku setelah diterbitkan lagi.
+
+Kalender yang dipakai mengikuti **Kelas → Setelan** per tempat; kalau kosong, sesinya tersimpan
+tapi belum masuk Calendar. Tentor hanya diundang ke sesinya sendiri dan tidak bisa melihat tamu
+lain, jadi **jangan bagikan kalender kelas ke akun tentor**. Kelompok war juga muncul di
+Kelas → Kelompok untuk diisi link grup WhatsApp-nya.
+
+Salinan ke Google Sheets dan notifikasi Telegram belum dibuat.
 
 ### Menu Kelas
 
@@ -170,7 +188,7 @@ Tentor melihat kelas berikutnya dan sesi yang belum diabsen di beranda portal.
 | Staff Database (nama, email, rekening) | Google Sheets, **hanya dibaca** |
 | Jadwal privat / semi privat | Google Sheets (`[NAMA] Jadwal ... Privat`), hanya dibaca |
 | Jadwal kelas reguler | Google Calendar, hanya dibaca server |
-| Periode & pilihan war tentor | PocketBase (`kpg_war`, `kpg_war_pilih`) |
+| Periode, pilihan, dan jadwal kelompok war tentor | PocketBase (`kpg_war`, `kpg_war_pilih`, `kpg_war_kelompok`, `kpg_war_jadwal`; sesi terbit di `kpg_sesi`) |
 | Sesi yang dibuat di menu Kelas, link grup WA | PocketBase (`kpg_sesi`, `kpg_kelas`), disalin ke Google Calendar |
 | Tarif, periode, aturan bonus, jenis kelas, pertanyaan | tab di spreadsheet konfigurasi HRD (opsional), divalidasi dulu |
 | Absen, evaluasi, persetujuan, reschedule, pelanggaran, rekap | PocketBase (`kpg_*`) |

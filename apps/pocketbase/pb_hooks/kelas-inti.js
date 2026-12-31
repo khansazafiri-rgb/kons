@@ -206,6 +206,14 @@ function susun(app, st) {
     k.belum = Math.max(0, k.total - k.selesai - k.terjadwal);
     k.tahap = tahap(k, now);
   });
+  // kelompok reguler dari war tentor: supaya link grup WA-nya bisa diisi dan diingatkan
+  const periodeWar = {};
+  I.semua(app, "kpg_war").forEach((r) => { periodeWar[r.id] = r.getString("nama"); });
+  I.semua(app, "kpg_war_kelompok", "", "created").forEach((r) => {
+    const id = "war-" + r.id;
+    reguler.push({ id, asal: "war", nama: r.getString("nama") + " (" + (periodeWar[r.getString("war")] || "war") + ")", jenis: "Reguler",
+      mendatang: portal.filter((s) => s.kelas === id && s.selesai > now).length });
+  });
   kelas.concat(reguler).forEach((k) => {
     const r = lebih[k.id];
     k.grupWa = r ? r.getString("grupWa") : "";

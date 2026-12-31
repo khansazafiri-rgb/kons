@@ -42,6 +42,7 @@ export const TAB = {
   war: [
     { slug: 'daftar', teks: 'Daftar', boleh: (s) => !!s.tentor },
     { slug: 'pilih', teks: 'Pilih tentor', boleh: timJadwal },
+    { slug: 'jadwal', teks: 'Jadwal kelompok', boleh: timJadwal },
     { slug: 'periode', teks: 'Periode & bab', boleh: timJadwal },
   ],
   kelas: [

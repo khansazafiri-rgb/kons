@@ -158,6 +158,7 @@ function simpanPeriode(e) {
       hilang = dibuang.map((x) => judul[x.getString("bab")]).filter((x, i, a) => a.indexOf(x) === i);
       return;
     }
+    require(`${__hooks}/war-jadwal.js`).sesuaikanBab(tx, r.id, lama, matkul);
     dibuang.forEach((x) => tx.delete(x));
     const batas = Number(d.batas) || 0;
     r.set("nama", nama);
@@ -189,6 +190,7 @@ function hapusPeriode(e) {
   const r = cariWar(app, e.request.pathValue("id"));
   if (r.getString("status") !== "draft") salah("Hanya periode yang masih draft yang bisa dihapus.");
   app.runInTransaction((tx) => {
+    require(`${__hooks}/war-jadwal.js`).buangPeriode(tx, r.id);
     I.semua(tx, "kpg_war_pilih", "war = {:w}", "", { w: r.id }).forEach((x) => tx.delete(x));
     tx.delete(r);
   });
@@ -231,4 +233,4 @@ function menang(e) {
   return e.json(200, { ok: true });
 }
 
-module.exports = { data, simpanPeriode, ubahStatus, hapusPeriode, daftar, menang };
+module.exports = { data, simpanPeriode, ubahStatus, hapusPeriode, daftar, menang, cariWar, matkulDari };
