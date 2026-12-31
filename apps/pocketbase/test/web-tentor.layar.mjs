@@ -90,6 +90,9 @@ try {
   await pb.sambungkanGoogle();
   await minta('POST', K + '/hrd/akses', { token: su, body: { email: 'hrd@contoh.id', peran: 'HRD' } });
   await minta('POST', K + '/hrd/akses', { token: su, body: { email: 'bima@contoh.id', peran: 'HRD' } }); // peran ganda
+  await minta('POST', K + '/hrd/akses', { token: su, body: { email: 'citra@contoh.id', peran: 'CEO' } });
+  await minta('POST', '/api/collections/kpg_staf/records', { token: su, body: { // hanya bisa dari PocketBase
+    email: 'dewi@contoh.id', peran: 'WEB_DEVELOPER', password: SANDI, passwordConfirm: SANDI } });
   await minta('POST', K + '/hrd/setelan', { token: su, body: { aktif: true, google: { staffSheetId: 'STAF' },
     dashboard: { 'Aturan poin berlaku mulai (yyyy-mm-dd)': '2020-01-01' },
     periode: [['Periode Uji', 'Semester Uji', geser(hariIni, -60), geser(hariIni, 60)]] } });
@@ -310,12 +313,27 @@ try {
   ok('peran ganda: menu tentor + HRD dalam satu sesi, tema ikut');
 
   // ------------------------------------------------------------ Manager & CEO
+  // HRD hanya melihat peran
   await h.goto(dasar + '/pengajar/hrd/akses');
-  await h.getByLabel('Email').fill('mira@contoh.id');
-  await h.getByLabel('Peran').selectOption({ label: 'Manager' });
-  await h.getByRole('button', { name: 'Simpan peran' }).click();
-  await h.locator('li', { hasText: 'mira@contoh.id' }).getByText('Manager').waitFor();
-  await jepret(h, 'hrd-peran');
+  await h.getByText('Hanya CEO yang bisa mengubah peran.').waitFor();
+  await h.locator('li', { hasText: 'citra@contoh.id' }).waitFor();
+  assert.equal(await h.getByRole('button', { name: /Simpan peran|Cabut/ }).count(), 0);
+  await jepret(h, 'hrd-peran-lihat');
+  // CEO mengubah, kecuali Web Developer dan dirinya sendiri
+  const ce = await orang(LAPTOP);
+  await ce.goto(dasar + '/pengajar/hrd/akses');
+  await pertamaKali(ce, 'citra@contoh.id');
+  await ce.getByLabel('Email').fill('mira@contoh.id');
+  assert.deepEqual(await ce.getByLabel('Peran').locator('option').allInnerTexts(), ['CEO', 'HRD', 'Manager']);
+  await ce.getByLabel('Peran').selectOption({ label: 'Manager' });
+  await ce.getByRole('button', { name: 'Simpan peran' }).click();
+  const baris = (email) => ce.locator('li', { hasText: email });
+  await baris('mira@contoh.id').getByText('Manager').waitFor();
+  await baris('hrd@contoh.id').getByRole('button', { name: 'Cabut' }).waitFor();
+  await baris('dewi@contoh.id').getByText('Web Developer').waitFor();
+  for (const email of ['dewi@contoh.id', 'citra@contoh.id']) assert.equal(await baris(email).getByRole('button').count(), 0);
+  await jepret(ce, 'ceo-peran');
+  ok('peran hanya diubah CEO; Web Developer tidak bisa diberikan atau dicabut dari portal');
   const mg = await orang(LAPTOP);
   await mg.goto(dasar + '/pengajar');
   await pertamaKali(mg, 'mira@contoh.id');

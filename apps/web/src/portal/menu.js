@@ -10,7 +10,9 @@ const ikon = {
 export const timJadwal = (s) => s.lihat && (s.aktif || s.hrd);
 // Manager: hanya Persetujuan & Rekap gaji di menu HRD.
 const khususHrd = (s) => s.hrd;
-export const NAMA_PERAN = { CEO: 'CEO', HRD: 'HRD', MANAGER: 'Manager' };
+export const NAMA_PERAN = { CEO: 'CEO', WEB_DEVELOPER: 'Web Developer', HRD: 'HRD', MANAGER: 'Manager' };
+// Yang bisa dipilih dari portal. Web Developer hanya lewat PocketBase.
+export const PERAN_PORTAL = ['CEO', 'HRD', 'MANAGER'];
 
 export const MENU = [
   { id: 'kinerja', ke: '/pengajar', teks: 'Kinerja', ikon: ikon.kinerja, boleh: (s) => !!s.tentor },

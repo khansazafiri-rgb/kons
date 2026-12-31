@@ -10,7 +10,7 @@ routerAdd("GET", "/api/pcv/kpg/saya", (e) => {
   const st = I.setelan(e.app);
   const h = I.hak(e.app, e);
   return e.json(200, {
-    aktif: st.aktif, hrd: h.hrd, acc: h.acc, input: h.input, lihat: h.lihat, peran: h.peran,
+    aktif: st.aktif, aturPeran: h.aturPeran, hrd: h.hrd, acc: h.acc, input: h.input, lihat: h.lihat, peran: h.peran,
     tentor: h.tentor ? { nama: h.tentor.getString("nama") } : null, email: h.email,
   });
 });
