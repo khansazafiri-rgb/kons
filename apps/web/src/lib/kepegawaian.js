@@ -30,23 +30,6 @@ export function useData(path) {
   return { data, galat, memuat, muat };
 }
 
-/** File bukti dilindungi: diambil dengan token login, lalu dibuka sebagai blob. */
-export async function bukaBukti(kode, nama) {
-  const jendela = window.open('', '_blank');
-  try {
-    const r = await fetch(pb.buildURL(`${AKAR}/bukti/${encodeURIComponent(kode)}/${encodeURIComponent(nama)}`), {
-      headers: { Authorization: pb.authStore.token },
-    });
-    if (!r.ok) throw new Error('File tidak bisa dibuka.');
-    const url = URL.createObjectURL(await r.blob());
-    if (jendela) jendela.location.href = url;
-    else window.location.href = url;
-  } catch (e) {
-    jendela?.close();
-    window.alert(pesanGalat(e));
-  }
-}
-
 export const rupiah = (n) => {
   const v = Math.round(Number(n) || 0);
   return (v < 0 ? '-' : '') + 'Rp' + Math.abs(v).toLocaleString('id-ID');
@@ -62,5 +45,3 @@ export const waktu = (ms) => (ms ? new Date(ms).toLocaleString('id-ID', {
 
 export const idAcak = () => (window.crypto?.randomUUID ? window.crypto.randomUUID()
   : `${Date.now()}-${Math.random().toString(16).slice(2)}`);
-
-export const linkEvaluasi = (isi) => `${window.location.origin}/evaluasi?${new URLSearchParams(isi)}`;

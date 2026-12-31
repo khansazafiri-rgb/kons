@@ -5,10 +5,9 @@ import path from 'node:path';
 import react from '@vitejs/plugin-react';
 import { defineConfig } from 'vite';
 import webTentor from './plugins/web-tentor/index.js';
-import webTentorMasuk from './plugins/web-tentor-masuk/index.js';
 
 export default defineConfig({
-	plugins: [react(), webTentor(), webTentorMasuk()],
+	plugins: [react(), webTentor()],
 	server: {
 		port: 3000,
 		// Saat development lokal, request /api dan /_ diteruskan ke PocketBase

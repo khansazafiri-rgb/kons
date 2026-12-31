@@ -1,29 +1,25 @@
-// Setelan HRD: bagian yang tidak ada di Panel HRD asli (/tentor/hrd.html), dulu
-// diketik langsung di spreadsheet. Hak akses diperiksa server di setiap rute.
-import React, { useState } from 'react';
+// Bagian HRD yang tidak ada di halaman HRD asli (dulu diketik di spreadsheet).
+// Persetujuan, rekap, dan evaluasi memakai halaman aslinya (src/portal/Halaman.jsx).
+import React from 'react';
 import { useData } from '@/lib/kepegawaian';
-import { Bingkai, Status } from './ui';
+import { Bingkai, Pesan, Status } from './ui';
 import { Pelanggaran, Penghargaan } from './HrdRekap';
 import HrdAkun from './HrdAkun';
 import HrdSetelan from './HrdSetelan';
 
-const TAB = [['pelanggaran', 'Pelanggaran'],
-  ['penghargaan', 'Penghargaan'], ['akun', 'Tentor & akses'], ['setelan', 'Setelan & impor']];
+const JUDUL = { pelanggaran: ['Catatan', 'Pelanggaran'], penghargaan: ['Awards &', 'Medali'], akses: ['Tentor &', 'Akses'], setelan: ['Setelan', 'HRD'] };
 
-export default function Hrd() {
+export default function Hrd({ tab }) {
   const d = useData('/hrd/boot');
-  const [tab, setTab] = useState('pelanggaran');
   const boot = d.data;
+  const [judul, sorot] = JUDUL[tab];
   return (
-    <Bingkai judul="Setelan HRD" keterangan="Pelanggaran, penghargaan, akses, tarif, dan impor." tab={boot && TAB} aktif={tab} onTab={setTab} lebar="max-w-6xl">
-      <a href="/tentor/hrd.html" className="text-sm font-bold text-maroon-600 underline">Buka Panel HRD (ACC absen, rekap gaji, evaluasi)</a>
+    <Bingkai judul={judul} sorot={sorot}>
       <Status {...d} onUlang={d.muat} />
-      {boot && !boot.aktif && tab !== 'setelan' && (
-        <p className="text-sm font-semibold text-maroon-600">Modul belum diaktifkan. Buka tab Setelan untuk menyalakannya.</p>
-      )}
+      {boot && !boot.aktif && tab !== 'setelan' && <Pesan>Modul belum diaktifkan. Buka tab Setelan untuk menyalakannya.</Pesan>}
       {boot && tab === 'pelanggaran' && <Pelanggaran boot={boot} />}
       {boot && tab === 'penghargaan' && <Penghargaan boot={boot} />}
-      {boot && tab === 'akun' && <HrdAkun />}
+      {boot && tab === 'akses' && <HrdAkun />}
       {boot && tab === 'setelan' && <HrdSetelan boot={boot} onUbah={d.muat} />}
     </Bingkai>
   );

@@ -22,44 +22,57 @@ apa pun perannya ditolak di `/api/pcv/kpg/*`, dan sesinya disimpan di kunci brow
 
 - **Yang bisa masuk:** email tentor aktif di Staff Database, atau email di daftar akses
   (`kpg_akses`). Tidak ada pendaftaran sendiri.
-- **Pertama kali / lupa sandi:** isi email → kode 6 angka (10 menit, sekali pakai) → buat
-  kata sandi. Email yang tidak terdaftar mendapat jawaban yang sama, tanpa email.
+- **Satu pintu masuk (`/pengajar/masuk`):** email + kata sandi. **Pertama kali / lupa sandi:**
+  isi email → kode 6 angka (10 menit, sekali pakai) → buat kata sandi. Email yang tidak
+  terdaftar mendapat jawaban yang sama, tanpa email.
+- **Selama sesi masih berlaku tidak diminta masuk lagi**, pindah menu atau refresh sekalipun.
+  Sesi habis: ke `/pengajar/masuk?ke=…`, lalu kembali ke halaman tujuan. Tidak punya izin:
+  pesan "Kamu tidak punya akses", bukan diminta masuk lagi.
 - **Hak mengikuti email dan diperiksa di setiap permintaan.** Tentor dinonaktifkan, email
   diganti, atau akses dicabut: berlaku seketika.
 - Email login tidak bisa diganti sendiri. Email yang dipakai dua tentor aktif tidak diberi
   hak tentor sampai Staff Database dibetulkan.
 
-### Fitur
+### Menu dan alamat
 
-| Fitur | Halaman / rute |
+Menu mengikuti hak akun; akun dengan dua peran mendapat keduanya dalam sesi yang sama.
+
+| Menu | Tab (alamat) | Tampil untuk |
+|---|---|---|
+| Kinerja | `/pengajar` | tentor |
+| Absensi | Beranda `/pengajar/absensi`, Isi absen `…/isi`, Riwayat `…/riwayat` | tentor |
+| Jadwal | Jadwal saya `/pengajar/jadwal` | tentor |
+| Jadwal (tim) | Semua tentor `…/jadwal/tentor`, Reschedule `…/reschedule`, Cek nama `…/nama`, Sinkron `…/sinkron` | punya akses jadwal (`LIHAT`/`INPUT`/`HRD`) |
+| HRD | Persetujuan `/pengajar/hrd/persetujuan`, Rekap gaji `…/rekap`, Evaluasi `…/evaluasi`, Pelanggaran, Penghargaan, Akses, Setelan `…/setelan` | `HRD` |
+| Akun (avatar) | `/pengajar/akun` | semua |
+
+Evaluasi siswa tetap publik tanpa login: `/tentor/evaluasi.html?s=…` (atau `/evaluasi?…`).
+
+Alamat lama tetap bisa dipakai dan diarahkan ke pasangannya, lengkap dengan parameternya:
+
+| Alamat lama | Menjadi |
 |---|---|
-| Masuk, kode email, kata sandi | `/pengajar/masuk` (membuka `/tentor/masuk.html`), ganti sandi di `/pengajar/akun` |
-| **Dashboard kinerja** (baru) | `/pengajar` |
-| Absen sesi & klaim tugas siswa, upload bukti, edit, riwayat | `/tentor/absensi.html` (pendek: `/absensi`) |
-| Evaluasi siswa (bintang + pertanyaan bebas) | `/tentor/evaluasi.html` (pendek: `/evaluasi`; publik, tanpa login) |
-| Panel HRD: ACC / revisi / tolak / hapus, ACC banyak, rekap, evaluasi "Perlu cek" | `/tentor/hrd.html` (pendek: `/hrd`) |
-| Pelanggaran & Penghargaan, tarif, akses, impor | Setelan HRD: `/pengajar/hrd` |
-| Daftar tentor, jadwal, kapasitas, alias nama, reschedule | `/tentor/dashboard.html` (pendek: `/dashboard-tentor`) |
+| `/absensi`, `/tentor/absensi.html` | `/pengajar/absensi` |
+| `/hrd`, `/tentor/hrd.html` (termasuk `?absen=ID` dari email) | `/pengajar/hrd/persetujuan` |
+| `/dashboard-tentor`, `/tentor/dashboard.html` | `/pengajar/jadwal/tentor` |
 
-### Web tentor: tampilan asli (`/tentor/*.html`)
+### Susunan kodenya
 
-Keempat halaman itu memakai **tampilan asli** (kaca gelap/terang) dan berdiri sendiri: tidak
-memuat React, CSS, header, atau login web siswa.
+Portal adalah aplikasi tersendiri (`apps/web/src/portal/`, dipilih di `src/main.jsx` menurut
+alamat): tidak memuat CSS, header, atau login web siswa, dan web siswa tidak memuat miliknya.
+Header, menu, tab, tombol, formulir, serta layar tunggu dan galat memakai gaya dari
+`apps-script/absensi-gaji/Style.html`.
 
-- **Sumber tampilannya hanya satu:** HTML di `apps-script/`. Ubah di sana, lalu build web.
-  Jangan membuat ulang halamannya di React.
-- `apps/web/plugins/web-tentor/index.js` merakitnya saat build (dan `npm run dev`), termasuk
-  mengganti sedikit kalimat yang menyebut spreadsheet.
-- `apps/web/plugins/web-tentor/jembatan.js` menggantikan `google.script.run`: panggilan lama
-  (`apiKirimAbsen`, `apiAdminAbsen`, ...) diterjemahkan ke `/api/pcv/kpg/*`.
-- Laman masuk `/tentor/masuk.html` (`plugins/web-tentor-masuk/`): pertama kali minta kode, buat
-  kata sandi, lalu pilih halaman; berikutnya cukup kata sandi. Gayanya dibaca dari `Style.html`
-  asli dan tidak mengubah keempat halaman. Uji: `node apps/pocketbase/test/web-tentor-masuk.layar.mjs`.
-- Login di halaman itu sendiri tetap: email + kode 6 angka, seperti dulu. Akunnya sama dengan portal (`kpg_staf`), jadi
-  sekali masuk berlaku untuk semua halaman yang memang boleh dibuka.
-- `Absensi.jsx`, `Evaluasi.jsx`, `HrdAbsen.jsx`, dan `DashboardTentor.jsx` di
-  `apps/web/src/pages/kepegawaian/` adalah versi React sebelumnya dan tidak dipakai lagi.
-- Uji layar: `node apps/pocketbase/test/web-tentor.layar.mjs` (perlu Playwright dan hasil build).
+- **Kinerja, Jadwal saya, Akun, Pelanggaran, Penghargaan, Akses, Setelan** halaman React.
+- **Absensi, Persetujuan, Rekap gaji, Evaluasi, jadwal tim** adalah halaman asli dari
+  `apps-script/`, ditampilkan di dalam portal (bingkai satu domain). Isinya hanya diubah di
+  `apps-script/`, lalu build web. Jangan membuat ulang halamannya di React. Logo, menu bawah,
+  tombol tema, dan login bawaannya disembunyikan karena sudah disediakan portal.
+- `apps/web/plugins/web-tentor/index.js` merakitnya saat build (dan `npm run dev`);
+  `jembatan.js` menggantikan `google.script.run` dan menghubungkan halaman dengan portal;
+  `dalam-portal.css` menyembunyikan bagian yang dobel.
+- Uji layar: `node apps/pocketbase/test/web-tentor.layar.mjs` (perlu Playwright dan hasil
+  build): akun tentor, HRD, peran ganda, alamat lama, refresh, dan sesi habis.
 
 Dashboard kinerja hanya menampilkan data tentor yang sedang masuk: sesi, jam, honor, dan
 rating (periode berjalan, selama ini, 12 bulan terakhir), target semester, jenis kelas, dan
@@ -147,7 +160,7 @@ Tidak ada variabel lingkungan baru. Yang dipakai ulang:
 | `PCV_NOREPLY_EMAIL` (opsional) | `pocketbase.env` | alamat pengirim kode; kosong = alamat pengirim web |
 | `googleClientId`, `googleClientSecret`, `googleRefreshToken` | Peminjaman → Pengaturan → Google Workspace | semua akses Google modul ini |
 
-Di `/pengajar/hrd` → **Setelan & impor** (boleh tempel URL utuh atau ID-nya saja):
+Di `/pengajar/hrd/setelan` (menu **HRD → Setelan**; boleh tempel URL utuh atau ID-nya saja):
 
 | Nama | Isi | Bawaan |
 |---|---|---|
@@ -219,20 +232,20 @@ Akun Google pemilik token perlu akses ini:
    Modul masih **mati** setelah deploy.
 3. Buat HRD pertama di dashboard PocketBase (`/_/`): buat record di `kpg_akses` dengan
    `email` = emailnya dan `peran` = `HRD`. HRD itu lalu masuk di `/pengajar` → **Pertama kali
-   masuk**. HRD berikutnya cukup ditambah dari `/pengajar/hrd` → **Tentor & akses**.
+   masuk**. HRD berikutnya cukup ditambah dari menu **HRD → Akses**.
    Kalau server sudah punya data `kpg_akses` lama, migrasi mengubahnya ke email sendiri.
 4. Ganti refresh token Google (bagian 3).
-5. Di `/pengajar/hrd` → **Setelan & impor**: isi ID spreadsheet, **Tarik Staff Database**, periksa dan
+5. Di menu **HRD → Setelan**: isi ID spreadsheet, **Tarik Staff Database**, periksa dan
    terapkan tarif & periode.
 6. Hentikan sistem lama: tutup web app Apps Script dan hapus trigger-nya, supaya tidak ada
    data baru yang masuk ke sana.
 7. Impor data lama (bagian 5).
-8. Di **Tentor & akses**, pastikan tiap tentor punya email yang benar dan tidak ganda.
+8. Di **HRD → Akses**, pastikan tiap tentor punya email yang benar dan tidak ganda.
 9. Centang **Aktif**, lalu bagikan alamat `/pengajar/masuk` ke tentor.
 
 ## 5. Mengimpor data lama
 
-Di `/pengajar/hrd` → **Setelan & impor** → **Impor data lama**:
+Di menu **HRD → Setelan** → **Impor data lama**:
 
 1. Isi spreadsheet Absensi & Gaji lama dan Dashboard Tentor lama.
 2. Jawaban Google Form lama (opsional): isi ID-nya **dan** tanggal "sejak", supaya data yang

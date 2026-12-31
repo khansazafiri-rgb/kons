@@ -1,10 +1,14 @@
 // WEB TENTOR: halaman absensi, evaluasi, panel HRD, dan dashboard tentor dengan
 // tampilan ASLI-nya (kaca gelap/terang). Sumber tampilannya tetap satu, yaitu
 // berkas HTML di apps-script/; di sini hanya ditempel ke server PocketBase lewat
-// jembatan.js. Halamannya berdiri sendiri, tidak memuat React / CSS web siswa.
+// jembatan.js. Tidak memuat React / CSS web siswa.
 //
-//   /tentor/absensi.html   /tentor/hrd.html
-//   /tentor/evaluasi.html  /tentor/dashboard.html
+//   /tentor/evaluasi.html                   publik, untuk siswa
+//   /tentor/{absensi,hrd,dashboard}.html    isi portal /pengajar (dalam bingkai);
+//                                           dibuka langsung, dialihkan ke portal
+//
+// Gaya Style.html juga dipakai kerangka portal (modul 'virtual:gaya-tentor.css'),
+// jadi satu sumber tampilan untuk seluruh portal.
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -54,6 +58,16 @@ function gantiSekali(teks, dari, ke, nama) {
   return bagian.join(ke);
 }
 
+/** Isi <style> Style.html, juga untuk kerangka portal. Portal punya kolom sandi & isian tanpa type. */
+export function gayaPortal() {
+  const asli = readFileSync(join(ASAL, 'absensi-gaji/Style.html'), 'utf8');
+  const bagian = /<style>([\s\S]*)<\/style>/.exec(asli);
+  if (!bagian) throw new Error('web-tentor: <style> tidak ditemukan di Style.html');
+  return bagian[1].replaceAll('input[type=email]', 'input:is([type=email],[type=password],:not([type]))');
+}
+
+const GAYA_MODUL = 'virtual:gaya-tentor.css';
+
 export function rakit(nama) {
   const h = HALAMAN[nama];
   let html = readFileSync(join(ASAL, h.berkas), 'utf8');
@@ -67,7 +81,8 @@ ${gaya}`, h.berkas);
   // Kode halaman ditahan sampai jembatan selesai mengambil data awalnya (BOOT).
   const jembatan = readFileSync(join(SINI, 'jembatan.js'), 'utf8').replaceAll('__HALAMAN__', nama);
   html = gantiSekali(html, '<script>\nconst BOOT = <?!= boot ?>;', '<script type="text/plain" id="kodeHalaman">\nconst BOOT = window.PCV_BOOT;', h.berkas);
-  html = gantiSekali(html, '</body>', `<script>\n${jembatan}</script>\n</body>`, h.berkas);
+  const diPortal = readFileSync(join(SINI, 'dalam-portal.css'), 'utf8');
+  html = gantiSekali(html, '</body>', `<style>\n${diPortal}</style>\n<script>\n${jembatan}</script>\n</body>`, h.berkas);
   if (html.includes('<?')) throw new Error(`web-tentor: sisa kode templat di ${h.berkas}`);
   return html;
 }
@@ -75,6 +90,14 @@ ${gaya}`, h.berkas);
 export default function webTentor() {
   return {
     name: 'web-tentor',
+    resolveId(id) {
+      return id === GAYA_MODUL ? `\0${GAYA_MODUL}` : null;
+    },
+    load(id) {
+      if (id !== `\0${GAYA_MODUL}`) return null;
+      this.addWatchFile(join(ASAL, 'absensi-gaji/Style.html'));
+      return gayaPortal();
+    },
     generateBundle() {
       Object.keys(HALAMAN).forEach((n) => this.emitFile({ type: 'asset', fileName: `tentor/${n}.html`, source: rakit(n) }));
     },
