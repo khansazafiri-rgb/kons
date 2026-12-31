@@ -431,6 +431,10 @@ Semua diisi di **Dashboard admin peminjaman (`/peminjaman/admin`) → Pengaturan
    ```
    `drive.file` (bukan `drive` penuh) sudah cukup: aplikasi hanya perlu
    membuat dan membaca file yang dibuatnya sendiri.
+
+   Kalau modul Kepegawaian dipakai, token yang sama juga perlu
+   `https://www.googleapis.com/auth/drive.metadata.readonly` — lihat
+   [docs/KEPEGAWAIAN.md](docs/KEPEGAWAIAN.md). Minta semua scope sekaligus.
 4. **Credentials → Create credentials → OAuth client ID → Web application**.
    Tambahkan redirect URI `https://developers.google.com/oauthplayground`.
    Catat **Client ID** dan **Client Secret**.
