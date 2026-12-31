@@ -27,12 +27,12 @@ try {
   google.dunia.sheets.LAPORAN = { Sheet1: [] };
   await pb.sambungkanGoogle();
 
-  const hrd = await pb.akun('hrd@contoh.id', { role: 'teacher' });
+  const hrd = await pb.staf('hrd@contoh.id');
   const admin = await pb.akun('admin@contoh.id', { role: 'super_admin' });
-  const alya = await pb.akun('alya@contoh.id', { role: 'teacher' });
-  const bima = await pb.akun('bima-lain@contoh.id', { role: 'teacher' });
+  const alya = await pb.staf('alya@contoh.id');
+  const bima = await pb.staf('bima@contoh.id');
   const siswa = await pb.akun('siswa@contoh.id');
-  const lihat = await pb.akun('lihat@contoh.id');
+  const lihat = await pb.staf('lihat@contoh.id');
 
   await uji('modul mati sejak awal: web lama tidak berubah', async () => {
     assert.equal((await minta('GET', K + '/saya', { token: alya.token })).aktif, false);
@@ -55,7 +55,7 @@ try {
     assert.equal((await minta('GET', K + '/saya', { token: hrd.token })).hrd, true);
   });
 
-  await uji('HRD menyiapkan modul: setelan, periode, Staff Database, tautan akun', async () => {
+  await uji('HRD menyiapkan modul: setelan, periode, Staff Database; hak tentor mengikuti email', async () => {
     await minta('POST', K + '/hrd/setelan', { token: hrd.token, body: { aktif: true,
       google: { staffSheetId: 'STAF', reportSheetId: 'LAPORAN' }, periode: PERIODE,
       cfg: { 'Minimal Mengajar Berlaku untuk Semester (pisahkan ;)': 'Semester Uji' } } });
@@ -66,12 +66,9 @@ try {
     const { daftar } = await minta('GET', K + '/hrd/tentor', { token: hrd.token });
     assert.deepEqual(daftar.map((t) => t.nama), ['Alya Contoh', 'Bima Contoh']);
     assert.equal(daftar[0].norek, '111222');
-    // email sama belum terverifikasi: tidak ditautkan otomatis, hanya diusulkan
-    assert.equal(daftar[0].tertaut, null); assert.equal(daftar[0].calon.id, alya.id);
-    await minta('GET', K + '/tentor/boot', { token: alya.token, status: 403 });
-    await minta('POST', K + '/hrd/tautkan', { token: hrd.token, body: { banyak: [
-      { tentor: 'alya contoh', user: alya.id }, { tentor: 'bima contoh', user: 'bima-lain@contoh.id' }] } });
-    await minta('POST', K + '/hrd/tautkan', { token: hrd.token, body: { tentor: 'bima contoh', user: alya.id }, status: 400 });
+    assert.equal(daftar[0].akun.sudahMasuk, true);
+    // akun web (siswa/admin) tidak berlaku di portal pengajar
+    await minta('GET', K + '/tentor/boot', { token: admin.token, status: 401 });
     assert.equal((await minta('GET', K + '/tentor/boot', { token: alya.token })).profil.nama, 'Alya Contoh');
   });
 
@@ -82,13 +79,15 @@ try {
         ['POST', '/hrd/absen/ABS-00001'], ['DELETE', '/hrd/absen/ABS-00001'], ['POST', '/hrd/setujui'],
         ['POST', '/hrd/pelanggaran'], ['POST', '/hrd/akses'], ['POST', '/hrd/setelan'], ['POST', '/hrd/google/laporan']]) {
         const r = await minta(m, K + p, { token, body: m === 'GET' ? undefined : {}, status: null });
-        assert.equal(r.status, 403, `${siapa} ${m} ${p} -> ${r.status}`);
+        const harus = siapa === 'siswa' || siapa === 'admin web' ? 401 : 403;
+        assert.equal(r.status, harus, `${siapa} ${m} ${p} -> ${r.status}`);
       }
     }
     await minta('GET', K + '/hrd/boot', { status: 401 });
     await minta('GET', K + '/tentor/riwayat', { status: 401 });
-    for (const token of [siswa.token, lihat.token]) await minta('GET', K + '/tentor/riwayat', { token, status: 403 });
-    await minta('POST', K + '/hrd/akses', { token: hrd.token, body: { user: hrd.id, peran: '' }, status: 400 });
+    await minta('GET', K + '/tentor/riwayat', { token: siswa.token, status: 401 });
+    await minta('GET', K + '/tentor/riwayat', { token: lihat.token, status: 403 });
+    await minta('POST', K + '/hrd/akses', { token: hrd.token, body: { email: hrd.email, peran: '' }, status: 400 });
   });
 
   const isiAbsen = (tambahan = {}) => ({
@@ -255,11 +254,11 @@ try {
     assert.equal((await minta('GET', K + '/hrd/setelan', { token: hrd.token })).cfg['Bonus Pertemuan (Rp)'], 60000);
   });
 
-  await uji('ganti email di Staff Database memutus tautan akun lama', async () => {
+  await uji('ganti email di Staff Database mencabut akses email lama', async () => {
     staff[3][6] = 'alya.baru@contoh.id';
     const h = await minta('POST', K + '/hrd/google/staff', { token: hrd.token, body: {} });
-    assert.deepEqual(h.tautanDiputus, ['Alya Contoh']);
-    await minta('GET', K + '/tentor/boot', { token: alya.token, status: 403 });
+    assert.equal(h.berubah, 1);
+    await minta('GET', K + '/tentor/boot', { token: alya.token, status: 401 }); // email lama tidak berlaku lagi
     const t = (await minta('GET', K + '/hrd/tentor', { token: hrd.token })).daftar[0];
     assert.deepEqual(t.emailLama, ['alya@contoh.id']);
     // Staff Database yang rusak tidak menimpa data
@@ -268,8 +267,9 @@ try {
     staff.push(...simpan);
   });
 
-  await uji('akun nonaktif tidak bisa memakai modul', async () => {
-    await minta('PATCH', `/api/collections/users/records/${bima.id}`, { token: su, body: { disabled: true } });
+  await uji('tentor yang dinonaktifkan di Staff Database tidak bisa memakai portal', async () => {
+    staff[4][8] = 'Tidak';
+    await minta('POST', K + '/hrd/google/staff', { token: hrd.token, body: {} });
     await minta('GET', K + '/tentor/riwayat', { token: bima.token, status: 401 });
   });
 

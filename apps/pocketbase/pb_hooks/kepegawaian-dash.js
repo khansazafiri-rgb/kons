@@ -184,9 +184,7 @@ function rincian(o) {
 }
 
 function emailHrd(app) {
-  return I.semua(app, "kpg_akses", "peran = 'HRD'").map((a) => {
-    try { const u = app.findRecordById("users", a.getString("user")); return u.getBool("disabled") ? "" : u.email(); } catch (_) { return ""; }
-  }).filter(String);
+  return I.semua(app, "kpg_akses", "peran = 'HRD'").map((a) => a.getString("email")).filter(String);
 }
 
 function catat(e) {
@@ -327,4 +325,4 @@ function sinkron(e) {
   return e.json(200, require(`${__hooks}/kepegawaian-google.js`).sinkronJadwal(app, false));
 }
 
-module.exports = { aturan, data, kapasitas, alias, nilai, catat, batal, putuskan, sinkron };
+module.exports = { aturan, tentorTampil, data, kapasitas, alias, nilai, catat, batal, putuskan, sinkron };

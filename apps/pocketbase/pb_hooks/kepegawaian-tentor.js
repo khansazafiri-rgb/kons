@@ -70,9 +70,21 @@ function jenisAktif(st) {
   return m;
 }
 
+/** Link Google Drive -> link gambar langsung (urlGambar_ lama). */
+function urlGambar(v) {
+  const u = String(v || "").trim();
+  const m = u.match(/\/d\/([\w-]{20,})/) || u.match(/[?&]id=([\w-]{20,})/);
+  if (m && /drive\.google|docs\.google/.test(u)) return "https://lh3.googleusercontent.com/d/" + m[1];
+  return /^https:\/\//.test(u) ? u : "";
+}
+const warna = (v, cadangan) => (/^#[0-9a-f]{3}([0-9a-f]{3})?$/i.test(String(v || "").trim()) ? String(v).trim() : cadangan);
+
 function tampilanPublik(st) {
   const t = st.tampilan;
+  const tema = String(t["Tema Default"] || "").trim();
   return {
+    logo: urlGambar(t["URL Logo"]), warnaUtama: warna(t["Warna Utama"], "#8B0000"), warnaAksen: warna(t["Warna Aksen"], "#FFB547"),
+    temaDefault: ["Gelap", "Terang"].indexOf(tema) >= 0 ? tema : "Ikuti Perangkat",
     brand: t["Nama Brand"], judulTentor: t["Judul Web Tentor"], sapaan: t["Sapaan Tentor"],
     pengumumanTentor: t["Pengumuman Tentor"], tampilNominal: t["Tampilkan Nominal ke Tentor"] !== A.TIDAK,
     pesanSukses: t["Pesan Sukses Absen"],
@@ -83,19 +95,30 @@ function tampilanPublik(st) {
 }
 
 // ----------------------------------------------------------------- tentor ----
-function boot(e) {
-  const { app, st, h } = I.wajib(e, "tentor");
-  const nama = h.tentor.getString("nama");
-  return e.json(200, {
-    profil: { nama, namaDepan: A.namaDepan_(nama), email: h.tentor.getString("email") },
-    tentorLain: I.daftarTentor(app).filter((t) => t.aktif && t.nama !== nama).map((t) => t.nama).sort(),
+/** Label & pilihan formulir. Tidak memuat data orang, jadi boleh dibaca sebelum login. */
+function isiHalaman(st) {
+  return {
     tampilan: tampilanPublik(st),
     jenisKelas: st.jenisList.filter((j) => j.aktif).map((j) => ({ nama: j.nama, aturan: j.aturan, ket: j.ket })),
     lokasi: A.LOKASI, ppt: A.PPT, soal: A.SOAL,
-    konst: { L_SISWA: A.L_SISWA, L_ONLINE: A.L_ONLINE, KLAIM_SESI: A.KLAIM_SESI, KLAIM_TUGAS: A.KLAIM_TUGAS,
-      F_PASANG: A.F_PASANG, F_SENDIRI: A.F_SENDIRI },
+    konst: { L_SISWA: A.L_SISWA, L_ONLINE: A.L_ONLINE, P_BARU: A.P_BARU, P_LAMA: A.P_LAMA, P_STD: A.P_STD, YA: A.YA, TIDAK: A.TIDAK,
+      KLAIM_SESI: A.KLAIM_SESI, KLAIM_TUGAS: A.KLAIM_TUGAS, F_PASANG: A.F_PASANG, F_SENDIRI: A.F_SENDIRI },
     hariIni: I.hariIni(), batasHari: Number(st.cfg[A.K.MUNDUR]) || 10,
-  });
+  };
+}
+
+/** Data awal halaman web tentor (/tentor/*.html), sebelum login. */
+function halaman(e) {
+  return e.json(200, isiHalaman(I.setelan(e.app)));
+}
+
+function boot(e) {
+  const { app, st, h } = I.wajib(e, "tentor");
+  const nama = h.tentor.getString("nama");
+  return e.json(200, Object.assign({
+    profil: { nama, namaDepan: A.namaDepan_(nama), email: h.tentor.getString("email") },
+    tentorLain: I.daftarTentor(app).filter((t) => t.aktif && t.nama !== nama).map((t) => t.nama).sort(),
+  }, isiHalaman(st)));
 }
 
 /** Jawaban setelah absen tersimpan. Nominal sengaja TIDAK dikirim. */
@@ -227,6 +250,12 @@ function edit(e) {
 
 function riwayat(e) {
   const { app, st, h } = I.wajib(e, "tentor");
+  const d = olahRiwayat(app, st, h);
+  return e.json(200, { ringkas: d.ringkas, daftar: d.daftar.slice(0, 60), kodeLink: h.tentor.getString("kodeLink") });
+}
+
+/** Semua absen milik tentor + ringkasan periode berjalan (dipakai juga oleh dashboard kinerja). */
+function olahRiwayat(app, st, h) {
   const tampil = st.tampilan["Tampilkan Nominal ke Tentor"] !== A.TIDAK;
   const tentor = h.tentor.getString("kunci");
   const p = I.periodeAktif(st, I.hariIni());
@@ -268,7 +297,7 @@ function riwayat(e) {
     if (rk) ringkas.poin = I.json(rk, "data", {}).poin || 0;
     if (!tampil) ringkas.honorOk = null;
   }
-  return e.json(200, { ringkas, daftar: milikku.slice(0, 60), kodeLink: h.tentor.getString("kodeLink") });
+  return { ringkas, daftar: milikku };
 }
 
 /** File bukti hanya untuk pemiliknya dan HRD. */
@@ -419,4 +448,4 @@ function kirimEvaluasi(e) {
   return e.json(200, { ok: true });
 }
 
-module.exports = { boot, kirim, ambil, edit, riwayat, bukti, bootEvaluasi, kirimEvaluasi };
+module.exports = { halaman, olahRiwayat, boot, kirim, ambil, edit, riwayat, bukti, bootEvaluasi, kirimEvaluasi };

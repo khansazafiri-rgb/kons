@@ -11,11 +11,13 @@ routerAdd("GET", "/api/pcv/kpg/saya", (e) => {
   const h = I.hak(e.app, e);
   return e.json(200, {
     aktif: st.aktif, hrd: h.hrd, input: h.input, lihat: h.lihat,
-    tentor: h.tentor ? { nama: h.tentor.getString("nama") } : null,
+    tentor: h.tentor ? { nama: h.tentor.getString("nama") } : null, email: h.email,
   });
 });
 
 // --------------------------------------------------------------- tentor ----
+routerAdd("GET", "/api/pcv/kpg/halaman", (e) => require(`${__hooks}/kepegawaian-tentor.js`).halaman(e));
+routerAdd("GET", "/api/pcv/kpg/tentor/kinerja", (e) => require(`${__hooks}/kepegawaian-kinerja.js`).kinerja(e));
 routerAdd("GET", "/api/pcv/kpg/tentor/boot", (e) => require(`${__hooks}/kepegawaian-tentor.js`).boot(e));
 routerAdd("POST", "/api/pcv/kpg/tentor/absen", (e) => require(`${__hooks}/kepegawaian-tentor.js`).kirim(e),
   $apis.bodyLimit(45 * 1024 * 1024));
@@ -44,7 +46,6 @@ routerAdd("DELETE", "/api/pcv/kpg/hrd/pelanggaran/{kode}", (e) => require(`${__h
 routerAdd("GET", "/api/pcv/kpg/hrd/penghargaan", (e) => require(`${__hooks}/kepegawaian-hrd.js`).daftarPenghargaan(e));
 routerAdd("POST", "/api/pcv/kpg/hrd/penghargaan", (e) => require(`${__hooks}/kepegawaian-hrd.js`).simpanPenghargaan(e));
 routerAdd("GET", "/api/pcv/kpg/hrd/tentor", (e) => require(`${__hooks}/kepegawaian-hrd.js`).daftarTentor(e));
-routerAdd("POST", "/api/pcv/kpg/hrd/tautkan", (e) => require(`${__hooks}/kepegawaian-hrd.js`).tautkan(e));
 routerAdd("GET", "/api/pcv/kpg/hrd/akses", (e) => require(`${__hooks}/kepegawaian-hrd.js`).daftarAkses(e));
 routerAdd("POST", "/api/pcv/kpg/hrd/akses", (e) => require(`${__hooks}/kepegawaian-hrd.js`).aturAkses(e));
 routerAdd("GET", "/api/pcv/kpg/hrd/setelan", (e) => require(`${__hooks}/kepegawaian-hrd.js`).ambilSetelan(e));

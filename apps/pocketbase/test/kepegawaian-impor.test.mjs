@@ -21,8 +21,8 @@ try {
   google.dunia.sheets.FORMABS = { 'Form Responses 1': lama.formAbsen };
   google.dunia.sheets.FORMEV = { 'Form Responses 1': lama.formEval };
   await pb.sambungkanGoogle();
-  const hrd = await pb.akun('hrd@contoh.id');
-  const alya = await pb.akun('alya@contoh.id', { role: 'teacher' });
+  const hrd = await pb.staf('hrd@contoh.id');
+  const alya = await pb.staf('alya@contoh.id');
   await minta('POST', K + '/hrd/akses', { token: su, body: { email: hrd.email, peran: 'HRD' } });
 
   const impor = (tambahan = {}, opsi = {}) => minta('POST', K + '/hrd/impor',
@@ -79,7 +79,6 @@ try {
     google.dunia.sheets.STAF = { 'Database Tentor PCV': [['No', 'Nama', 'Email'], ['1', 'Alya Contoh', 'alya@contoh.id']] };
     await minta('POST', K + '/hrd/setelan', { token: hrd.token, body: { google: { staffSheetId: 'STAF' } } });
     await minta('POST', K + '/hrd/google/staff', { token: hrd.token, body: {} });
-    await minta('POST', K + '/hrd/tautkan', { token: hrd.token, body: { tentor: 'alya contoh', user: alya.id } });
     const baru = await minta('POST', K + '/tentor/absen', { token: alya.token, form: formAbsen({
       klaim: 'Sesi Mengajar', tanggal: geser(hariIni, -1), jamMulai: '08:00', jamSelesai: '09:30', jenisKelas: 'Reguler Preklinik - Kelompok',
       lokasi: 'Online', link: 'https://contoh.id', ppt: 'PPT Standarisasi PCV Classroom', review: 'Tidak', formasi: 'Sendiri',
