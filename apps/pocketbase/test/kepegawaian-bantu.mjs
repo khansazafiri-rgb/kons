@@ -75,13 +75,13 @@ export async function googleTiruan() {
   return { dunia, url: 'http://127.0.0.1:' + server.address().port, tutup: () => server.close() };
 }
 
-export async function pocketbaseSementara(port, google) {
+export async function pocketbaseSementara(port, google, tambahan = []) {
   const data = mkdtempSync(join(tmpdir(), 'pcv-kpg-'));
   const argumen = [`--dir=${data}`, `--migrationsDir=${join(AKAR, 'pb_migrations')}`, `--hooksDir=${join(AKAR, 'pb_hooks')}`];
   const bin = join(AKAR, 'pocketbase');
   execFileSync(bin, ['superuser', 'upsert', 'uji@contoh.id', 'UjiSandi12345', ...argumen], { stdio: 'pipe' });
   const env = { ...process.env, PCV_UJI_GOOGLE_TOKEN: google.url + '/token', PCV_UJI_GOOGLE_API: google.url, PCV_UJI_SHEETS: google.url };
-  const server = spawn(bin, ['serve', `--http=127.0.0.1:${port}`, '--hooksWatch=false', ...argumen], { stdio: 'pipe', env });
+  const server = spawn(bin, ['serve', `--http=127.0.0.1:${port}`, '--hooksWatch=false', ...tambahan, ...argumen], { stdio: 'pipe', env });
   let log = '';
   server.stdout.on('data', (d) => { log += d; });
   server.stderr.on('data', (d) => { log += d; });
