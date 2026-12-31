@@ -82,8 +82,9 @@ sendiri menjadi `super_admin`, dan pendaftar bisa mengaktifkan dirinya sendiri. 
 ada di branch ini (migrasi `1789900000_users_kunci_hak_akses.js` +
 `pb_hooks/users-hak-akses.pb.js`) sebagai commit tersendiri.
 
-**Server produksi belum berubah** sampai commit itu masuk ke branch yang dipakai server dan
-di-deploy. Setelah deploy, periksa daftar akun `admin`/`super_admin` di dashboard PocketBase
+Perbaikan ini sudah dipindahkan ke branch server (`claude/web-project-revisions-a36o3b`,
+commit `8aae18a`), tetapi **server baru terlindungi setelah `deploy/update.sh` dijalankan**.
+Setelah deploy, periksa daftar akun `admin`/`super_admin` di dashboard PocketBase
 dan turunkan yang tidak dikenal.
 
 Selama memetakan juga terlihat hal berikut. **Belum diubah**, karena mengubahnya bisa
