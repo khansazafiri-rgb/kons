@@ -396,7 +396,7 @@ function barisLaporan(app, tab, st) {
       "Dasar Tarif", "Nominal Sistem", "Nominal Final", "Peringatan Sistem"];
     return [judul].concat(I.semua(app, "kpg_absen", "", "tanggal,kode").map((r) => {
       const x = I.absenKeRec(r);
-      const bukti = (I.namaBukti(r).length ? [urlWeb + "/pengajar/hrd?absen=" + x.id] : []).concat(r.getString("buktiLink").split("\n").filter(String));
+      const bukti = (I.namaBukti(r).length ? [urlWeb + "/tentor/hrd.html?absen=" + x.id] : []).concat(r.getString("buktiLink").split("\n").filter(String));
       return [x.id, r.getString("dilaporkan").slice(0, 19), x.email, namaUntuk(r), x.klaim, x.tanggalKey, x.jamMulai, x.jamSelesai,
         x.durasi, x.jenisKelas, x.review, x.soal, x.lokasi, x.alamat, x.jarak, x.ppt, x.formasi, x.pasangan, x.kelas, x.topik,
         x.jmlSiswa, x.tambahan, x.accTugas, bukti.join("\n"), x.link, x.catatan, r.getString("riwayatEdit"), x.qc,

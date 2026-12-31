@@ -16,6 +16,7 @@ routerAdd("GET", "/api/pcv/kpg/saya", (e) => {
 });
 
 // --------------------------------------------------------------- tentor ----
+routerAdd("GET", "/api/pcv/kpg/halaman", (e) => require(`${__hooks}/kepegawaian-tentor.js`).halaman(e));
 routerAdd("GET", "/api/pcv/kpg/tentor/kinerja", (e) => require(`${__hooks}/kepegawaian-kinerja.js`).kinerja(e));
 routerAdd("GET", "/api/pcv/kpg/tentor/boot", (e) => require(`${__hooks}/kepegawaian-tentor.js`).boot(e));
 routerAdd("POST", "/api/pcv/kpg/tentor/absen", (e) => require(`${__hooks}/kepegawaian-tentor.js`).kirim(e),

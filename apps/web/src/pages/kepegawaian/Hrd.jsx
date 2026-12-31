@@ -1,31 +1,26 @@
-// Panel HRD. Hak akses diperiksa server di setiap rute (kpg_akses).
+// Setelan HRD: bagian yang tidak ada di Panel HRD asli (/tentor/hrd.html), dulu
+// diketik langsung di spreadsheet. Hak akses diperiksa server di setiap rute.
 import React, { useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
 import { useData } from '@/lib/kepegawaian';
 import { Bingkai, Status } from './ui';
-import HrdAbsen from './HrdAbsen';
-import { Evaluasi, Pelanggaran, Penghargaan, Rekap } from './HrdRekap';
+import { Pelanggaran, Penghargaan } from './HrdRekap';
 import HrdAkun from './HrdAkun';
 import HrdSetelan from './HrdSetelan';
 
-const TAB = [['absen', 'Absen'], ['rekap', 'Rekap gaji'], ['evaluasi', 'Evaluasi'], ['pelanggaran', 'Pelanggaran'],
+const TAB = [['pelanggaran', 'Pelanggaran'],
   ['penghargaan', 'Penghargaan'], ['akun', 'Tentor & akses'], ['setelan', 'Setelan & impor']];
 
 export default function Hrd() {
   const d = useData('/hrd/boot');
-  const [tab, setTab] = useState('absen');
-  // Tautan "Bukti" di laporan Google Sheets: /hrd?absen=<ID>
-  const [param] = useSearchParams();
+  const [tab, setTab] = useState('pelanggaran');
   const boot = d.data;
   return (
-    <Bingkai judul="Panel HRD" keterangan="Absensi, gaji, evaluasi, dan pelanggaran tentor." tab={boot && TAB} aktif={tab} onTab={setTab} lebar="max-w-6xl">
+    <Bingkai judul="Setelan HRD" keterangan="Pelanggaran, penghargaan, akses, tarif, dan impor." tab={boot && TAB} aktif={tab} onTab={setTab} lebar="max-w-6xl">
+      <a href="/tentor/hrd.html" className="text-sm font-bold text-maroon-600 underline">Buka Panel HRD (ACC absen, rekap gaji, evaluasi)</a>
       <Status {...d} onUlang={d.muat} />
       {boot && !boot.aktif && tab !== 'setelan' && (
         <p className="text-sm font-semibold text-maroon-600">Modul belum diaktifkan. Buka tab Setelan untuk menyalakannya.</p>
       )}
-      {boot && tab === 'absen' && <HrdAbsen boot={boot} buka={param.get('absen') || ''} />}
-      {boot && tab === 'rekap' && <Rekap boot={boot} />}
-      {boot && tab === 'evaluasi' && <Evaluasi />}
       {boot && tab === 'pelanggaran' && <Pelanggaran boot={boot} />}
       {boot && tab === 'penghargaan' && <Penghargaan boot={boot} />}
       {boot && tab === 'akun' && <HrdAkun />}

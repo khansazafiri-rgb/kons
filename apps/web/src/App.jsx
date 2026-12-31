@@ -40,10 +40,7 @@ const Portal = lazy(() => import('./pages/pengajar/Portal'));
 const PortalMasuk = lazy(() => import('./pages/pengajar/Masuk'));
 const PortalAkun = lazy(() => import('./pages/pengajar/Akun'));
 const Kinerja = lazy(() => import('./pages/pengajar/Kinerja'));
-const Absensi = lazy(() => import('./pages/kepegawaian/Absensi'));
-const Evaluasi = lazy(() => import('./pages/kepegawaian/Evaluasi'));
 const Hrd = lazy(() => import('./pages/kepegawaian/Hrd'));
-const DashboardTentor = lazy(() => import('./pages/kepegawaian/DashboardTentor'));
 const OlimpHome = lazy(() => import('./pages/olimp/OlimpHome'));
 const OlimpBlueprint = lazy(() => import('./pages/olimp/OlimpBlueprint'));
 const OlimpQuiz = lazy(() => import('./pages/olimp/OlimpQuiz'));
@@ -191,9 +188,12 @@ function TransisiHalaman({ children }) {
  return <div key={kunci} className="animate-halaman">{children}</div>;
 }
 
-function Pindah({ ke }) {
+// Absensi, evaluasi, panel HRD, dan dashboard tentor adalah web terpisah dengan
+// tampilannya sendiri (plugins/web-tentor), jadi dibuka dengan muat halaman penuh.
+function KeWebTentor({ halaman }) {
  const { search } = useLocation();
- return <Navigate to={ke + search} replace />;
+ React.useEffect(() => { window.location.replace(`/tentor/${halaman}.html${search}`); }, [halaman, search]);
+ return null;
 }
 
 function App() {
@@ -265,18 +265,18 @@ function App() {
          <Route path="/pengajar/masuk" element={<OlimpFallback><PortalMasuk /></OlimpFallback>} />
          <Route path="/pengajar" element={<OlimpFallback><Portal /></OlimpFallback>}>
            <Route index element={<Kinerja />} />
-           <Route path="absensi" element={<Absensi />} />
-           <Route path="jadwal" element={<DashboardTentor />} />
+           <Route path="absensi" element={<KeWebTentor halaman="absensi" />} />
+           <Route path="jadwal" element={<KeWebTentor halaman="dashboard" />} />
            <Route path="hrd" element={<Hrd />} />
            <Route path="akun" element={<PortalAkun />} />
            <Route path="*" element={<Navigate to="/pengajar" replace />} />
          </Route>
-         {/* Alamat lama sebelum ada portal. */}
-         <Route path="/absensi" element={<Pindah ke="/pengajar/absensi" />} />
-         <Route path="/hrd" element={<Pindah ke="/pengajar/hrd" />} />
-         <Route path="/dashboard-tentor" element={<Pindah ke="/pengajar/jadwal" />} />
+         {/* Web tentor (tampilan asli): alamat pendeknya. */}
+         <Route path="/absensi" element={<KeWebTentor halaman="absensi" />} />
+         <Route path="/hrd" element={<KeWebTentor halaman="hrd" />} />
+         <Route path="/dashboard-tentor" element={<KeWebTentor halaman="dashboard" />} />
          {/* Evaluasi diisi siswa lewat tautan / QR dari tentor, tanpa login. */}
-         <Route path="/evaluasi" element={<OlimpFallback><Evaluasi /></OlimpFallback>} />
+         <Route path="/evaluasi" element={<KeWebTentor halaman="evaluasi" />} />
 
          {/* ---- Web Olimp ---- */}
          {/* TIDAK memakai ProtectedRoute: itu memeriksa akun web PCV, sedangkan

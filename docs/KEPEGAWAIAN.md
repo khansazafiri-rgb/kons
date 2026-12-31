@@ -35,13 +35,28 @@ apa pun perannya ditolak di `/api/pcv/kpg/*`, dan sesinya disimpan di kunci brow
 |---|---|
 | Masuk, kode email, kata sandi | `/pengajar/masuk`, `/pengajar/akun` |
 | **Dashboard kinerja** (baru) | `/pengajar` |
-| Absen sesi & klaim tugas siswa, upload bukti, edit, riwayat | `/pengajar/absensi` |
-| Evaluasi siswa (bintang + pertanyaan bebas) | `/evaluasi` (publik, tanpa login) |
-| Panel HRD: ACC / revisi / tolak / hapus, ACC banyak, rekap, evaluasi "Perlu cek" | `/pengajar/hrd` |
-| Sheet Pelanggaran & Penghargaan (diisi HRD) | tab di `/pengajar/hrd` |
-| Daftar tentor, jadwal, kapasitas, alias nama, reschedule | `/pengajar/jadwal` |
+| Absen sesi & klaim tugas siswa, upload bukti, edit, riwayat | `/tentor/absensi.html` (pendek: `/absensi`) |
+| Evaluasi siswa (bintang + pertanyaan bebas) | `/tentor/evaluasi.html` (pendek: `/evaluasi`; publik, tanpa login) |
+| Panel HRD: ACC / revisi / tolak / hapus, ACC banyak, rekap, evaluasi "Perlu cek" | `/tentor/hrd.html` (pendek: `/hrd`) |
+| Pelanggaran & Penghargaan, tarif, akses, impor | Setelan HRD: `/pengajar/hrd` |
+| Daftar tentor, jadwal, kapasitas, alias nama, reschedule | `/tentor/dashboard.html` (pendek: `/dashboard-tentor`) |
 
-Alamat lama `/absensi`, `/pengajar/hrd`, dan `/dashboard-tentor` diarahkan ke portal.
+### Web tentor: tampilan asli (`/tentor/*.html`)
+
+Keempat halaman itu memakai **tampilan asli** (kaca gelap/terang) dan berdiri sendiri: tidak
+memuat React, CSS, header, atau login web siswa.
+
+- **Sumber tampilannya hanya satu:** HTML di `apps-script/`. Ubah di sana, lalu build web.
+  Jangan membuat ulang halamannya di React.
+- `apps/web/plugins/web-tentor/index.js` merakitnya saat build (dan `npm run dev`), termasuk
+  mengganti sedikit kalimat yang menyebut spreadsheet.
+- `apps/web/plugins/web-tentor/jembatan.js` menggantikan `google.script.run`: panggilan lama
+  (`apiKirimAbsen`, `apiAdminAbsen`, ...) diterjemahkan ke `/api/pcv/kpg/*`.
+- Login: email + kode 6 angka, seperti dulu. Akunnya sama dengan portal (`kpg_staf`), jadi
+  sekali masuk berlaku untuk semua halaman yang memang boleh dibuka.
+- `Absensi.jsx`, `Evaluasi.jsx`, `HrdAbsen.jsx`, dan `DashboardTentor.jsx` di
+  `apps/web/src/pages/kepegawaian/` adalah versi React sebelumnya dan tidak dipakai lagi.
+- Uji layar: `node apps/pocketbase/test/web-tentor.layar.mjs` (perlu Playwright dan hasil build).
 
 Dashboard kinerja hanya menampilkan data tentor yang sedang masuk: sesi, jam, honor, dan
 rating (periode berjalan, selama ini, 12 bulan terakhir), target semester, jenis kelas, dan
@@ -77,7 +92,7 @@ baru berdampingan.
 
 Perubahan perilaku yang perlu diketahui HRD:
 
-- Mengoreksi data dilakukan di `/pengajar/hrd`, bukan di sheet. Tab laporan ditulis ulang tiap
+- Mengoreksi data dilakukan di Panel HRD (`/hrd`), bukan di sheet. Tab laporan ditulis ulang tiap
   sinkron, jadi ketikan manual di sana akan hilang.
 - Ganti email tentor dilakukan di Staff Database. Server tidak pernah menulis ke sana.
 
@@ -210,7 +225,7 @@ Akun Google pemilik token perlu akses ini:
    data baru yang masuk ke sana.
 7. Impor data lama (bagian 5).
 8. Di **Tentor & akses**, pastikan tiap tentor punya email yang benar dan tidak ganda.
-9. Centang **Aktif**, lalu bagikan alamat `/pengajar` ke tentor.
+9. Centang **Aktif**, lalu bagikan alamat `/absensi` ke tentor.
 
 ## 5. Mengimpor data lama
 
