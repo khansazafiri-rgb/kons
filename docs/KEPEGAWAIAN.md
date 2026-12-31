@@ -33,7 +33,7 @@ apa pun perannya ditolak di `/api/pcv/kpg/*`, dan sesinya disimpan di kunci brow
 
 | Fitur | Halaman / rute |
 |---|---|
-| Masuk, kode email, kata sandi | `/pengajar/masuk`, `/pengajar/akun` |
+| Masuk, kode email, kata sandi | `/pengajar/masuk` (membuka `/tentor/masuk.html`), ganti sandi di `/pengajar/akun` |
 | **Dashboard kinerja** (baru) | `/pengajar` |
 | Absen sesi & klaim tugas siswa, upload bukti, edit, riwayat | `/tentor/absensi.html` (pendek: `/absensi`) |
 | Evaluasi siswa (bintang + pertanyaan bebas) | `/tentor/evaluasi.html` (pendek: `/evaluasi`; publik, tanpa login) |
@@ -52,7 +52,10 @@ memuat React, CSS, header, atau login web siswa.
   mengganti sedikit kalimat yang menyebut spreadsheet.
 - `apps/web/plugins/web-tentor/jembatan.js` menggantikan `google.script.run`: panggilan lama
   (`apiKirimAbsen`, `apiAdminAbsen`, ...) diterjemahkan ke `/api/pcv/kpg/*`.
-- Login: email + kode 6 angka, seperti dulu. Akunnya sama dengan portal (`kpg_staf`), jadi
+- Laman masuk `/tentor/masuk.html` (`plugins/web-tentor-masuk/`): pertama kali minta kode, buat
+  kata sandi, lalu pilih halaman; berikutnya cukup kata sandi. Gayanya dibaca dari `Style.html`
+  asli dan tidak mengubah keempat halaman. Uji: `node apps/pocketbase/test/web-tentor-masuk.layar.mjs`.
+- Login di halaman itu sendiri tetap: email + kode 6 angka, seperti dulu. Akunnya sama dengan portal (`kpg_staf`), jadi
   sekali masuk berlaku untuk semua halaman yang memang boleh dibuka.
 - `Absensi.jsx`, `Evaluasi.jsx`, `HrdAbsen.jsx`, dan `DashboardTentor.jsx` di
   `apps/web/src/pages/kepegawaian/` adalah versi React sebelumnya dan tidak dipakai lagi.
@@ -225,7 +228,7 @@ Akun Google pemilik token perlu akses ini:
    data baru yang masuk ke sana.
 7. Impor data lama (bagian 5).
 8. Di **Tentor & akses**, pastikan tiap tentor punya email yang benar dan tidak ganda.
-9. Centang **Aktif**, lalu bagikan alamat `/absensi` ke tentor.
+9. Centang **Aktif**, lalu bagikan alamat `/pengajar/masuk` ke tentor.
 
 ## 5. Mengimpor data lama
 
