@@ -4,7 +4,7 @@ import React, { useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import pbs from '@/lib/staffClient';
 import { kirim, pesanGalat } from '@/lib/kepegawaian';
-import { useKepalaPortal } from './Portal';
+import { LogoPengajar, TombolTema, useKepalaPortal } from './kepala';
 import { Isian, KELAS_ISIAN, Pesan, Tombol } from '../kepegawaian/ui';
 
 const staf = () => pbs.collection('kpg_staf');
@@ -65,14 +65,33 @@ export default function Masuk() {
   });
 
   const punyaSandi = !!pbs.authStore.record?.sandiDibuat;
-  const tautan = 'mt-3 w-full text-center text-xs font-bold text-maroon-600 underline';
+  const tautan = 'mt-3 min-h-[44px] w-full text-center text-xs font-bold text-maroon-600 underline';
 
   return (
-    <div className="grid min-h-screen place-items-center bg-stone-900 px-4 py-10">
-      <div className="w-full max-w-sm">
-        <h1 className="text-center font-display text-2xl font-semibold text-alba-50">PCV Pengajar</h1>
-        <p className="mb-5 mt-1 text-center text-xs text-stone-400">Portal internal staf PCV Classroom. Bukan untuk siswa.</p>
-        <div className="space-y-3 rounded-2xl bg-[#fff] p-5 shadow-float">
+    // Susunannya mengikuti halaman login utama (LoginPage).
+    <div className="grid min-h-screen bg-alba-50 lg:grid-cols-[1.1fr_1fr]">
+      <div className="hidden flex-col justify-between bg-maroon-texture p-12 text-alba-50 lg:flex">
+        <LogoPengajar light />
+        <div>
+          <h2 className="mb-5 max-w-md font-display text-4xl font-semibold leading-snug">Ruang kerja pengajar & staf PCV.</h2>
+          <ul className="max-w-sm space-y-3 text-sm text-alba-200">
+            {['Absensi mengajar dan status persetujuannya', 'Ringkasan kinerja dan jadwal mendatang', 'Panel HRD untuk yang diberi akses'].map((t) => (
+              <li key={t} className="flex gap-3">
+                <span aria-hidden className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-gold-400" />{t}
+              </li>
+            ))}
+          </ul>
+        </div>
+        <p className="text-xs text-alba-200/80">© {new Date().getFullYear()} PCV Classroom, Surabaya</p>
+      </div>
+
+      <main id="isi" className="relative flex items-center justify-center px-5 py-10 sm:px-6">
+        <div className="absolute right-4 top-4"><TombolTema /></div>
+        <div className="w-full max-w-sm">
+          <div className="mb-6 lg:hidden"><LogoPengajar /></div>
+          <h1 className="font-display text-2xl font-semibold text-stone-800">Masuk ke Portal Pengajar</h1>
+          <p className="mb-6 mt-1.5 text-sm text-stone-600">Khusus pengajar & staf PCV Classroom. Siswa masuk lewat web siswa.</p>
+          <div className="space-y-3">
           <Pesan jenis="galat">{galat}</Pesan>
 
           {langkah === 'sandi' && (
@@ -114,8 +133,9 @@ export default function Masuk() {
               {punyaSandi && <button type="button" className={tautan} onClick={() => navigate(tujuan, { replace: true })}>Lewati, pakai sandi lama</button>}
             </form>
           )}
+          </div>
         </div>
-      </div>
+      </main>
     </div>
   );
 }

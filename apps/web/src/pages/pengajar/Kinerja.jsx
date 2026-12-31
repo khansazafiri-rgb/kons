@@ -32,12 +32,12 @@ function GrafikBulanan({ bulan, tampilNominal }) {
         {namaBulan(bulan[i].bulan)}: <b className="text-stone-800">{u.teks(nilai[i])}</b>
       </p>
       <p className="mt-2 text-right text-[10px] text-stone-400">{puncak ? `tertinggi ${u.teks(puncak)}` : 'belum ada yang di-ACC'}</p>
-      <div className="flex h-36 items-end gap-0.5 border-b border-stone-300 border-t border-t-stone-100" onMouseLeave={() => setSorot(null)}>
+      <div className="flex h-36 items-end gap-0.5 border-b border-alba-300 border-t border-t-alba-200" onMouseLeave={() => setSorot(null)}>
         {bulan.map((b, n) => (
           <button key={b.bulan} type="button" aria-label={`${namaBulan(b.bulan)}: ${u.teks(nilai[n])}`}
             onMouseEnter={() => setSorot(n)} onFocus={() => setSorot(n)} onClick={() => setSorot(n)}
             className="flex h-full min-w-0 flex-1 items-end justify-center">
-            <span className={`block w-full max-w-6 rounded-t ${n === i ? 'bg-maroon-600' : 'bg-maroon-400'}`}
+            <span className={`block w-full max-w-6 rounded-t ${n === i ? 'bg-maroon-600 dark:bg-[#e06c62]' : 'bg-maroon-400 dark:bg-[#b9544c]'}`}
               style={{ height: puncak && nilai[n] ? `${Math.max((nilai[n] / puncak) * 100, 2)}%` : 0 }} />
           </button>
         ))}
@@ -74,8 +74,8 @@ function Batang({ label, nilai, dari, ket }) {
         <span className="min-w-0 text-stone-700">{label}</span>
         <span className="shrink-0 font-bold tabular-nums text-stone-800">{ket ?? `${nilai} / ${dari}`}</span>
       </div>
-      <div className="mt-1 h-2 rounded-full bg-maroon-100" role="img" aria-label={`${label}: ${ket ?? `${nilai} dari ${dari}`}`}>
-        <div className="h-2 rounded-full bg-maroon-400" style={{ width: `${dari ? Math.min((nilai / dari) * 100, 100) : 0}%` }} />
+      <div className="mt-1 h-2 rounded-full bg-maroon-100 dark:bg-[#4a2321]" role="img" aria-label={`${label}: ${ket ?? `${nilai} dari ${dari}`}`}>
+        <div className="h-2 rounded-full bg-maroon-400 dark:bg-[#d9736a]" style={{ width: `${dari ? Math.min((nilai / dari) * 100, 100) : 0}%` }} />
       </div>
     </div>
   );

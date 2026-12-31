@@ -43,7 +43,7 @@ export const Tombol = ({ gaya = 'utama', kecil, className = '', ...p }) => (
     className={`rounded-xl font-bold disabled:opacity-50 ${kecil ? 'px-3 py-1.5 text-xs' : 'px-4 py-2.5 text-[13px]'} ${GAYA[gaya]} ${className}`} />
 );
 
-export const KELAS_ISIAN = 'w-full rounded-xl border border-alba-300 bg-white px-3 py-2.5 text-sm text-stone-800 focus:border-maroon-400 focus:outline-none';
+export const KELAS_ISIAN = 'w-full rounded-xl border border-alba-300 bg-white dark:border-[#5c2521] dark:bg-[#241312] px-3 py-2.5 text-sm text-stone-800 focus:border-maroon-400 focus:outline-none';
 
 export const Isian = ({ label, ket, children, className = '' }) => (
   <label className={`block ${className}`}>
