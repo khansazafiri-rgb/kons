@@ -3,12 +3,14 @@ import { ChevronDown, Plus, Trash2 } from 'lucide-react';
 import pb from '@/lib/pocketbaseClient';
 import useUrlState from '@/lib/useUrlState';
 import { NAMA_JENIS, rupiah } from '@/lib/les';
+import LesSemester from './LesSemester';
 
 // Dashboard Admin -> Pendaftaran Les
 //
 //   Pesanan        : periksa bukti, terima atau tolak
-//   Akses Web      : aturan otomatis, batas soal tahun sebelumnya, pengecualian
-//   Isi Formulir   : harga, paket, rekening, syarat, buka/tutup
+//   Akses Web      : sistem kunci / aturan otomatis, pengecualian, kunci per siswa
+//   Isi Formulir   : harga, paket, rekening, syarat, Telegram, buka/tutup
+//   Ganti Semester : habiskan masa aktif akun lama (LesSemester.jsx)
 
 const JENIS = ['teori', 'reviewTeori', 'reviewPraktikum'];
 const FITUR = [['ppt', 'Baca PPT'], ['latihan', 'Soal tiap BAB'], ['tahunan', 'Soal tahun sebelumnya']];
@@ -49,9 +51,10 @@ function Pesanan({ namaMapel }) {
   };
 
   const proses = async (o, aksi) => {
-    const tanya = aksi === 'terima'
+    let tanya = aksi === 'terima'
       ? `Terima pendaftaran ${o.nama}? Akunnya langsung bisa dipakai dan akses webnya diisi sesuai aturan.`
       : `Tolak pendaftaran ${o.nama}? Akun yang belum pernah aktif akan dihapus.`;
+    if (o.program === 'kunci') tanya = `${aksi === 'terima' ? 'Terima' : 'Tolak'} pembelian kunci ${o.nama} (${rupiah(o.total)})?`;
     if (!window.confirm(tanya)) return;
     setSibuk(o.id); setMsg('');
     try {
@@ -82,19 +85,19 @@ function Pesanan({ namaMapel }) {
               <div>
                 <h3 className="font-semibold">{o.nama} <span className="font-normal text-stone-500">· {o.loginId}</span></h3>
                 <p className="text-xs text-stone-500">
-                  PCV-{o.id.slice(0, 6).toUpperCase()} · {o.created.slice(0, 10)} · {o.program === 'reguler' ? 'Reguler' : `Privat ${d.jumlahOrang} orang, ${d.mode}`}
-                  {o.groupName ? ` · kelompok ${o.groupName}` : ''}
+                  PCV-{o.id.slice(0, 6).toUpperCase()} · {o.created.slice(0, 10)} · {o.program === 'kunci' ? 'Beli kunci' : o.program === 'reguler' ? 'Reguler' : `Privat ${d.jumlahOrang} orang, ${d.mode}`}
+                  {o.groupName ? ` · kelompok ${o.groupName}` : ''}{d.daftarUlang ? ' · daftar ulang' : ''}
                 </p>
               </div>
               <b className="text-maroon-700">{rupiah(o.total)}</b>
             </div>
             <ul className="mt-2 text-sm">
               {(d.paket || []).map((p) => <li key={p.id}>{p.nama}: {(p.mapel || []).map(namaMapel).join(', ')}</li>)}
-              {(d.items || []).map((i) => <li key={i.subjectId + i.jenis}>{i.mapel}, {NAMA_JENIS[i.jenis]} × {i.jumlah}</li>)}
+              {(d.items || []).map((i) => <li key={i.subjectId + (i.jenis || '')}>{i.mapel}, {o.program === 'kunci' ? 'kunci' : NAMA_JENIS[i.jenis]} × {i.jumlah}</li>)}
             </ul>
             <div className="mt-3 flex flex-wrap gap-2">
               <button type="button" className={tipis} onClick={() => lihat(o, 'bukti')}>Bukti transfer</button>
-              <button type="button" className={tipis} onClick={() => lihat(o, 'follow')}>Bukti follow</button>
+              {o.follow && <button type="button" className={tipis} onClick={() => lihat(o, 'follow')}>Bukti follow</button>}
               {wa && <a className={tipis} target="_blank" rel="noopener noreferrer" href={`https://wa.me/${wa}`}>WhatsApp</a>}
               <button type="button" className={tipis} aria-expanded={buka === o.id} onClick={() => setBuka(buka === o.id ? '' : o.id)}>Detail <ChevronDown size={13} className="inline" /></button>
               {o.status === 'menunggu' && (
@@ -156,7 +159,53 @@ function PilihTahunan({ bab, nilai, ubah, label }) {
   );
 }
 
-function PerSiswa({ mapelIds, namaMapel, babTahunan }) {
+function KunciSiswa({ siswa, namaMapel, mapelIds }) {
+  const [saldo, setSaldo] = useState(null);
+  const [msg, setMsg] = useState('');
+  const muat = useCallback(() => {
+    pb.send(`/api/les/kunci/siswa?userId=${siswa.id}`, { method: 'GET', requestKey: null })
+      .then((r) => setSaldo(r.saldo || {}))
+      .catch((e) => setMsg(pesanGalat(e)));
+  }, [siswa.id]);
+  useEffect(() => { setSaldo(null); setMsg(''); muat(); }, [muat]);
+
+  const atur = async (sid, tambah) => {
+    setMsg('');
+    try {
+      await pb.send('/api/les/kunci/atur', { method: 'POST', body: { userId: siswa.id, subjectId: sid, tambah } });
+      muat();
+    } catch (e) { setMsg(pesanGalat(e)); }
+  };
+
+  const daftar = [...new Set([...Object.keys(saldo || {}), ...(siswa.teachingSubjects || [])])].filter((id) => mapelIds.includes(id) || saldo?.[id]);
+  return (
+    <div className="rounded-lg border border-stone-200 p-3">
+      <p className="text-sm font-semibold">Kunci siswa ini</p>
+      {saldo === null && !msg && <p className="text-xs text-stone-500">Memuat…</p>}
+      {saldo && !daftar.length && <p className="text-xs text-stone-500">Belum ada mata kuliah.</p>}
+      <ul className="mt-1 space-y-1.5">
+        {saldo && daftar.map((id) => {
+          const s = saldo[id];
+          return (
+            <li key={id} className="flex flex-wrap items-center justify-between gap-2 text-sm">
+              <span>
+                {namaMapel(id)}: <b>sisa {s?.sisa || 0}</b>
+                {s && <span className="text-xs text-stone-500"> · teori {s.gratisTeori} ({s.topik}/{s.total}), review {s.gratisReview}, beli {s.beli + s.bawaan}, admin {s.tambahan}, terpakai {s.terpakai}</span>}
+              </span>
+              <span className="flex gap-1">
+                <button type="button" className={tipis} aria-label={`Kurangi kunci ${namaMapel(id)}`} onClick={() => atur(id, -1)}>−1</button>
+                <button type="button" className={tipis} aria-label={`Tambah kunci ${namaMapel(id)}`} onClick={() => atur(id, 1)}>+1</button>
+              </span>
+            </li>
+          );
+        })}
+      </ul>
+      {msg && <p className="text-xs text-red-700 mt-1">{msg}</p>}
+    </div>
+  );
+}
+
+function PerSiswa({ mapelIds, namaMapel, babTahunan, pakaiKunci }) {
   const [cari, setCari] = useState('');
   const [hasil, setHasil] = useState([]);
   const [siswa, setSiswa] = useState(null);
@@ -205,6 +254,7 @@ function PerSiswa({ mapelIds, namaMapel, babTahunan }) {
       {siswa && (
         <div className="mt-3 space-y-3">
           <p className="text-sm font-semibold">{siswa.name} · {siswa.userId}</p>
+          {pakaiKunci && <KunciSiswa siswa={siswa} namaMapel={namaMapel} mapelIds={mapelIds} />}
           {mapelIds.map((id) => {
             const k = khusus[id] || {};
             const a = siswa.webAccess?.mapel?.[id];
@@ -245,9 +295,38 @@ function AksesWeb({ cfg, ubah, simpan, sibuk, mapelIds, namaMapel, babTahunan })
   const set = (patch) => ubah({ ...cfg, aturan: { ...a, ...patch } });
   const setMapel = (id, patch) => set({ matkul: { ...a.matkul, [id]: { ...(a.matkul?.[id] || {}), ...patch } } });
   const setProgram = (p, patch) => set({ program: { ...a.program, [p]: { ...a.program[p], ...patch } } });
+  const modeKunci = a.mode === 'kunci';
+  const k = a.kunci || {};
+  const setKunci = (patch) => set({ kunci: { ...k, ...patch } });
+  const programPakaiKunci = (p) => modeKunci && k.program?.[p] !== false;
 
   return (
     <div className="space-y-4">
+      <div className={kartu}>
+        <h3 className="font-semibold">Cara membuka soal tahun sebelumnya</h3>
+        {[['kunci', 'Sistem kunci: 1 kunci membuka 1 paket; PPT dan cicil BAB hanya untuk materi teori yang diambil'], ['paket', 'Aturan lama: akses penuh setelah minimal sekian pertemuan']].map(([v, l]) => (
+          <label key={v} className="flex items-start gap-2 text-sm mt-2">
+            <input type="radio" name="mode-akses" className="mt-1" checked={(a.mode === 'kunci' ? 'kunci' : 'paket') === v} onChange={() => set({ mode: v })} /> {l}
+          </label>
+        ))}
+        {modeKunci && (
+          <div className="mt-3 space-y-2 border-t border-stone-100 pt-3">
+            <label className="flex flex-wrap items-center gap-2 text-sm">
+              1 kunci gratis setiap materi teori mencapai
+              <input type="number" min="1" max="100" className={`${isian} w-20`} value={k.persen ?? 25} onChange={(e) => setKunci({ persen: Number(e.target.value) })} />
+              % dari seluruh materi mata kuliah
+            </label>
+            <p className="text-xs text-stone-500">Setiap sesi review ujian yang dibeli juga memberi 1 kunci.</p>
+            {[['reguler', 'Peserta reguler'], ['privat', 'Peserta privat']].map(([p, l]) => (
+              <label key={p} className="flex items-center gap-2 text-sm">
+                <input type="checkbox" checked={programPakaiKunci(p)} onChange={(e) => setKunci({ program: { ...k.program, [p]: e.target.checked } })} /> {l} juga memakai kunci
+              </label>
+            ))}
+          </div>
+        )}
+      </div>
+
+      {!modeKunci && (
       <div className={kartu}>
         <h3 className="font-semibold">Aturan privat: kapan akses penuh?</h3>
         <label className="mt-3 flex flex-wrap items-center gap-2 text-sm">
@@ -290,8 +369,9 @@ function AksesWeb({ cfg, ubah, simpan, sibuk, mapelIds, namaMapel, babTahunan })
           </div>
         </details>
       </div>
+      )}
 
-      {[['reguler', 'Peserta reguler', 'Mata kuliah yang dibuka mengikuti paket yang dibeli.'], ['privat', 'Peserta privat', 'Berlaku untuk mata kuliah yang sudah memenuhi aturan di atas.']].map(([p, judul, ket]) => (
+      {[['reguler', 'Peserta reguler', 'Mata kuliah yang dibuka mengikuti paket yang dibeli.'], ['privat', 'Peserta privat', modeKunci ? 'Berlaku untuk mata kuliah yang diambil.' : 'Berlaku untuk mata kuliah yang sudah memenuhi aturan di atas.']].map(([p, judul, ket]) => (
         <div key={p} className={kartu}>
           <h3 className="font-semibold">{judul}: dapat apa saja?</h3>
           <p className="text-xs text-stone-500">{ket}</p>
@@ -302,7 +382,7 @@ function AksesWeb({ cfg, ubah, simpan, sibuk, mapelIds, namaMapel, babTahunan })
               </label>
             ))}
           </div>
-          {a.program[p].fitur?.tahunan !== false && (
+          {a.program[p].fitur?.tahunan !== false && !programPakaiKunci(p) && (
             <div className="mt-3 grid sm:grid-cols-2 gap-3">
               {mapelIds.map((id) => (
                 <div key={id}>
@@ -325,7 +405,7 @@ function AksesWeb({ cfg, ubah, simpan, sibuk, mapelIds, namaMapel, babTahunan })
       ))}
 
       <button type="button" className={utama} disabled={sibuk} onClick={() => simpan(true)}>Simpan &amp; terapkan ke semua siswa les</button>
-      <PerSiswa mapelIds={mapelIds} namaMapel={namaMapel} babTahunan={babTahunan} />
+      <PerSiswa mapelIds={mapelIds} namaMapel={namaMapel} babTahunan={babTahunan} pakaiKunci={modeKunci} />
     </div>
   );
 }
@@ -333,6 +413,14 @@ function AksesWeb({ cfg, ubah, simpan, sibuk, mapelIds, namaMapel, babTahunan })
 // ---------------------------------------------------------------- Isi Formulir
 
 function IsiFormulir({ cfg, ubah, simpan, sibuk, subjects, namaMapel }) {
+  const [tes, setTes] = useState('');
+  const tesTelegram = async () => {
+    setTes('Mengirim…');
+    try {
+      await pb.send('/api/les/telegram/tes', { method: 'POST' });
+      setTes('Terkirim. Cek grupnya.');
+    } catch (e) { setTes(pesanGalat(e)); }
+  };
   const set = (patch) => ubah({ ...cfg, ...patch });
   const setList = (key, i, patch) => set({ [key]: cfg[key].map((x, j) => (j === i ? { ...x, ...patch } : x)) });
   const siap = cfg.rekening.nomor && cfg.tnc.trim();
@@ -357,6 +445,27 @@ function IsiFormulir({ cfg, ubah, simpan, sibuk, subjects, namaMapel }) {
         ))}
         <label className="text-sm">WhatsApp admin (format 628…)<input className={`${isian} w-full mt-1`} value={cfg.wa || ''} onChange={(e) => set({ wa: e.target.value })} /></label>
         <label className="text-sm sm:col-span-2">Syarat &amp; ketentuan<textarea className={`${isian} w-full mt-1`} rows={8} value={cfg.tnc} onChange={(e) => set({ tnc: e.target.value })} /></label>
+        <label className="text-sm sm:col-span-2">Pernyataan yang harus dicentang siswa (satu baris satu pernyataan)
+          <textarea className={`${isian} w-full mt-1`} rows={5} value={(cfg.persetujuan || []).join('\n')} onChange={(e) => set({ persetujuan: e.target.value.split('\n') })} />
+        </label>
+      </div>
+
+      <div className={`${kartu} space-y-2`}>
+        <h3 className="font-semibold">Konfirmasi lewat Telegram</h3>
+        <p className="text-xs text-stone-500">Pendaftaran dan pembelian kunci baru dikirim ke grup ini dengan tombol Terima/Tolak. Botnya sama dengan bot Peminjaman / Catatan Olimp: masukkan bot ke grup, lalu isi Chat ID grupnya. Semua anggota grup bisa menekan tombol. Kosongkan untuk mematikan.</p>
+        <input className={`${isian} w-full`} aria-label="Chat ID grup admin les" placeholder="-100…" value={cfg.telegramChatIds || ''} onChange={(e) => set({ telegramChatIds: e.target.value })} />
+        <div className="flex flex-wrap items-center gap-2">
+          <button type="button" className={tipis} onClick={tesTelegram}>Kirim pesan uji</button>
+          <span className="text-xs text-stone-500">{tes || 'Simpan formulir dulu sebelum menguji.'}</span>
+        </div>
+      </div>
+
+      <div className={kartu}>
+        <label className="flex flex-wrap items-center gap-2 text-sm font-semibold">
+          Harga 1 kunci (Rp)
+          <input type="number" min="0" step="5000" className={`${isian} w-32`} value={cfg.hargaKunci ?? 100000} onChange={(e) => set({ hargaKunci: Number(e.target.value) })} />
+        </label>
+        <p className="text-xs text-stone-500 mt-1">Harga khusus per mata kuliah diisi di tabel paling bawah.</p>
       </div>
 
       <div className={`${kartu} overflow-x-auto`}>
@@ -440,10 +549,10 @@ function IsiFormulir({ cfg, ubah, simpan, sibuk, subjects, namaMapel }) {
       </div>
 
       <div className={`${kartu} overflow-x-auto`}>
-        <h3 className="font-semibold">Batas pertemuan sekali daftar</h3>
+        <h3 className="font-semibold">Batas pertemuan sekali daftar dan harga kunci per mata kuliah</h3>
         <p className="text-xs text-stone-500 mb-2">Kelas teori mengikuti jumlah BAB di web. Angka teori di sini dipakai hanya kalau BAB-nya belum ada.</p>
         <table className="text-sm">
-          <thead><tr className="text-left"><th className="pr-3">Mata kuliah</th><th>Review teori</th><th>Review praktikum</th><th>Teori (cadangan)</th></tr></thead>
+          <thead><tr className="text-left"><th className="pr-3">Mata kuliah</th><th>Review teori</th><th>Review praktikum</th><th>Teori (cadangan)</th><th>Harga kunci</th><th>Tanpa kelas teori</th></tr></thead>
           <tbody>
             {[...new Set(cfg.kampus.flatMap(mapelKampus))].map((id) => (
               <tr key={id}>
@@ -453,6 +562,12 @@ function IsiFormulir({ cfg, ubah, simpan, sibuk, subjects, namaMapel }) {
                     <input type="number" min="0" max={maks} className={`${isian} w-24`} aria-label={`${key} ${namaMapel(id)}`} value={cfg.matkul[id]?.[key] ?? (key === 'maksTeori' ? 20 : 0)} onChange={(e) => set({ matkul: { ...cfg.matkul, [id]: { ...cfg.matkul[id], [key]: Number(e.target.value) } } })} />
                   </td>
                 ))}
+                <td className="p-1">
+                  <input type="number" min="0" step="5000" className={`${isian} w-28`} placeholder={String(cfg.hargaKunci ?? 100000)} aria-label={`Harga kunci ${namaMapel(id)}`} value={cfg.matkul[id]?.hargaKunci || ''} onChange={(e) => set({ matkul: { ...cfg.matkul, [id]: { ...cfg.matkul[id], hargaKunci: Number(e.target.value) } } })} />
+                </td>
+                <td className="p-1 text-center">
+                  <input type="checkbox" aria-label={`${namaMapel(id)} tanpa kelas teori`} checked={!!cfg.matkul[id]?.tanpaTeori} onChange={(e) => set({ matkul: { ...cfg.matkul, [id]: { ...cfg.matkul[id], tanpaTeori: e.target.checked } } })} />
+                </td>
               </tr>
             ))}
           </tbody>
@@ -499,7 +614,9 @@ export default function PendaftaranLes() {
   const simpan = async (terapkan) => {
     setSibuk(true); setMsg('Menyimpan…');
     try {
-      await pb.collection('les_config').update(rec.id, { data: cfg });
+      const rapi = { ...cfg, persetujuan: (cfg.persetujuan || []).map((x) => x.trim()).filter(Boolean) };
+      await pb.collection('les_config').update(rec.id, { data: rapi });
+      setCfg(rapi);
       if (terapkan) {
         const r = await pb.send('/api/les/hitung-ulang', { method: 'POST' });
         setMsg(`Tersimpan. Akses ${r.jumlah} siswa dihitung ulang.`);
@@ -512,7 +629,7 @@ export default function PendaftaranLes() {
   return (
     <div>
       <div className="flex flex-wrap gap-2 mb-4">
-        {[['pesanan', 'Pesanan'], ['akses', 'Akses Web'], ['form', 'Isi Formulir']].map(([v, l]) => (
+        {[['pesanan', 'Pesanan'], ['akses', 'Akses Web'], ['form', 'Isi Formulir'], ['semester', 'Ganti Semester']].map(([v, l]) => (
           <button key={v} type="button" onClick={() => setSub(v)} className={sub === v ? utama : tipis}>{l}</button>
         ))}
       </div>
@@ -521,6 +638,7 @@ export default function PendaftaranLes() {
       {sub !== 'pesanan' && !cfg && <p className="text-sm text-stone-500">Memuat…</p>}
       {sub === 'akses' && cfg && <AksesWeb cfg={cfg} ubah={ubah} simpan={simpan} sibuk={sibuk} mapelIds={mapelIds} namaMapel={namaMapel} babTahunan={babTahunan} />}
       {sub === 'form' && cfg && <IsiFormulir cfg={cfg} ubah={ubah} simpan={simpan} sibuk={sibuk} subjects={subjects} namaMapel={namaMapel} />}
+      {sub === 'semester' && cfg && <LesSemester bukaDaftar={!!cfg.buka} />}
     </div>
   );
 }

@@ -23,6 +23,9 @@ function jelaskanGalat(err) {
   if (/belum diverifikasi/i.test(pesan)) {
     return { judul: 'Pendaftaranmu masih menunggu persetujuan', isi: pesan, langkah: 'Kalau sudah lebih dari sehari, hubungi admin.', wa: true };
   }
+  if (/masa aktif/i.test(pesan)) {
+    return { judul: 'Masa aktif semester lalu sudah habis', isi: pesan, langkah: '', daftar: true, wa: false };
+  }
   if (/dinonaktifkan/i.test(pesan)) {
     return { judul: 'Akun dinonaktifkan', isi: pesan, langkah: 'Hubungi admin untuk mengaktifkan kembali.', wa: true };
   }
@@ -173,6 +176,7 @@ export default function LoginPage() {
                 <p className="font-bold text-maroon-800">{galat.judul}</p>
                 <p className="mt-1 leading-relaxed">{galat.isi}</p>
                 {galat.langkah && <p className="mt-1 leading-relaxed">{galat.langkah}</p>}
+                {galat.daftar && <Link to="/daftar" className="mt-2 inline-block font-bold text-maroon-700 underline">Daftar ulang di sini</Link>}
                 {galat.wa && (
                   <a href={WA_ADMIN} target="_blank" rel="noopener noreferrer" className="mt-2 inline-flex min-h-[40px] items-center gap-1.5 font-bold text-green-800 underline underline-offset-2">
                     <MessageCircle size={15} aria-hidden /> Chat admin di WhatsApp<span className="sr-only"> (tab baru)</span>

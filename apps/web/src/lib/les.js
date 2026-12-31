@@ -31,3 +31,10 @@ export function boleh(batas, subjectId, chapterId, jenis) {
   const daftar = jenis === 'tahunan' ? a.tahunan : a.bab;
   return !daftar || daftar.includes(chapterId);
 }
+
+// Sistem kunci: paket soal tahun sebelumnya yang ada di kelas siswa tapi belum
+// dibuka dengan kunci.
+export const terkunci = (batas, subjectId, chapterId) => {
+  const a = batas?.[subjectId];
+  return !!(a?.kunci && a.fitur?.tahunan && !boleh(batas, subjectId, chapterId, 'tahunan'));
+};

@@ -6,6 +6,8 @@ import pb from '@/lib/pocketbaseClient';
 import { useAuth } from '@/context/AuthContext';
 import { GAMBAR, sampulMataKuliah } from '@/lib/gambar';
 import { NAMA_JENIS, ambilConfigLes, rupiah, tarif } from '@/lib/les';
+import Syarat from './Syarat';
+import Rincian, { KunciGratis } from './Rincian';
 import './les.css';
 
 // PENDAFTARAN LES (sekaligus membuat akun web)
@@ -67,6 +69,7 @@ function KartuMapel({ cfg, id, orang, mode, pilihan, ubah }) {
         <h3 className="font-display text-lg font-semibold">{m.nama}</h3>
       </div>
 
+      {m.maks.teori > 0 && (
       <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
         <div>
           <p className="font-semibold text-sm">{NAMA_JENIS.teori}</p>
@@ -74,7 +77,8 @@ function KartuMapel({ cfg, id, orang, mode, pilihan, ubah }) {
         </div>
         <Stepper nilai={jumlahTeori} min={dicentang} maks={m.maks.teori} label={`${NAMA_JENIS.teori} ${m.nama}`} ubah={(v) => setTeori({ ...teori, bebas: v - dicentang })} />
       </div>
-      {m.bab.length > 0 && (
+      )}
+      {m.maks.teori > 0 && m.bab.length > 0 && (
         <>
           <button type="button" onClick={() => setBuka((v) => !v)} aria-expanded={buka} className="mt-3 w-full flex items-center justify-between rounded-xl border border-maroon-200 px-4 py-2.5 text-sm font-semibold text-maroon-600">
             <span>Pilih materi teori <span className="font-normal text-stone-500">({Object.keys(teori.bab).length} dari {m.bab.length})</span></span>
@@ -171,6 +175,14 @@ export default function DaftarLes() {
     ? paketReguler.filter((r) => f.paket.includes(r.id)).reduce((a, r) => a + r.promo, 0)
     : items.reduce((a, i) => a + i.sub, 0);
   const adaPilihan = f.program === 'reguler' ? f.paket.length > 0 : items.length > 0;
+  const paketDipilih = f.program === 'reguler' ? paketReguler.filter((r) => f.paket.includes(r.id)) : [];
+  // Bentuk pesanan yang dikirim ke server (dipakai juga untuk pratinjau kunci).
+  const pesanan = {
+    kampus: f.kampus, program: f.program, jumlahOrang: f.jumlahOrang, mode: f.mode, paket: f.paket,
+    items: items.map((i) => (i.jenis === 'teori'
+      ? { subjectId: i.subjectId, jenis: i.jenis, bab: i.bab, bebas: i.bebas }
+      : { subjectId: i.subjectId, jenis: i.jenis, jumlah: i.jumlah })),
+  };
   const perluGrup = f.program === 'privat' && orang > 1;
 
   const kurang = () => {
@@ -208,10 +220,7 @@ export default function DaftarLes() {
       pilih: undefined,
       password2: undefined,
       tahuDari: f.tahuDari === 'Lainnya' ? f.tahuLain : f.tahuDari,
-      items: Object.values(items.reduce((o, i) => {
-        o[i.subjectId + i.jenis] = i.jenis === 'teori' ? { subjectId: i.subjectId, jenis: i.jenis, bab: i.bab, bebas: i.bebas } : { subjectId: i.subjectId, jenis: i.jenis, jumlah: i.jumlah };
-        return o;
-      }, {})),
+      items: pesanan.items,
     };
     const badan = new FormData();
     badan.append('data', JSON.stringify(data));
@@ -257,6 +266,12 @@ export default function DaftarLes() {
             ? 'Setelah admin memeriksa pembayaranmu, aksesnya langsung bertambah di akunmu.'
             : <>Setelah admin memeriksa pembayaranmu, masuk ke web PCV dengan Login ID <b>{f.loginId}</b> dan password yang kamu buat tadi.</>}
         </p>
+        {hasil.kunci?.length > 0 && (
+          <div className="mt-4 inline-block text-left">
+            <KunciGratis daftar={hasil.kunci} persen={cfg.persenKunci} />
+            <p className="mt-1 text-xs text-stone-500">Kunci masuk ke akunmu setelah pembayaran dikonfirmasi.</p>
+          </div>
+        )}
         <div className="mt-6 flex flex-wrap justify-center gap-3">
           <a className={tombol} target="_blank" rel="noopener noreferrer" href={waLink(cfg.wa, `Halo Admin PCV, saya ${hasil.nama} sudah mendaftar les.\nNomor: ${hasil.nomor}\nTotal: ${rupiah(hasil.total)}`)}>Konfirmasi ke admin</a>
           <Link to="/" className={tombolTipis}>Ke beranda</Link>
@@ -266,7 +281,7 @@ export default function DaftarLes() {
   }
 
   const langkah = ['Kampus', 'Program', 'Kelas', 'Data & bayar'];
-  const bolehKe = [true, !!kampus, !!kampus && !!f.program, !!kampus && !!f.program && adaPilihan];
+  const bolehKe = [true, !!kampus, !!kampus && !!f.program, !!kampus && !!f.program && adaPilihan && f.setuju];
   const nav = (lanjut) => (
     <div className="flex justify-between gap-3 pt-2">
       <button type="button" className={tombolTipis} onClick={() => setStep(step - 1)}>Kembali</button>
@@ -398,7 +413,8 @@ export default function DaftarLes() {
               <p className="text-xs text-stone-600">Kalau nanti mau menambah kelas lagi, masuk ke akunmu lalu ikuti alur ini sekali lagi.</p>
             </>
           )}
-          <div className="les-kaca flex items-center justify-between"><span className="text-sm font-semibold">Total</span><b className="text-xl text-maroon-600">{rupiah(total)}</b></div>
+          <Rincian cfg={cfg} data={pesanan} paket={paketDipilih} items={items} total={total} />
+          <Syarat cfg={cfg} setuju={f.setuju} ubah={(v) => set({ setuju: v })} />
           {nav(true)}
         </>
       )}
@@ -406,11 +422,11 @@ export default function DaftarLes() {
       {step === 3 && (
         <>
           <h1 className="font-display text-2xl font-semibold">Data dan pembayaran</h1>
-          <div className="les-kaca">
-            <h2 className="font-semibold mb-2">Syarat dan ketentuan</h2>
-            <p className="text-sm text-stone-600 whitespace-pre-line max-h-40 overflow-y-auto">{cfg.tnc || 'Belum diisi admin.'}</p>
-            <label className="mt-3 flex items-start gap-2 text-sm font-semibold"><input type="checkbox" className="mt-1" checked={f.setuju} onChange={(e) => set({ setuju: e.target.checked })} /> Saya sudah membaca dan setuju.</label>
-          </div>
+          {!siswa && (
+            <p className="les-kaca text-sm">
+              Pernah terdaftar semester lalu? Isi <b>Login ID, email, dan password yang lama</b> supaya akunmu dipakai lagi.
+            </p>
+          )}
 
           <div className="les-kaca grid sm:grid-cols-2 gap-3">
             {siswa ? (
@@ -456,6 +472,8 @@ export default function DaftarLes() {
             <Isian label="Mekanisme les"><textarea className="les-isian" rows={2} value={f.mekanisme} onChange={isi('mekanisme')} /></Isian>
             <Isian label="Harapan saat les"><textarea className="les-isian" rows={2} value={f.harapan} onChange={isi('harapan')} /></Isian>
           </div>
+
+          <Rincian cfg={cfg} data={pesanan} paket={paketDipilih} items={items} total={total} />
 
           <div className="les-kaca grid sm:grid-cols-2 gap-3">
             <div className="sm:col-span-2">

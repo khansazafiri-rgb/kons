@@ -7,6 +7,7 @@ import useUrlState from '@/lib/useUrlState';
 import { muatDetailMataKuliah, muatMataKuliah, STATUS, tautan } from '@/lib/belajar';
 import { BatangProgres, Jejak, KerangkaMemuat, KotakKosong, StatusPill } from '@/components/belajar/UiBelajar';
 import GambarObjek from '@/components/GambarObjek';
+import KunciDialog, { SisaKunci, useKunci } from '@/components/les/KunciDialog';
 import { GAMBAR, sampulMataKuliah } from '@/lib/gambar';
 
 const FILTER = [
@@ -121,10 +122,16 @@ export default function DetailMataKuliah() {
   const [filter, setFilter] = useUrlState('lihat', 'semua');
   const [babSorot] = useUrlState('bab', '');
   const [cari, setCari] = useState('');
+  const [kunci, muatKunci] = useKunci(role === 'student' && !!user?.id);
+  const [dialogKunci, setDialogKunci] = useState(null);
+  const [segar, setSegar] = useState(0); // muat ulang setelah paket dibuka
+
+  useEffect(() => {
+    setData(null);
+  }, [subjectId]);
 
   useEffect(() => {
     let alive = true;
-    setData(null);
     setGalat('');
     (async () => {
       try {
@@ -140,7 +147,7 @@ export default function DetailMataKuliah() {
       }
     })();
     return () => { alive = false; };
-  }, [subjectId, user, role]);
+  }, [subjectId, user, role, segar]);
 
   useEffect(() => {
     if (data?.subject?.name) document.title = `${data.subject.name} · PCV Classroom`;
@@ -294,12 +301,29 @@ export default function DetailMataKuliah() {
                 <p className="mb-4 text-sm text-stone-600">
                   Soal dari ujian sebelumnya, dikelompokkan per paket. Bisa dikerjakan dengan timer (Mode Simulasi), mode learning, atau langsung baca pembahasannya.
                 </p>
+                <div className="mb-4">
+                  <SisaKunci data={kunci} subjectId={subjectId} onBeli={() => setDialogKunci({ subjectId, mapel: data.subject.name })} />
+                </div>
                 {data.tahunLalu.length === 0 ? (
                   <KotakKosong gambar={GAMBAR.fitur.soalTahunLalu} judul="Belum ada soal tahun sebelumnya" isi="Untuk kampusmu belum ada paket soal tahun sebelumnya di mata kuliah ini." />
                 ) : (
                   <ul className="grid gap-3 sm:grid-cols-2">
                     {data.tahunLalu.map((t) => (
                       <li key={t.id}>
+                        {t.kunci ? (
+                          <button
+                            type="button"
+                            onClick={() => setDialogKunci({ subjectId, mapel: data.subject.name, chapterId: t.id, judul: t.title })}
+                            className="flex w-full min-h-[64px] items-center gap-3 rounded-xl border border-dashed border-maroon-200 bg-white p-4 text-left transition-colors hover:border-maroon-400"
+                          >
+                            <Lock size={18} aria-hidden className="shrink-0 text-maroon-600" />
+                            <span className="min-w-0 flex-1">
+                              <span className="block truncate text-sm font-bold text-stone-800">{t.title}</span>
+                              {t.kelompok && <span className="block text-xs text-stone-500">{t.kelompok}</span>}
+                            </span>
+                            <span className="shrink-0 text-xs font-bold text-maroon-600">Gunakan kuncimu</span>
+                          </button>
+                        ) : (
                         <Link
                           to={t.ke || tautan.tahunLalu(subjectId, t.id)}
                           className="flex min-h-[64px] items-center gap-3 rounded-xl border border-alba-200 bg-white p-4 transition-colors hover:border-maroon-300"
@@ -311,6 +335,7 @@ export default function DetailMataKuliah() {
                           </span>
                           <StatusPill status={t.status} label={t.status === STATUS.SELESAI ? `Selesai${t.nilai !== null ? ` · ${t.nilai}` : ''}` : t.status === STATUS.PROSES ? 'Lanjutkan' : 'Belum dikerjakan'} />
                         </Link>
+                        )}
                       </li>
                     ))}
                   </ul>
@@ -320,6 +345,13 @@ export default function DetailMataKuliah() {
           </>
         )}
       </main>
+      <KunciDialog
+        target={dialogKunci}
+        data={kunci}
+        muat={muatKunci}
+        onTutup={() => setDialogKunci(null)}
+        onDibuka={() => setSegar((n) => n + 1)}
+      />
     </div>
   );
 }

@@ -186,6 +186,7 @@ routerAdd("POST", "/api/les/daftar", (e) => {
       bankAsal: teks(p.bankAsal),
       paket: hasil.paket,
       items: hasil.items,
+      daftarUlang: !!lama,
     });
     tx.save(o);
     orderId = o.id;

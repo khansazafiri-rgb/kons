@@ -2,7 +2,8 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { ArrowLeft, BookOpen, History, ListChecks, Lock, Timer, Trophy } from 'lucide-react';
 import Header, { bumpStreak, fetchEnrolledSubjectIds } from '@/components/Header';
-import { ambilBatas, boleh as bolehBuka } from '@/lib/les';
+import { ambilBatas, boleh as bolehBuka, terkunci } from '@/lib/les';
+import KunciDialog, { SisaKunci, useKunci } from '@/components/les/KunciDialog';
 import pb from '@/lib/pocketbaseClient';
 import { useAuth } from '@/context/AuthContext';
 import QuestionRunner, { semuaEsai } from '@/components/QuestionRunner';
@@ -38,6 +39,8 @@ export default function SimulasiCBT() {
  const [sectionPerMk, setSectionPerMk] = useState({}); // { subjectId: [{id,title}] section, urut }
  const [babSelesai, setBabSelesai] = useState(() => new Set()); // id BAB yang sudah dituntaskan
  const [refreshKey, setRefreshKey] = useState(0);
+ const [kunci, muatKunci] = useKunci(role === 'student' && !!user?.id);
+ const [dialogKunci, setDialogKunci] = useState(null);
  const [enrolled, setEnrolled] = useState(null);
 
  // Auto-scroll mengikuti pilihan (mata kuliah → BAB → mode → mulai)
@@ -80,7 +83,8 @@ export default function SimulasiCBT() {
        });
        const asalKuliah = String(user?.asalKuliah || '').trim();
        const batas = await ambilBatas(user, role);
-       const babBoleh = semuaBab.filter((c) => cocokUniversitas(c.universities, asalKuliah) && bolehBuka(batas, c.subject, c.id, 'tahunan'));
+       const babBoleh = semuaBab.filter((c) => cocokUniversitas(c.universities, asalKuliah)
+         && (bolehBuka(batas, c.subject, c.id, 'tahunan') || terkunci(batas, c.subject, c.id)));
        const bolehIds = new Set(babBoleh.map((c) => c.id));
 
        const cbtQs = await pb.collection('questions').getFullList({ filter: "type = 'cbt'", fields: 'subject,chapter' });
@@ -90,7 +94,7 @@ export default function SimulasiCBT() {
        babBoleh.forEach((c) => {
          if (!adaSoal.has(c.id)) return;
          if (!perMk[c.subject]) perMk[c.subject] = [];
-         perMk[c.subject].push({ id: c.id, title: c.title, section: c.section || '', acak: !!c.acakSoal });
+         perMk[c.subject].push({ id: c.id, title: c.title, section: c.section || '', acak: !!c.acakSoal, kunci: terkunci(batas, c.subject, c.id) });
        });
        setBabPerMk(perMk);
 
@@ -265,6 +269,14 @@ export default function SimulasiCBT() {
  };
  const start = () => jaga(mulaiPengerjaan);
 
+ // Paket terkunci (atau beli kunci saja kalau cid kosong).
+ const tanyaKunci = (cid) => setDialogKunci({
+   subjectId,
+   mapel: subjects.find((s) => s.id === subjectId)?.name || 'Mata kuliah',
+   chapterId: cid || '',
+   judul: cid ? (babPerMk[subjectId] || []).find((b) => b.id === cid)?.title : '',
+ });
+
  const mulaiPengerjaan = async () => {
    if (!subjectId || !chapterId || !mode) return;
    if (enrolled && !enrolled.includes(subjectId)) {
@@ -272,7 +284,12 @@ export default function SimulasiCBT() {
      return;
    }
 
-   if (!bolehBuka(await ambilBatas(user, role), subjectId, chapterId, 'tahunan')) {
+   const batas = await ambilBatas(user, role);
+   if (terkunci(batas, subjectId, chapterId)) {
+     tanyaKunci(chapterId);
+     return;
+   }
+   if (!bolehBuka(batas, subjectId, chapterId, 'tahunan')) {
      alert('BAB ini belum termasuk akses akunmu. Hubungi admin kalau ini keliru.');
      return;
    }
@@ -593,7 +610,10 @@ export default function SimulasiCBT() {
 
          {subjectId && (
            <div ref={babRef} className="animate-fade-in scroll-mt-24">
-             <label className="block text-sm font-bold text-stone-700 mb-2">2. Pilih BAB Soal</label>
+             <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+               <label className="block text-sm font-bold text-stone-700">2. Pilih BAB Soal</label>
+               <SisaKunci data={kunci} subjectId={subjectId} onBeli={() => tanyaKunci('')} />
+             </div>
              {babOfSubject.length === 0 ? (
                <p className="text-sm text-stone-400">Belum ada BAB soal tahun sebelumnya untuk mata kuliah ini di kampusmu.</p>
              ) : (
@@ -616,8 +636,8 @@ export default function SimulasiCBT() {
                          return (
                            <button
                              key={b.id}
-                             onClick={() => { setChapterId(b.id); scrollToRef(modeRef); }}
-                             title={done ? 'Sudah pernah kamu kerjakan' : 'Soal tersedia'}
+                             onClick={() => { if (b.kunci) { tanyaKunci(b.id); return; } setChapterId(b.id); scrollToRef(modeRef); }}
+                             title={b.kunci ? 'Terkunci: buka dengan 1 kunci' : done ? 'Sudah pernah kamu kerjakan' : 'Soal tersedia'}
                              className={`flex items-center justify-between gap-3 rounded-xl border px-4 py-3 text-left text-sm font-bold transition-all ${
                                dipilih
                                  ? 'border-maroon-600 bg-maroon-600 text-alba-50 shadow-sm'
@@ -625,7 +645,9 @@ export default function SimulasiCBT() {
                              }`}
                            >
                              <span className="min-w-0 line-clamp-2">{b.title}</span>
-                             {done && <span className="shrink-0 text-[11px]">✅</span>}
+                             {b.kunci
+                               ? <span className="shrink-0 inline-flex items-center gap-1 text-[11px]"><Lock size={13} /> Buka dengan kunci</span>
+                               : done && <span className="shrink-0 text-[11px]">✅</span>}
                            </button>
                          );
                        })}
@@ -706,6 +728,13 @@ export default function SimulasiCBT() {
        </div>
 
      </div>
+     <KunciDialog
+       target={dialogKunci}
+       data={kunci}
+       muat={muatKunci}
+       onTutup={() => setDialogKunci(null)}
+       onDibuka={(t) => { setRefreshKey((n) => n + 1); setChapterId(t.chapterId); scrollToRef(modeRef); }}
+     />
    </div>
  );
 }
