@@ -11,17 +11,34 @@ ke web PCV dan PocketBase. Tidak ada Apps Script yang perlu jalan untuk dua modu
 |---|---|---|
 | Tentor | email di Staff Database + kode 6 digit | akun portal (`kpg_staf`) dengan email yang sama di Staff Database, tentor aktif |
 | Siswa | form evaluasi tanpa login | sama: halaman publik (link sesi / link tentor / link umum) |
-| HRD | pemilik & Editor spreadsheet absensi; peran HRD di sheet Akses | daftar akses `kpg_akses` peran `HRD` (atau superuser PocketBase) |
-| Input | sheet Akses | `kpg_akses` peran `INPUT`: kapasitas, nama alias, catat/batal reschedule |
-| Lihat | sheet Akses | `kpg_akses` peran `LIHAT`: dashboard saja |
+| CEO | pemilik spreadsheet | `kpg_staf.peran` = `CEO`: sama persis dengan HRD |
+| HRD | pemilik & Editor spreadsheet absensi; peran HRD di sheet Akses | `kpg_staf.peran` = `HRD` (atau superuser PocketBase): semuanya |
+| Manager | sheet Akses (Input) | `kpg_staf.peran` = `MANAGER`: jadwal tentor (kapasitas, alias, reschedule), ACC/revisi/tolak absen, lihat rekap gaji |
+
+### Mengatur peran
+
+Di dashboard PocketBase (`/_/`) → collection **`kpg_staf`** → klik orangnya → pilih **peran**:
+`CEO`, `HRD`, `MANAGER`, atau `TENTOR`. Berlaku seketika. Bisa juga dari portal: menu **HRD →
+Akses**.
+
+- Tentor aktif otomatis dapat akun berperan `TENTOR` setiap **Tarik Staff Database**.
+- Menu tentor (Kinerja, Absensi) selalu mengikuti Staff Database, bukan kolom peran. Jadi
+  tentor yang juga Manager tetap punya keduanya. `TENTOR` sendiri tidak memberi hak tambahan.
+- Orang baru yang bukan tentor: **HRD → Akses** (paling mudah), atau **New record** di
+  `kpg_staf` (isi email, peran, dan kata sandi apa saja; dia membuat sandinya sendiri lewat
+  **Pertama kali masuk / lupa sandi**).
+- Manager tidak bisa mengubah peran, setelan, pelanggaran, penghargaan, evaluasi, memutus poin
+  reschedule, atau menghapus absen.
+- Dulu ada akses `Input` dan `Lihat`. Keduanya dihapus: saat update, akunnya tetap ada tanpa
+  peran, pilih lagi perannya.
 
 ### Portal pengajar (`/pengajar`)
 
 Staf punya akun sendiri (`kpg_staf`), terpisah dari akun web siswa dan admin. Akun `users`
 apa pun perannya ditolak di `/api/pcv/kpg/*`, dan sesinya disimpan di kunci browser sendiri.
 
-- **Yang bisa masuk:** email tentor aktif di Staff Database, atau email di daftar akses
-  (`kpg_akses`). Tidak ada pendaftaran sendiri.
+- **Yang bisa masuk:** email tentor aktif di Staff Database, atau akun berperan `CEO`, `HRD`,
+  atau `MANAGER`. Tidak ada pendaftaran sendiri.
 - **Satu pintu masuk (`/pengajar/masuk`):** email + kata sandi. **Pertama kali / lupa sandi:**
   isi email → kode 6 angka (10 menit, sekali pakai) → buat kata sandi. Email yang tidak
   terdaftar mendapat jawaban yang sama, tanpa email.
@@ -42,8 +59,8 @@ Menu mengikuti hak akun; akun dengan dua peran mendapat keduanya dalam sesi yang
 | Kinerja | `/pengajar` | tentor |
 | Absensi | Beranda `/pengajar/absensi`, Isi absen `…/isi`, Riwayat `…/riwayat` | tentor |
 | Jadwal | Jadwal saya `/pengajar/jadwal` | tentor |
-| Jadwal (tim) | Semua tentor `…/jadwal/tentor`, Reschedule `…/reschedule`, Cek nama `…/nama`, Sinkron `…/sinkron` | punya akses jadwal (`LIHAT`/`INPUT`/`HRD`) |
-| HRD | Persetujuan `/pengajar/hrd/persetujuan`, Rekap gaji `…/rekap`, Evaluasi `…/evaluasi`, Pelanggaran, Penghargaan, Akses, Setelan `…/setelan` | `HRD` |
+| Jadwal (tim) | Semua tentor `…/jadwal/tentor`, Reschedule `…/reschedule`, Cek nama `…/nama`, Sinkron `…/sinkron` | `MANAGER`, `HRD`, `CEO` |
+| HRD | Persetujuan `/pengajar/hrd/persetujuan`, Rekap gaji `…/rekap`, Evaluasi `…/evaluasi`, Pelanggaran, Penghargaan, Akses, Setelan `…/setelan` | `HRD`, `CEO`; `MANAGER` hanya Persetujuan dan Rekap gaji |
 | Akun (avatar) | `/pengajar/akun` | semua |
 
 Evaluasi siswa tetap publik tanpa login: `/tentor/evaluasi.html?s=…` (atau `/evaluasi?…`).
@@ -122,7 +139,7 @@ Perubahan perilaku yang perlu diketahui HRD:
 | `Penghargaan` | `kpg_penghargaan` (unik per periode + tentor) |
 | `Tentor` | koreksi semester, email lama, kode link evaluasi |
 | Dashboard Tentor: `Reschedule` | `kpg_reschedule` (`RS-0001`) |
-| `Kapasitas`, `Alias Nama`, `Akses` | `kpg_kapasitas`, `kpg_alias`, `kpg_akses` (akses tetap disetujui ulang) |
+| `Kapasitas`, `Alias Nama`, `Akses` | `kpg_kapasitas`, `kpg_alias`, peran di `kpg_staf` (akses lama tidak diberikan otomatis) |
 
 ## Keamanan
 
@@ -230,10 +247,10 @@ Akun Google pemilik token perlu akses ini:
 1. Cadangkan dulu: `deploy/backup-pocketbase.sh`.
 2. Gabungkan branch ini ke branch yang dipakai server, lalu jalankan `deploy/update.sh`.
    Modul masih **mati** setelah deploy.
-3. Buat HRD pertama di dashboard PocketBase (`/_/`): buat record di `kpg_akses` dengan
-   `email` = emailnya dan `peran` = `HRD`. HRD itu lalu masuk di `/pengajar` → **Pertama kali
-   masuk**. HRD berikutnya cukup ditambah dari menu **HRD → Akses**.
-   Kalau server sudah punya data `kpg_akses` lama, migrasi mengubahnya ke email sendiri.
+3. Buat HRD atau CEO pertama di dashboard PocketBase (`/_/`): collection `kpg_staf` → **New
+   record** → isi email, pilih **peran**, isi kata sandi apa saja. Dia lalu masuk di `/pengajar`
+   → **Pertama kali masuk / lupa sandi**. Yang berikutnya cukup dari menu **HRD → Akses**.
+   Kalau server sudah punya data akses lama, migrasi memindahkan yang HRD ke `kpg_staf`.
 4. Ganti refresh token Google (bagian 3).
 5. Di menu **HRD → Setelan**: isi ID spreadsheet, **Tarik Staff Database**, periksa dan
    terapkan tarif & periode.

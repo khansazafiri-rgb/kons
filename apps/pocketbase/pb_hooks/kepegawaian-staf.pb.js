@@ -1,8 +1,7 @@
 /// <reference path="../pb_data/types.d.ts" />
 
-// Akun portal pengajar (collection kpg_staf). Hanya email yang terdaftar di
-// Staff Database (tentor aktif) atau di daftar akses (kpg_akses) yang bisa
-// meminta kode dan masuk.
+// Akun portal pengajar (collection kpg_staf). Hanya tentor aktif di Staff
+// Database, atau akun berperan CEO/HRD/MANAGER, yang bisa meminta kode dan masuk.
 // require() sengaja di dalam tiap handler: handler PocketBase terisolasi.
 
 // Minta kode: akun dibuat saat pertama kali diminta. Email tak terdaftar tetap
@@ -14,17 +13,7 @@ onRecordRequestOTPRequest((e) => {
   if (!terdaftar) {
     e.record = null;
   } else if (!e.record) {
-    let akun;
-    try {
-      akun = e.app.findAuthRecordByEmail("kpg_staf", email);
-    } catch (_) {
-      akun = new Record(e.collection);
-      akun.setEmail(email);
-      akun.setPassword($security.randomString(40));
-      akun.set("name", terdaftar.nama);
-      e.app.save(akun);
-    }
-    e.record = akun;
+    e.record = I.akunStaf(e.app, email, terdaftar.nama, terdaftar.tentor ? "TENTOR" : "");
   }
   return e.next();
 }, "kpg_staf");
@@ -67,10 +56,9 @@ routerAdd("POST", "/api/pcv/kpg/staf/sandi", (e) => {
   return $apis.recordAuthResponse(e, akun, "password");
 }, $apis.requireAuth("kpg_staf"));
 
-// Email di daftar akses selalu huruf kecil (termasuk yang diisi dari dashboard).
+// Email akun selalu huruf kecil (termasuk yang diisi dari dashboard PocketBase),
+// supaya cocok dengan Staff Database.
 onRecordValidate((e) => {
-  const email = String(e.record.getString("email") || "").trim().toLowerCase();
-  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new BadRequestError("Email akses tidak valid.");
-  e.record.set("email", email);
+  e.record.setEmail(String(e.record.email() || "").trim().toLowerCase());
   return e.next();
-}, "kpg_akses");
+}, "kpg_staf");

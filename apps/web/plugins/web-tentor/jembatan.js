@@ -77,7 +77,7 @@
   }
 
   // ---------------------------------------------------------------- hak
-  const bolehBuka = (s) => (HAL === 'absensi' ? s.aktif && s.tentor : HAL === 'hrd' ? s.hrd : HAL === 'dashboard' ? s.lihat && (s.aktif || s.hrd) : false);
+  const bolehBuka = (s) => (HAL === 'absensi' ? s.aktif && s.tentor : HAL === 'hrd' ? s.acc : HAL === 'dashboard' ? s.lihat && (s.aktif || s.hrd) : false);
   function alasanTolak(s) {
     if (!s.aktif && !s.hrd) return 'Web ini belum dibuka. Hubungi HRD.';
     if (HAL === 'absensi') return s.tentor ? 'Absensi belum dibuka. HRD perlu menyalakannya dulu di Setelan.'
@@ -260,6 +260,8 @@
     }
     const s = await kpg('/saya');
     if (!bolehBuka(s)) { PORTAL.ditolak(alasanTolak(s)); return false; }
+    // Manager tidak boleh menghapus absen atau menulis ke sheet: tombolnya disembunyikan.
+    if (!s.hrd) document.documentElement.classList.add('bukan-hrd');
     try { localStorage.setItem(LS_HAL, 'staf'); } catch (e) { /* mode privat */ }
     return true;
   }

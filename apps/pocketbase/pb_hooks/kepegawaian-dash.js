@@ -85,7 +85,9 @@ function data(e) {
   const kapDefault = Number(cfg[J.K.KAP]) || 3;
 
   return e.json(200, {
-    aku: { nama: h.nama, peran: h.hrd ? "HRD" : h.input ? "Input" : "Lihat" },
+    // peran: dipakai halaman untuk tombolnya; jabatan: yang ditampilkan.
+    aku: { nama: h.nama, peran: h.hrd ? "HRD" : "Manager",
+      jabatan: h.peran === "CEO" ? "CEO" : h.hrd ? "HRD" : "Manager" },
     now, rentang, kapDefault, batasJam: Number(cfg[J.K.JAM]) || 120,
     sinkron: (I.json(st.rec, "status", {}).jadwal) || null,
     boot: { alasan: J.ALASAN, pihak: J.PIHAK, tanpa: J.A_TANPA, lapor: [J.A_SAKIT, J.A_KELUARGA],
@@ -184,7 +186,9 @@ function rincian(o) {
 }
 
 function emailHrd(app) {
-  return I.semua(app, "kpg_akses", "peran = 'HRD'").map((a) => a.getString("email")).filter(String);
+  let daftar = I.semua(app, "kpg_staf", "peran = 'HRD'");
+  if (!daftar.length) daftar = I.semua(app, "kpg_staf", "peran = 'CEO'");
+  return daftar.map((a) => a.email()).filter(String);
 }
 
 function catat(e) {
