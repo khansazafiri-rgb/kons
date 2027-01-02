@@ -1,17 +1,21 @@
 // Notifikasi pesanan les/kunci ke Telegram, lengkap dengan tombol Terima/Tolak.
 //
-// Botnya sama dengan Web Olimp/Peminjaman; grupnya diatur sendiri di Dashboard
-// Admin > Pendaftaran Les (les_config.data.telegramChatIds), supaya data siswa
-// tidak masuk ke grup yang salah. Kosong = notifikasi mati.
+// Token bot dan Chat ID grup diisi di Dashboard Admin > Pendaftaran Les
+// (les_config.data.telegramBotToken / telegramChatIds). Token kosong = pakai
+// bot Catatan Olimp / Peminjaman. Chat ID kosong = notifikasi mati, supaya data
+// siswa tidak masuk ke grup yang salah.
 
 const lib = require(`${__hooks}/les-lib.js`);
 
 function sambungan(app) {
   const olimp = require(`${__hooks}/olimp-catatan-lib.js`).sambungan(app);
-  const chat = String(lib.config(app).telegramChatIds || "");
+  const cfg = lib.config(app);
+  const chat = String(cfg.telegramChatIds || "").trim();
+  const token = String(cfg.telegramBotToken || "").trim() || olimp.getString("telegramBotToken");
+  const isi = { telegramAllowedChatIds: chat, telegramBotToken: token };
   return {
-    getString: (k) => (k === "telegramAllowedChatIds" ? chat : olimp.getString(k)),
-    getBool: (k) => (k === "telegramEnabled" ? !!chat.trim() : olimp.getBool(k)),
+    getString: (k) => (k in isi ? isi[k] : olimp.getString(k)),
+    getBool: (k) => (k === "telegramEnabled" ? !!chat : olimp.getBool(k)),
   };
 }
 
@@ -50,9 +54,26 @@ const tombolAwal = (id) => [[
   { text: "❌ Tolak", callback_data: "les:tolak:" + id },
 ]];
 
-// Tombol hanya dipasang kalau Telegram tahu ke mana mengirim tekanannya.
+// Kata sandi webhook bot les sendiri. Diturunkan dari token, jadi tidak perlu
+// disimpan dan hanya bisa diketahui pemegang token.
+const rahasia = (token) => (token ? $security.sha256(token + "|les-webhook") : "");
+
+// Tombol hanya dipasang kalau Telegram tahu ke mana mengirim tekanannya. Satu
+// bot hanya punya satu webhook: kalau botnya dipakai bersama Peminjaman atau
+// Catatan Olimp, webhook mereka yang dipakai (keduanya meneruskan tombol les).
 function pasang(app, IN, s) {
-  return require(`${__hooks}/olimp-catatan-lib.js`).pasangWebhook(app, IN, s);
+  const token = s.getString("telegramBotToken");
+  const rental = require(`${__hooks}/rental-shared.js`).setelan(app);
+  if (rental && token === rental.getString("telegramBotToken")) {
+    return IN.telegramSiap(rental) && rental.getString("telegramWebhookSecret")
+      ? { ok: true }
+      : { ok: false, error: "webhook bot Peminjaman belum dipasang. Pasang di Peminjaman, menu Pengaturan, atau pakai bot lain." };
+  }
+  const olimp = require(`${__hooks}/olimp-catatan-lib.js`);
+  if (token === olimp.setelan(app).getString("telegramBotToken")) return olimp.pasangWebhook(app, IN, s);
+  const url = alamat(app) + "/api/les/telegram";
+  if (!/^https:/.test(url) && !$os.getenv("PCV_UJI_TELEGRAM")) return { ok: false, error: "alamat aplikasi belum HTTPS." };
+  return IN.telegram(s, "setWebhook", { url: url, secret_token: rahasia(token), allowed_updates: ["callback_query"] });
 }
 
 function perbarui(app, id) {
@@ -134,4 +155,4 @@ function tombol(app, cq) {
   return jawab(aksi === "terima" ? "Diterima." : "Ditolak.");
 }
 
-module.exports = { sambungan, kirim, perbarui, tombol };
+module.exports = { sambungan, pasang, rahasia, kirim, perbarui, tombol };

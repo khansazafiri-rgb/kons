@@ -14,6 +14,8 @@
 //     POST /api/les/semester/akhiri        habiskan masa aktif akun terpilih
 //     POST /api/les/semester/pulihkan      batalkan
 //     POST /api/les/telegram/tes           kirim pesan uji
+//   Telegram
+//     POST /api/les/telegram               tombol Terima/Tolak (bot les sendiri)
 
 routerAdd("GET", "/api/les/kunci", (e) => {
   const lib = require(`${__hooks}/les-lib.js`);
@@ -173,14 +175,38 @@ routerAdd("POST", "/api/les/telegram/tes", (e) => {
   const role = e.auth && e.auth.collection().name === "users" ? e.auth.getString("role") : "";
   if (role !== "admin" && role !== "super_admin") return e.json(403, { message: "Khusus admin." });
   const IN = require(`${__hooks}/rental-integrasi.js`);
-  const s = require(`${__hooks}/les-telegram.js`).sambungan(e.app);
-  if (!IN.telegramSiap(s)) {
-    return e.json(400, { message: "Isi Chat ID lalu simpan. Token bot diambil dari pengaturan bot Peminjaman atau Catatan Olimp." });
-  }
+  const tg = require(`${__hooks}/les-telegram.js`);
+  const s = tg.sambungan(e.app);
+  const token = s.getString("telegramBotToken");
+  if (!token) return e.json(400, { message: "Token Bot masih kosong. Isi dulu, lalu coba lagi." });
+  if (!s.getString("telegramAllowedChatIds")) return e.json(400, { message: "Chat ID grup masih kosong. Isi dulu, lalu coba lagi." });
+  // Galat jaringan bisa memuat alamat lengkap: tokennya jangan ikut tampil.
+  const aman = (t) => String(t || "").split(token).join("***");
   const gagal = IN.daftarId(s, "telegramAllowedChatIds")
     .map((c) => IN.telegram(s, "sendMessage", { chat_id: c, text: "Tes notifikasi pendaftaran les PCV ✅" }))
     .filter((r) => !r.ok);
-  if (gagal.length) return e.json(400, { message: "Telegram menolak: " + gagal[0].error });
+  if (gagal.length) {
+    const sebab = aman(gagal[0].error);
+    const arti = /unauthorized|not found$/i.test(sebab)
+      ? "Token Bot salah. Salin ulang dari @BotFather."
+      : /chat not found|not a member|kicked/i.test(sebab)
+        ? "Grupnya tidak ditemukan. Cek Chat ID, dan pastikan bot sudah dimasukkan ke grup."
+        : "Telegram menolak: " + sebab;
+    return e.json(400, { message: arti });
+  }
+  const hook = tg.pasang(e.app, IN, s);
+  return e.json(200, { ok: true, tombol: hook.ok, catatan: hook.ok ? "" : aman(hook.error) });
+});
+
+// Tombol Terima/Tolak dari bot les sendiri.
+routerAdd("POST", "/api/les/telegram", (e) => {
+  const tg = require(`${__hooks}/les-telegram.js`);
+  const rahasia = tg.rahasia(tg.sambungan(e.app).getString("telegramBotToken"));
+  const dikirim = e.request.header.get("X-Telegram-Bot-Api-Secret-Token") || "";
+  const cq = (e.requestInfo().body || {}).callback_query;
+  if (cq && rahasia && $security.equal(rahasia, dikirim) && String(cq.data || "").indexOf("les:") === 0) {
+    try { tg.tombol(e.app, cq); } catch (err) { console.log("les/telegram:", err); }
+  }
   return e.json(200, { ok: true });
 });
 

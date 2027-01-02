@@ -415,10 +415,11 @@ function AksesWeb({ cfg, ubah, simpan, sibuk, mapelIds, namaMapel, babTahunan })
 function IsiFormulir({ cfg, ubah, simpan, sibuk, subjects, namaMapel }) {
   const [tes, setTes] = useState('');
   const tesTelegram = async () => {
-    setTes('Mengirim…');
+    setTes('Menyimpan dan mengirim…');
+    if (!(await simpan(false))) { setTes('Gagal menyimpan.'); return; }
     try {
-      await pb.send('/api/les/telegram/tes', { method: 'POST' });
-      setTes('Terkirim. Cek grupnya.');
+      const r = await pb.send('/api/les/telegram/tes', { method: 'POST' });
+      setTes(r.tombol ? 'Berhasil. Cek grupnya: tombol Terima/Tolak juga sudah siap.' : `Pesan terkirim, tapi tombol Terima/Tolak belum bisa: ${r.catatan}`);
     } catch (e) { setTes(pesanGalat(e)); }
   };
   const set = (patch) => ubah({ ...cfg, ...patch });
@@ -452,12 +453,23 @@ function IsiFormulir({ cfg, ubah, simpan, sibuk, subjects, namaMapel }) {
 
       <div className={`${kartu} space-y-2`}>
         <h3 className="font-semibold">Konfirmasi lewat Telegram</h3>
-        <p className="text-xs text-stone-500">Pendaftaran dan pembelian kunci baru dikirim ke grup ini dengan tombol Terima/Tolak. Botnya sama dengan bot Peminjaman / Catatan Olimp: masukkan bot ke grup, lalu isi Chat ID grupnya. Semua anggota grup bisa menekan tombol. Kosongkan untuk mematikan.</p>
-        <input className={`${isian} w-full`} aria-label="Chat ID grup admin les" placeholder="-100…" value={cfg.telegramChatIds || ''} onChange={(e) => set({ telegramChatIds: e.target.value })} />
+        <p className="text-xs text-stone-500">Pendaftaran dan pembelian kunci baru dikirim ke grup admin, lengkap dengan tombol Terima/Tolak. Semua anggota grup bisa menekan tombolnya.</p>
+        <ol className="list-decimal pl-5 text-xs text-stone-500 space-y-0.5">
+          <li>Di Telegram, buka <b>@BotFather</b>, kirim <b>/newbot</b>, lalu salin tokennya.</li>
+          <li>Masukkan bot itu ke grup admin les.</li>
+          <li>Isi token dan Chat ID grup di bawah, lalu tekan tombolnya.</li>
+        </ol>
+        <label className="block text-sm">Token Bot
+          <input type="password" autoComplete="new-password" className={`${isian} w-full mt-1`} placeholder="123456789:AAH…" value={cfg.telegramBotToken || ''} onChange={(e) => set({ telegramBotToken: e.target.value })} />
+        </label>
+        <label className="block text-sm">Chat ID grup
+          <input className={`${isian} w-full mt-1`} placeholder="-100…" value={cfg.telegramChatIds || ''} onChange={(e) => set({ telegramChatIds: e.target.value })} />
+        </label>
         <div className="flex flex-wrap items-center gap-2">
-          <button type="button" className={tipis} onClick={tesTelegram}>Kirim pesan uji</button>
-          <span className="text-xs text-stone-500">{tes || 'Simpan formulir dulu sebelum menguji.'}</span>
+          <button type="button" className={tipis} disabled={sibuk} onClick={tesTelegram}>Simpan &amp; kirim pesan uji</button>
+          {tes && <span role="status" className="text-xs text-stone-600">{tes}</span>}
         </div>
+        <p className="text-xs text-stone-500">Chat ID kosong = notifikasi mati. Token kosong = memakai bot Peminjaman / Catatan Olimp yang sudah ada.</p>
       </div>
 
       <div className={kartu}>
@@ -614,15 +626,23 @@ export default function PendaftaranLes() {
   const simpan = async (terapkan) => {
     setSibuk(true); setMsg('Menyimpan…');
     try {
-      const rapi = { ...cfg, persetujuan: (cfg.persetujuan || []).map((x) => x.trim()).filter(Boolean) };
+      const rapi = {
+        ...cfg,
+        persetujuan: (cfg.persetujuan || []).map((x) => x.trim()).filter(Boolean),
+        telegramBotToken: String(cfg.telegramBotToken || '').trim(),
+        telegramChatIds: String(cfg.telegramChatIds || '').trim(),
+      };
       await pb.collection('les_config').update(rec.id, { data: rapi });
       setCfg(rapi);
       if (terapkan) {
         const r = await pb.send('/api/les/hitung-ulang', { method: 'POST' });
         setMsg(`Tersimpan. Akses ${r.jumlah} siswa dihitung ulang.`);
       } else setMsg('Tersimpan.');
+      setSibuk(false);
+      return true;
     } catch (e) { setMsg(pesanGalat(e)); }
     setSibuk(false);
+    return false;
   };
   const ubah = (x) => { setCfg(x); setMsg('Ada perubahan yang belum disimpan.'); };
 
